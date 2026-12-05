@@ -1,0 +1,10 @@
+# Synthetic smoke-test version of ablations/coarse_granularity.yaml.
+extends: coarse_granularity.yaml
+run:
+  name: coarse_granularity_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]

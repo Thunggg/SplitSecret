@@ -1,0 +1,6 @@
+# Ablation: required support tau (Figure 3). Thresholds are already a list, so one run.
+extends: ../default.yaml
+run:
+  name: ablation_threshold_sweep
+evaluation:
+  thresholds: [2, 3, 5, 8, 12]

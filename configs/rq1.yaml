@@ -1,0 +1,6 @@
+# RQ1: isolated release. All five controls are kept so the matched comparison and the
+# paper CSVs are complete; the RQ1 report focuses on the turn-local control.
+extends: default.yaml
+run:
+  name: rq1_isolated_release
+  rq: rq1

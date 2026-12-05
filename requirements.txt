@@ -1,0 +1,10 @@
+# Versions the test suite was run with (CPU only, no network). Python 3.13 was used;
+# the package declares Python >= 3.11.
+numpy==2.5.3
+pandas==3.0.5
+PyYAML==6.0.3
+matplotlib==3.11.2
+pytest==9.1.1
+scipy==1.18.1
+mypy==2.3.1
+ruff==0.16.9

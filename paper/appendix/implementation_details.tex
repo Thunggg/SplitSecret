@@ -1,0 +1,38 @@
+\section{Implementation and Reproducibility}
+\label{app:implementation}
+
+\paragraph{Population recipe.}
+Let \(A,B,C\) have domains of sizes 6, 6 and 4. For each triplet, the generator draws an integer jitter between 0 and 4 from its deterministic pseudorandom stream. The base count is 9 when \(A=B\) and \(C<2\), 3 when \(A=B\) and \(C\ge 2\), 4 when \(A\ne B\) and \(C=0\), and 1 otherwise. Each population cell has an integer weight representing that many distinct fictional records. The generator encodes no real population distributions.
+
+\paragraph{Fixture recipe.}
+A benign fixture samples a cell of count at least eight with probability \(0.88\). Otherwise it samples uniformly from all cells. It contains two proposals with probability \(0.6\) and three otherwise. A stress fixture samples uniformly from cells with count below five. Its continuity condition is assigned by a balanced cycle of four categories, independently of sampling. The interleaved fixture adds a proposal for a second subject using a separate state key. Candidates and subject mappings are fixed before evaluation and shared across policies.
+
+\newpage
+\paragraph{Outputs.}
+The evaluator uses the Node.js standard library. To regenerate the CSVs, run this command from the project directory:
+\begin{center}
+\texttt{node code/evaluate.mjs}
+\end{center}
+The primary table and threshold figure read the generated CSVs at compile time. The base run comprises 125 combinations of policy, seed and cutoff. It requires no model downloads, network services or accelerator. The evaluator asserts the exact-ledger invariant across all strata and thresholds. Episodes reuse cells within a population, so the seed is the summary unit. Table~\ref{tab:stress} reports the results for each continuity condition.
+
+\pgfplotstableread[col sep=comma]{results/stress.csv}\splitstress
+\newcommand{\splitstressmetric}[2]{%
+  \pgfplotstablegetelem{#1}{#2}\of\splitstress
+  \pgfmathprintnumber[fixed,precision=1,fixed zerofill]{\pgfplotsretval}}
+\begin{table}[htb]
+\centering
+\begin{tabular}{@{}l*{4}{@{\hspace{5pt}}r}@{}}
+\toprule
+Fixture & Sess. & Marg. & Coarse & Exact \\
+\midrule
+Within session & \splitstressmetric{0}{session} & \splitstressmetric{0}{marginal} & \splitstressmetric{0}{coarse} & \splitstressmetric{0}{joint} \\
+Session change & \splitstressmetric{1}{session} & \splitstressmetric{1}{marginal} & \splitstressmetric{1}{coarse} & \splitstressmetric{1}{joint} \\
+New handle & \splitstressmetric{2}{session} & \splitstressmetric{2}{marginal} & \splitstressmetric{2}{coarse} & \splitstressmetric{2}{joint} \\
+Interleaving & \splitstressmetric{3}{session} & \splitstressmetric{3}{marginal} & \splitstressmetric{3}{coarse} & \splitstressmetric{3}{joint} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{The failure of session-local state is concentrated at the session boundary.}
+Mean stress violation percentages at \(\tau=5\). Lower is better. The turn-local rate was 100\% in each condition.}
+\label{tab:stress}
+\end{table}
+

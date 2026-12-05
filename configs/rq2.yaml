@@ -1,0 +1,5 @@
+# RQ2: exact, marginal and coarse counts, with the threshold sweep of Figure 3.
+extends: default.yaml
+run:
+  name: rq2_count_variants
+  rq: rq2

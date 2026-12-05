@@ -1,0 +1,13 @@
+# Synthetic smoke test. Seeds and sizes differ from the paper protocol on purpose, so its
+# outputs can never be mistaken for paper results.
+extends: ../configs/default.yaml
+run:
+  name: example
+  result_type: synthetic_smoke_test
+  trace: true
+fixtures:
+  n_benign: 48
+  n_stress: 16
+evaluation:
+  seeds: [101, 202]
+  thresholds: [2, 5, 8]

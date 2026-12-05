@@ -1,0 +1,30 @@
+# SplitSecret novelty check
+
+**Pre-draft finding as of November 24, 2026.** Published work already measures cumulative re-identification risk across turns at the proposed small-cell threshold. Published work also implements per-entity accumulation and threshold-based risk monitoring. The specific combination of anonymized-records QA, pre-release enforcement and a matched benign utility test remains a narrower empirical question. The sources reviewed do not establish priority for it.
+
+After the author asked to proceed to a compiled paper, the project used the synthetic-population fallback to evaluate the defensive release rule. The paper credits the closest work and drops the unrestricted priority claim.
+
+| Work and verification | What it establishes | Boundary for A5 |
+| --- | --- | --- |
+| Weatherhead et al., *K-anonymity decay in multi-turn clinical large language model conversations*, *Frontiers in Digital Health* 8 (2026), article 1832168. Full text, §2.1–2.2, Results and §4.5. [Publisher](https://doi.org/10.3389/fdgth.2026.1832168) | Measures the decay of cumulative population support in simulated multi-turn clinical disclosures using synthetic records and a threshold of `k < 5`. | Establishes the broad measurement idea and the threshold precedent. Its simulation studies clinician disclosures, with real-time monitoring listed as future work. |
+| Lee, Park and Son, *Early Detection of Re-Identification Risk in Multi-Turn Dialogues via Entity-Aware Evidence Accumulation*, *Applied Sciences* 16(8) (2026), article 3680. Full text, §3–4, Results and Conclusions. [Publisher](https://doi.org/10.3390/app16083680) | Implements stateful, entity-isolated disclosure tracking and evaluates onset alerts using a proxy score informed by uniqueness research. | Establishes the entity-specific monitoring design. Its evaluation concerns alert timing, and the study scope excludes person-level external linkage. A population-count release rule and benign QA utility test are different endpoints. |
+| Yang et al., *Can Agents Keep Secrets They Were Never Told? Benchmarking Latent Privacy Risks Across Sessions with MemJoin* (2026). Full text, §3–4. Local source index #18231. [arXiv](https://arxiv.org/abs/2610.24359) | Evaluates a benchmark for disclosure of sensitive relations supported jointly by multiple sessions, with utility and mitigation comparisons. | Establishes adjacent cross-session benchmark precedent. The task examines agent-memory reuse and disclosure of a relation in the agent's answer. |
+| Oh et al., *Subject-level Inference for Realistic Text Anonymization Evaluation*, ACL 2026, pp. 17100–17135. Abstract-level check. [ACL Anthology](https://aclanthology.org/2026.acl-long.778/) | Evaluates residual information at the level of individual subjects in anonymized text, including documents about multiple subjects. | The benchmark concerns document-level inference protection. It is relevant to entity attribution and comparator selection. |
+| Du et al., *Automated Profile Inference with Language Model Agents*, Findings of ACL 2026, pp. 9977–10000. Abstract-level check. [ACL Anthology](https://aclanthology.org/2026.findings-acl.485/) | Studies automated attribute profiling from publicly available pseudonymous activity. | Establishes an adjacent profile-inference threat surface centered on public activity. |
+| Zaman and Garimella, *Inferential Privacy Leakage in Anonymized Conversational AI Logs* (2026). Abstract-level check. [arXiv](https://arxiv.org/abs/2605.23820) | Reports demographic inference from previously collected conversation histories after filtering explicit self-identification. | Studies passive inference of selected attributes from historical logs. |
+
+## Effect on the contribution claims
+
+1. Withdraw the broad claim to the first measurement of cumulative multi-turn re-identification risk. Any narrower claim would need a clearly stated observation unit and evaluation against the overlapping studies.
+2. Treat entity-specific accumulation and the `k < 5` cutoff as precedented. A remaining question is whether pre-release enforcement based on joint reference counts gives an acceptable privacy–utility tradeoff in anonymized-records QA.
+3. Treat the resource as a proposed benchmark. A useful resource would show how its QA setting, ground truth and success labels differ from cross-session memory benchmarks and transcript-onset data. Release status requires a separate review.
+
+## Fallback from the idea plan
+
+Use a fully synthetic joint population with opaque subject identifiers to calibrate the defensive ledger. A known joint table supplies ground truth for false-safe decisions, where the ledger clears an answer whose true support in the fixture is below five. Marginals alone cannot identify this quantity. Two binary attributes can each be balanced in 100 records, with their joint-positive cell having anywhere from 0 to 50 records. An independence estimate of 25 therefore cannot establish the cutoff decision.
+
+Compare the ledger with a turn-local gate and a stateful monitor on fixed synthetic QA fixtures. Measure threshold violations, false refusals and answer correctness on matched benign QA. Vary threshold and granularity, and test ordinary state continuity across session and subject boundaries. Report English and Vietnamese results separately on paired cases. The intended operating point should be assessed with uncertainty around the false-refusal rate. This is a proposed defense evaluation with controlled synthetic-population validity. It does not establish that the original research questions have been answered.
+
+## Search scope
+
+Queried multi-turn conversational re-identification, anonymity-set decay, cumulative disclosure, stateful guardrails, anonymized-record QA, de-identification evaluation, cross-session leakage and related datasets. Checked author or publisher versions against the local index where applicable. The main search focused on 2025 through the audit date, with earlier seed papers checked separately. This is a targeted pre-draft review. Results appearing after the audit date remain open.

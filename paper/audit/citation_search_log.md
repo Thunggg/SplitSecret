@@ -1,0 +1,5 @@
+# Citation search log
+
+The search used exact-title and identifier queries for the four local anchors and topic queries for conversational re-identification, entity-isolated risk state, multi-session privacy, subject-level text anonymization, structured privacy and retrieval-augmented generation. Primary sources were the four supplied submission PDFs, publisher pages, ACL Anthology, NeurIPS and ICLR proceedings, the NIST report and named arXiv versions. The earlier novelty audit records how the strongest prior work relates to the study.
+
+The final bibliography contains 14 distinct entries: five with substantive full-text verification and nine limited to abstract-level claims. It includes two anonymous anchor entries whose titles and abstracts were checked against supplied PDFs and the source index. Model specifications and attack benchmarks were outside the evaluated method. The paper uses a focused bibliography sized to its narrower study. See [claim map](citation_claim_map.csv) and [anchor status](citation_todo.md).

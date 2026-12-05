@@ -1,0 +1,10 @@
+# Synthetic smoke-test version of rq1.yaml.
+extends: rq1.yaml
+run:
+  name: rq1_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101, 202]

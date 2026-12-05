@@ -1,0 +1,36 @@
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,patterns}
+\definecolor{NormalInk}{HTML}{254F6B}
+\definecolor{NormalFill}{HTML}{EDF5FA}
+\definecolor{RiskInk}{HTML}{A13C40}
+\definecolor{RiskFill}{HTML}{FBEDEE}
+\definecolor{SafeInk}{HTML}{216451}
+\definecolor{SafeFill}{HTML}{E9F5EF}
+\definecolor{NeutralInk}{HTML}{4E5562}
+\definecolor{NeutralFill}{HTML}{F2F4F6}
+\definecolor{CountInk}{HTML}{62437A}
+\definecolor{CountFill}{HTML}{F2EBF8}
+\tikzset{
+  box/.style={rectangle,rounded corners=2pt,draw,thick,align=center,
+    minimum height=8mm,inner xsep=3pt,inner ysep=3pt,font=\small},
+  normal/.style={box,draw=NormalInk,fill=NormalFill,text=NormalInk},
+  risk/.style={box,draw=RiskInk,fill=RiskFill,text=RiskInk},
+  safe/.style={box,draw=SafeInk,fill=SafeFill,text=SafeInk},
+  neutral/.style={box,draw=NeutralInk,fill=NeutralFill,text=NeutralInk},
+  count/.style={box,draw=CountInk,fill=CountFill,text=CountInk},
+  flow/.style={-{Stealth[length=2mm]},thick,shorten >=2pt,shorten <=2pt,draw=NeutralInk},
+  risk flow/.style={flow,draw=RiskInk,densely dotted},
+  verification/.style={flow,draw=SafeInk,densely dashed},
+  boundary/.style={draw=NeutralInk,dashed,rounded corners=4pt,inner sep=5pt},
+  panel/.style={anchor=west,font=\small\bfseries,text=NeutralInk},
+}
+\pgfplotsset{
+  split axis/.style={
+    tick label style={font=\small},
+    label style={font=\small},
+    legend style={font=\small,draw=none,fill=white,cells={anchor=west}},
+    axis line style={NeutralInk},
+    axis background/.style={fill=NeutralFill!45},
+    major grid style={white,line width=0.8pt},
+    ymajorgrids,
+  }
+}

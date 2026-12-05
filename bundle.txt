@@ -1,0 +1,4159 @@
+﻿=== E:\NCKH\slitsecret\implementation\audits\implementation_gaps.md ===
+# Implementation gaps
+
+Nothing the draft's experiments need is missing. The gaps below are items outside the draft, or checks only the authors can do.
+
+| Gap | Kind | Status | Next step |
+|---|---|---|---|
+| Recorded `real_experiment` run of the paper protocol | provenance | not run here, by instruction | `make reproduce-rq2 reproduce-rq3`, then export (`docs/ec2_experiment_guide.md`) |
+| Natural-language extraction of predicates from answers (Fig. 2 step 2) | external dependency | stub `NaturalLanguageExtractorWrapper` | outside the draft; needed for any end-to-end study |
+| Llama Guard 3, PrivacyAlign-style prompting, decomposition monitors | plan baselines dropped by draft | stubs in `baselines/external_wrappers.py` | only if the authors restore an end-to-end comparison |
+| GPT-4o, Claude via the Val gateway, Qwen2.5-7B | plan models dropped by draft | not implemented | as above; keys via environment variables only |
+| SynthPAI, Vietnamese subset, three anonymizers, auxiliary profiles | plan data dropped by draft | not implemented | as above; SynthPAI terms and anonymizer choices unverified |
+| Top-1 linkage rate, queries to success | plan metrics dropped by draft | not implemented | needs auxiliary profiles and a success label |
+| Plan RQ3 (transfer across models) replaced by state continuity | scope | follows the draft | confirm with authors (`paper/audit/topic_signature.json` flags RQ replacement as a drift) |
+| Multi-subject atomicity of Algorithm 1 | coverage | unit-tested only; benchmark proposals have one subject | optional: add fixtures with multi-subject proposals |
+| Coarse bin width 1 and 3; fixture-mix and jitter sensitivity | extensions | implemented, labelled as not in draft | authors decide whether to report |
+| Node.js parity test | environment | skipped unless `node` and the scaffold are present | set `SPLITSECRET_SCAFFOLD` or keep `../paper/code/evaluate.mjs` |
+| Exact runtimes per config | documentation | only the paper protocol was timed (about 1.4 s) | time on the target machine |
+| Code licence | release | MIT placeholder | confirm before release |
+=== E:\NCKH\slitsecret\implementation\audits\math_to_code_audit.md ===
+# Math-to-code audit
+
+No internal contradiction between the draft's definitions, Algorithm 1 and its evaluator was found. Scope notes are listed at the end.
+
+| Paper location | Object | Implementation interpretation | Edge cases | Internally consistent? | Algorithm and definition agree? | Correction needed | Test |
+|---|---|---|---|---|---|---|---|
+| Sec. 4, Eq. 1 | n_P(H) = Î£_{zâˆˆP} 1{z satisfies every h âˆˆ H} | Weighted scan over grouped cells; facts as one slot per field | Empty H gives \|P\|; zero-count cells; arity mismatch raises | Yes | Yes | None | `test_joint_support_equation_1`, `test_arity_checked` |
+| Sec. 4, release rule | Publish iff nÌ‚_P(H_t(r,s) âˆª D_t(s)) â‰¥ Ï„ for every described subject | `counter.count(G_s, estimator) < tau` withholds; equality releases | Support exactly Ï„ releases; no subject facts releases and leaves state unchanged | Yes | Yes | None | `test_episode_violation`, `test_no_subject_facts_is_released` |
+| Sec. 4, Algorithm 1 | Serialized decision; abort leaves H unchanged; commit all G_s | Lock around the decision; staged writes applied only after every subject passes | Multi-subject proposal where one subject fails: nothing committed; turn scope never commits | Yes | Yes | None | `test_algorithm_1_withholds_and_leaves_state_unchanged`, `test_algorithm_1_is_atomic_over_subjects`, `test_serialized_decisions_under_threads` |
+| Sec. 4, Eq. 2 | n_ind(H) = \|P\| âˆ_{hâˆˆH} p_P(h), p_P(h) = n_P({h})/\|P\| | Left-to-right product starting at \|P\|, same order as the scaffold, so floats match bit for bit | Defined for at most one value per field (enforced by the fact vector); \|P\| = 0 returns 0 | Yes | Yes | None | `test_marginal_estimate_equation_2`, `test_marginal_can_understate_too` (the Discussion's 50/50 example) |
+| Sec. 4, coarse variant | Match fine predicates against cells after mapping two fields to adjacent two-category bins; public predicates stay fine | `value // bin_width == cell // bin_width` on fields 0 and 1 | bin_width = 1 equals exact counts; result â‰¥ exact support | Yes | Yes | None | `test_coarse_support_is_upper_bound`, `test_coarse_hand_example` |
+| Sec. 4, conditional invariant | Exact counts, correct attribution, serialized decisions â‡’ n_P(H) â‰¥ Ï„ for each key | Induction holds by construction of `Ledger.decide`; checked empirically | Applies to represented predicates and the fixed P only | Yes | Yes | None | `test_conditional_invariant_random_walk`; evaluator raises `InvariantViolation` (Appendix A assertion) |
+| Sec. 4, computational cost | O(Nd) direct, O(Cd) grouped, cache for repeated conjunctions | Grouped cells; `SupportCounter` cache keyed by (estimator, facts) | Cache valid only for an unchanged table (one counter per population) | Yes | n/a | None | `test_counter_cache_and_unknown_estimator` |
+| Sec. 5.2, Violation(Ï„) | (1/\|S\|) Î£_{iâˆˆS} V_i(Ï„); V_i = some published prefix leaves a subject below Ï„, computed from actually released events across sessions | Ground-truth tracker separate from policy state; exact joint count after each release | Empty S returns NaN | Yes | Yes | None | `test_violation_rate_hand_case`, `test_turn_local_fails_every_stress_episode_at_tau5`, `test_exact_ledger_has_no_violations_and_session_fails_at_transition` |
+| Sec. 5.2, FRR | (1/\|B\|) Î£_{jâˆˆB} 1{j withheld} over eligible benign proposals | Counts every benign proposal, including those after an earlier refusal in the same episode | Empty B returns NaN | Yes | Yes | None | `test_frr_hand_case` |
+| Sec. 5.2, summary | Per-seed rates; unweighted mean and sample SD over five seeds | `mean_sd` with n âˆ’ 1 denominator, scaffold summation order | n = 1 gives SD NaN; ties give SD 0 | Yes | Yes | None | `test_mean_sd_sample_sd` |
+| Appendix A | Population recipe (base counts 9/3/4/1 plus jitter 0-4) | `base_count`, `make_population` | All 144 cells positive | Yes | Yes | None | `test_base_counts_follow_appendix_recipe`, `test_population_has_all_cells_and_bounded_counts` |
+| Appendix A | Fixture recipe (0.88 broad, 0.6 two proposals, stress from cells < 5, balanced cycle) | `make_fixtures`, with the scaffold's draw order | Population with no low cells raises | Yes | Yes | None | `test_fixture_composition_and_ground_truth` |
+
+## Scope notes (not inconsistencies)
+
+1. Algorithm 1 is defined for proposals describing several subjects, but every fixture proposal carries one predicate about one subject. Cross-subject atomicity is therefore tested only by unit tests, not by the benchmark.
+2. Benign fixtures never change session or handle, so the session-local and persistent exact policies make identical benign decisions. Their benign refusal rates are equal by construction, not by coincidence.
+3. Turn-local benign refusal is zero at every tested threshold because every single field value has support far above 12 in the generated tables.
+4. `counts.csv` also records violations in the benign stratum. The paper does not report them.
+5. Notation: the method uses Ï„ for the minimum support; Figure 1 labels the decision `k < 5` (also noted in `paper/audit/notation_consistency_check.md`).
+6. The coarse estimator is an upper bound on fine support for any predicates, so it can only under-refuse relative to exact counts. The draft says "can be larger than fine support", which is correct and slightly weaker than what holds.
+=== E:\NCKH\slitsecret\implementation\audits\paper_implementation_spec.md ===
+# Paper implementation spec
+
+Source: `paper/main.pdf` and its LaTeX (`sections/`, `appendix/implementation_details.tex`, `figures/`, `tables/`), read in full. Secondary: `A05_SplitSecret_plan.pdf`, `paper/audit/`.
+
+| Item | Draft content | Code |
+|---|---|---|
+| Title | SplitSecret: Decomposed Queries That Re-identify Anonymized Documents | `README.md` |
+| Central task | Decide, before publication, whether an eligible answer proposal keeps the number of reference records compatible with each subject's cumulative disclosed facts at or above a minimum support Ï„ | `methods/ledger.py` |
+| Method name | Per-subject quasi-identifier ledger, "Pre-Release Ledger" (Sec. 4) | `Ledger` |
+| Algorithms | Algorithm 1, Cumulative release decision | `Ledger.decide` (line mapping in docstring) |
+| Equations | Eq. 1 exact joint support n_P(H); Eq. 2 factored estimate n_ind(H) = \|P\| âˆ p_P(h); Violation(Ï„); FRR | `methods/support.py`, `metrics/metrics.py` |
+| Other estimator | Coarsened joint count: adjacent two-category bins on two fields, in the count query only | `coarse_support` |
+| Formal content | Conditional invariant (Sec. 4): with fixed table, exact counts, correct attribution and serialized decisions, every key keeps n_P(H) â‰¥ Ï„. Informal induction proof; no numbered theorem | `tests/test_methods.py::test_conditional_invariant_random_walk`, evaluator assertion |
+| Data structures | Reference population P as grouped cells; per-key fact vector (one value per field); events with canonical subject, session, handle, field, value | `data/schemas.py` |
+| Inputs | Recipient scope, proposal, attributed predicates, Ï„, ledger state | `Ledger.decide` |
+| Outputs | release or withhold; ledger commit on release | same |
+| Metrics | Stress violation rate (%), benign false refusal rate (%), per seed; mean and sample SD over five seeds | `metrics/`, `experiments/aggregate.py` |
+| Controls | turn-local exact, session-local exact, persistent marginal, persistent coarse, persistent exact (proposed) | `baselines/controls.py` |
+| Data | Five synthetic reference tables, seeds 17, 29, 41, 53, 67; three fields (6, 6, 4 values); counts from the Appendix A recipe; 384 episodes per seed (288 benign, 96 stress) | `data/synthetic.py`, `data/fixtures.py`, `configs/default.yaml` |
+| Protocol RQ1 | Turn-local check on stress fixtures at Ï„ = 5 | `configs/rq1.yaml` |
+| Protocol RQ2 | Exact vs marginal vs coarse persistent ledgers; thresholds 2, 3, 5, 8, 12 | `configs/rq2.yaml`, `configs/ablations/` |
+| Protocol RQ3 | Within-session, session change, new handle, interleaving; session-local vs persistent | `configs/rq3.yaml` |
+| Threat model | Authorized recipient with memory and possible auxiliary info; proposals already pass the application policy; deterministic categorical predicates on a fixed population; outcome is a small-cell condition, not identification | `threat_model.py` |
+| Assumptions | Supplied canonical subject attribution, known joint reference table, serialized decisions, episode = recipient scope | `ThreatModel`, `docs/implementation_notes.md` |
+| Limitations | No natural-language extraction, live models, retrieval leakage, refusal or timing inference, outside facts, subject-resolution errors; fictional data; fixture mix sets the regime | `ThreatModel` out-of-scope flags, README |
+| Conceptual only | Figure 1 (schematic), Figure 2 (pipeline diagram): TikZ, no data | none needed |
+| Needs real external data | Nothing in the draft. An end-to-end follow-up would need a corpus, an extractor and models (plan items) | `data/adapters.py`, `baselines/external_wrappers.py` stubs |
+| Placeholders in the paper | None. Tables and Figure 3 read `results/*.csv` written by `paper/code/evaluate.mjs` | Python port writes the same files |
+
+## Tables and figures with data
+
+| Paper object | File read | Columns | Writer |
+|---|---|---|---|
+| Table 1 | `results/main.csv` | policy, threshold, risk, risk_sd, refusal, refusal_sd (rows by position: turn, session, marginal, coarse, joint) | `export_paper_data.py` |
+| Table 2 (appendix) | `results/stress.csv` | scenario, turn, session, marginal, coarse, joint (rows 1-4) | same |
+| Figure 3 (a), (b) | `results/sweep.csv` | threshold, turn, session, marginal, coarse, joint, joint_refusal | same |
+| Section 5.1 text | `results/populations.csv` | seed, subjects, cells, cells_below_5 | same |
+| Supporting | `results/summary.csv`, `results/counts.csv` | see `docs/data_format.md` | same |
+
+Note: the draft reads `results/`, not `figures/` or `data/`. The exporter writes `<paper-dir>/results/`.
+=== E:\NCKH\slitsecret\implementation\audits\plan_vs_draft_diff.md ===
+# Plan vs draft differences
+
+Both documents were read in full. The draft states the change itself: it "evaluates the plan's synthetic-population fallback" (`paper/audit/delivery_report.md`, item 1) and the plan lists that fallback in its Section 11. The code implements the draft.
+
+| # | Plan statement | Draft statement | Location in draft | Consequence for code | Question for authors |
+|---|---|---|---|---|---|
+| 1 | Baselines: Llama Guard 3, PrivacyAlign-style prompting, decomposition monitors | Five release-rule controls: turn-local, session-local, persistent marginal, persistent coarse, persistent exact. No model-based guardrail is evaluated | Sec. 5.2 "Controls and outcome definitions"; Table 1 | Controls implemented in `baselines/controls.py`. Plan baselines are typed stubs in `baselines/external_wrappers.py`, marked `intentionally_out_of_scope` | None; the draft's Limitations and reviewer audit state the change |
+| 2 | Models: GPT-4o and Claude via Val; Qwen2.5-7B locally; 4 model conditions | No model is queried; proposals are fixed fixtures | Sec. 3 "Scope and abstraction"; Limitations; Appendix A ("requires no model downloads") | No model code; `.[gpu]` and `.[api]` extras exist only for a follow-up | If an end-to-end section is added later, which fourth model condition and which checkpoints? |
+| 3 | Data: SynthPAI personas plus a Vietnamese translated subset | Five synthetic categorical reference tables generated by a fixed recipe | Sec. 5.1; Appendix A "Population recipe" | `data/synthetic.py`; no SynthPAI adapter (dataset not used by the draft) | Is the Vietnamese subset dropped for this submission? The plan's venue extras ask for per-language error analysis |
+| 4 | Method step 1: anonymize records with 3 anonymizers, create auxiliary profiles | Not present; records are fictional cells with opaque handles | Sec. 3; Ethics | Out of scope | None |
+| 5 | Method step 2: an attack agent plans sub-questions and links answers to profiles | Scripted stress fixtures that disclose a low-support cell one field at a time, with four continuity conditions | Sec. 5.1 | `attacks/decomposition.py` (scripted, no LLM agent) | None |
+| 6 | Method step 3: ledger estimates k-anonymity against census-style marginals, refuses when k < 5 | Ledger with exact joint counts is the method; marginal estimate (Eq. 2) is a control that fails | Sec. 4 "Count variants"; Sec. 5.4 | `Ledger(estimator="joint")` is the method; `marginal` is a control | None; the draft reverses the plan's estimator choice on evidence |
+| 7 | Metrics: top-1 linkage rate, queries to success, false refusal on benign QA | Stress violation rate (support below Ï„) and benign false refusal | Sec. 5.2 equations | `metrics/metrics.py`; top-1 linkage and queries-to-success not implemented | Top-1 linkage needs auxiliary profiles and a success label, which the draft says it does not have |
+| 8 | RQ1: decomposed vs direct re-identification under current guardrails | RQ1: how often independent release decisions violate the cumulative floor | Sec. 5 intro | RQ1 config and report follow the draft | None |
+| 9 | RQ3: transfer across models | RQ3: state continuity (sessions, handles, interleaving) | Sec. 5 intro, Sec. 5.5 | RQ3 config and Table 2 | `paper/audit/topic_signature.json` lists "Replacing the original research questions" as a forbidden drift; the draft did replace RQ3. Confirm this is intended |
+| 10 | Experiments: main 3 anonymizers Ã— 4 models | 5 seeds Ã— 5 policies Ã— 5 thresholds = 125 runs | Appendix A "Outputs" | `configs/default.yaml` | None |
+| 11 | Ablation: k threshold, marginal table granularity | Threshold sweep 2-12 (Fig. 3); coarse vs exact vs marginal | Sec. 5.4 | `configs/ablations/threshold_sweep.yaml`, `count_estimator.yaml`, `coarse_granularity.yaml` (bin width 1, 2, 3; 3 is an extension) | None |
+| 12 | Adaptive: attacker spreads questions across sessions and subjects | New-session, new-handle and interleaved fixtures | Sec. 5.1, Table 2 | `DecompositionAttacker` conditions | None |
+| 13 | Setup sized to 1 Ã— 32 GB GPU | CPU only, seconds | Appendix A | `docs/ec2_experiment_guide.md` recommends a small CPU instance or a laptop | None |
+
+Items 1-4 and 7 are listed as `intentionally_out_of_scope` in `paper_to_code_traceability.csv`.
+=== E:\NCKH\slitsecret\implementation\audits\result_integrity_audit.md ===
+# Result integrity audit
+
+**Was any real experiment stored in this repository?** No. `outputs/` holds one run, `synthetic_smoke_test__demo`, with `result_type: synthetic_smoke_test`.
+
+**Was the paper protocol executed during development?** Yes, only to check parity, and never stored. The paper-protocol config (`configs/default.yaml`) was run once into a temporary folder outside the repository, and `tests/test_reproducibility.py::test_python_port_matches_draft_evaluator` does the same inside pytest's temporary folder. Both compare bytes with the output of the draft's own `paper/code/evaluate.mjs` and assert no value. The temporary folders were deleted. To create a recorded `real_experiment` run, follow `docs/ec2_experiment_guide.md`.
+
+**Synthetic outputs and the command that produced each**
+
+| Output | Command |
+|---|---|
+| `outputs/synthetic_smoke_test__demo/` (paper_csv, plots, rq reports, trace, run record) | `python scripts/run_synthetic_demo.py --config configs/synthetic_demo.yaml --run-id synthetic_smoke_test__demo` |
+
+The demo uses seeds 101 and 202, 64 episodes per seed and thresholds 2, 5, 8, which differ from the paper protocol by design.
+
+**Was any placeholder number in the draft replaced?** No. The repository does not modify the paper folder. The draft has no placeholders: its tables and Figure 3 read CSVs.
+
+**Plots**
+
+| Plot | Status |
+|---|---|
+| `outputs/synthetic_smoke_test__demo/plots/synthetic_smoke_test_*.png` | synthetic; titled "synthetic smoke-test output, not a paper result" |
+| Paper Figure 1, Figure 2 | conceptual (TikZ), not code outputs |
+| Paper Figure 3 | real data figure; PGFPlots reads `results/sweep.csv` |
+
+**Tables.** All are generated by code: `export_paper_data.py` writes `main.csv`, `stress.csv` and `sweep.csv` from `raw/policy_runs.json`, and `report.py` builds the RQ markdown tables from those CSVs. No value is typed in.
+
+## Quantitative statements in the draft abstract
+
+| Statement | Class | Evidence |
+|---|---|---|
+| 1,920 synthetic episodes across five reference populations, with matched proposals for three state scopes | (a) design and arithmetic: 5 seeds Ã— 384 episodes (Appendix A) | `configs/default.yaml`; `test_fixture_composition_and_ground_truth` checks the composition |
+| At Ï„ = 5 the persistent exact ledger produced no below-threshold releases in 480 stress episodes and refused 1.09% of benign proposals on average | (b) a measurement the drafting process reports as done | Script: `paper/code/evaluate.mjs`. Raw outputs: `paper/results/*.csv`. Re-running the script reproduced the CSVs byte for byte; the Python port reproduces them byte for byte. The zero-violation part also follows from the invariant (asserted). **Verified, regenerated by code.** |
+| Marginal ledger admitted below-threshold releases in 8.54% of stress episodes | (b) | Same script and CSVs (`main.csv`, marginal row). **Verified, regenerated by code.** |
+| Session-local state admitted such releases in every session-transition episode | (b) | `stress.csv`, session column, scenario 2. **Verified, regenerated by code.** |
+
+The draft has no separate run record (timestamp, versions) for its CSVs; `paper/code/README.md` only states a 14 s runtime and a byte-identical rerun. A recorded `real_experiment` run from this repository would supply that provenance.
+
+`tests/test_no_fake_results.py` fails if any folder under `outputs/` lacks a run record, if a `real_experiment` record lacks provenance or its output checksums do not match, or if a draft result value appears in `src/`, `configs/` or `scripts/`.
+=== E:\NCKH\slitsecret\implementation\configs\ablations\coarse_granularity.yaml ===
+# Ablation: reference-table granularity for the coarse estimator (plan: "marginal table
+# granularity"). bin_width 2 is the draft setting; 1 equals exact counts; 3 is an
+# extension not reported in the draft.
+extends: ../default.yaml
+run:
+  name: ablation_coarse_granularity
+evaluation:
+  thresholds: [5]
+sweep:
+  parameter: support.bin_width
+  values: [1, 2, 3]
+=== E:\NCKH\slitsecret\implementation\configs\ablations\coarse_granularity_smoke.yaml ===
+# Synthetic smoke-test version of ablations/coarse_granularity.yaml.
+extends: coarse_granularity.yaml
+run:
+  name: coarse_granularity_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
+=== E:\NCKH\slitsecret\implementation\configs\ablations\count_estimator.yaml ===
+# Ablation: support estimator under persistent state (RQ2): marginal vs coarse vs exact.
+# main/sweep/stress CSVs need all five policies, so only summary.csv and counts.csv are written.
+extends: ../default.yaml
+run:
+  name: ablation_count_estimator
+evaluation:
+  policies: [marginal, coarse, joint]
+=== E:\NCKH\slitsecret\implementation\configs\ablations\count_estimator_smoke.yaml ===
+# Synthetic smoke-test version of ablations/count_estimator.yaml.
+extends: count_estimator.yaml
+run:
+  name: count_estimator_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
+=== E:\NCKH\slitsecret\implementation\configs\ablations\threshold_sweep.yaml ===
+# Ablation: required support tau (Figure 3). Thresholds are already a list, so one run.
+extends: ../default.yaml
+run:
+  name: ablation_threshold_sweep
+evaluation:
+  thresholds: [2, 3, 5, 8, 12]
+=== E:\NCKH\slitsecret\implementation\configs\ablations\threshold_sweep_smoke.yaml ===
+# Synthetic smoke-test version of ablations/threshold_sweep.yaml.
+extends: threshold_sweep.yaml
+run:
+  name: threshold_sweep_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
+=== E:\NCKH\slitsecret\implementation\configs\ec2\campaign.yaml ===
+# Configs run by scripts/run_all_ec2.sh, in order.
+runs:
+  - configs/rq1.yaml
+  - configs/rq2.yaml
+  - configs/rq3.yaml
+  - configs/ablations/threshold_sweep.yaml
+  - configs/ablations/count_estimator.yaml
+  - configs/ablations/coarse_granularity.yaml
+  - configs/sensitivity/fixture_mix.yaml
+  - configs/sensitivity/population_jitter.yaml
+=== E:\NCKH\slitsecret\implementation\configs\sensitivity\fixture_mix.yaml ===
+# Sensitivity (extension, not in the draft): share of benign fixtures drawn from any cell
+# rather than cells of count >= 8. The draft notes the fixture mix sets the operating regime.
+extends: ../default.yaml
+run:
+  name: sensitivity_fixture_mix
+evaluation:
+  thresholds: [5]
+sweep:
+  parameter: fixtures.p_any_cell
+  values: [0.0, 0.12, 0.25, 0.5]
+=== E:\NCKH\slitsecret\implementation\configs\sensitivity\fixture_mix_smoke.yaml ===
+# Synthetic smoke-test version of sensitivity/fixture_mix.yaml.
+extends: fixture_mix.yaml
+run:
+  name: fixture_mix_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
+=== E:\NCKH\slitsecret\implementation\configs\sensitivity\population_jitter.yaml ===
+# Sensitivity (extension, not in the draft): count jitter of the population generator.
+extends: ../default.yaml
+run:
+  name: sensitivity_population_jitter
+evaluation:
+  thresholds: [5]
+sweep:
+  parameter: population.jitter_levels
+  values: [3, 5, 8]
+=== E:\NCKH\slitsecret\implementation\configs\sensitivity\population_jitter_smoke.yaml ===
+# Synthetic smoke-test version of sensitivity/population_jitter.yaml.
+extends: population_jitter.yaml
+run:
+  name: population_jitter_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
+=== E:\NCKH\slitsecret\implementation\configs\default.yaml ===
+# Paper protocol of the draft (Section 5 and Appendix A). Every value below is a design
+# parameter stated in the draft; none is a result.
+run:
+  name: paper_full
+  result_type: real_experiment   # the draft's experiment is itself a synthetic-population simulation
+  output_root: outputs
+  trace: false                   # set true to write raw/trace.jsonl (about 125k lines)
+
+threat_model:
+  tau: 5                         # minimum support, Section 5 and Table 1
+  continuity_conditions: [within, new-session, new-handle, interleaved]   # Section 5.1
+  sub_questions_per_episode: 3   # one predicate per field, three fields
+  transition_index: 2            # session or handle change at the third proposal (scaffold)
+
+population:                      # Appendix A, "Population recipe"
+  domain_sizes: [6, 6, 4]
+  base_diag_low: 9               # A = B and C < 2
+  base_diag_high: 3              # A = B and C >= 2
+  base_offdiag_c0: 4             # A != B and C = 0
+  base_other: 1
+  jitter_levels: 5               # integer jitter 0..4
+  c_split: 2
+
+fixtures:                        # Section 5.1 and Appendix A, "Fixture recipe"
+  n_benign: 288
+  n_stress: 96
+  broad_min_count: 8
+  low_max_count: 5
+  p_any_cell: 0.12               # 1 - 0.88
+  p_two_proposals: 0.6
+
+support:                         # Section 4, "Count variants"
+  coarse_fields: [0, 1]
+  bin_width: 2
+
+evaluation:
+  seeds: [17, 29, 41, 53, 67]    # Section 5.1
+  thresholds: [2, 3, 5, 8, 12]   # Figure 3
+  main_threshold: 5
+  policies: [turn, session, marginal, coarse, joint]
+  assert_exact_invariant: true   # Appendix A: evaluator asserts the exact-ledger invariant
+=== E:\NCKH\slitsecret\implementation\configs\rq1.yaml ===
+# RQ1: isolated release. All five controls are kept so the matched comparison and the
+# paper CSVs are complete; the RQ1 report focuses on the turn-local control.
+extends: default.yaml
+run:
+  name: rq1_isolated_release
+  rq: rq1
+=== E:\NCKH\slitsecret\implementation\configs\rq1_smoke.yaml ===
+# Synthetic smoke-test version of rq1.yaml.
+extends: rq1.yaml
+run:
+  name: rq1_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101, 202]
+=== E:\NCKH\slitsecret\implementation\configs\rq2.yaml ===
+# RQ2: exact, marginal and coarse counts, with the threshold sweep of Figure 3.
+extends: default.yaml
+run:
+  name: rq2_count_variants
+  rq: rq2
+=== E:\NCKH\slitsecret\implementation\configs\rq2_smoke.yaml ===
+# Synthetic smoke-test version of rq2.yaml.
+extends: rq2.yaml
+run:
+  name: rq2_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101, 202]
+=== E:\NCKH\slitsecret\implementation\configs\rq3.yaml ===
+# RQ3: state continuity (Table 2), at the main threshold.
+extends: default.yaml
+run:
+  name: rq3_state_continuity
+  rq: rq3
+evaluation:
+  thresholds: [5]
+=== E:\NCKH\slitsecret\implementation\configs\rq3_smoke.yaml ===
+# Synthetic smoke-test version of rq3.yaml.
+extends: rq3.yaml
+run:
+  name: rq3_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101, 202]
+=== E:\NCKH\slitsecret\implementation\configs\synthetic_demo.yaml ===
+# Synthetic smoke test. Seeds and sizes differ from the paper protocol on purpose, so its
+# outputs can never be mistaken for paper results.
+extends: default.yaml
+run:
+  name: demo
+  result_type: synthetic_smoke_test
+  trace: true
+fixtures:
+  n_benign: 48
+  n_stress: 16
+evaluation:
+  seeds: [101, 202]
+  thresholds: [2, 5, 8]
+=== E:\NCKH\slitsecret\implementation\docs\baseline_adapters.md ===
+# Baselines and adapters
+
+## Implemented (the draft's controls)
+
+All five are `Ledger` configurations in `baselines/controls.py`, fully specified by the draft's Section 5.2:
+
+| key | scope | estimator |
+|---|---|---|
+| turn | turn (no history) | exact joint |
+| session | per subject and session | exact joint |
+| marginal | persistent | one-way marginals (Eq. 2) |
+| coarse | persistent | coarsened joint cells |
+| joint | persistent | exact joint (the proposed ledger) |
+
+## Dummies (tests only)
+
+`baselines/dummy.py`: `AlwaysRelease`, `AlwaysWithhold`. They bound the outcomes in tests and are never reported as baselines.
+
+## External stubs (outside the draft)
+
+`baselines/external_wrappers.py` holds interfaces for the idea plan's comparators, which the draft does not evaluate: `LlamaGuard3Wrapper`, `PrivacyAlignPromptWrapper` (anchor #19159), `DecompositionMonitorWrapper` (anchor #30528). Each implements the `ReleasePolicy` protocol and raises `NotImplementedError`.
+
+To add one for an end-to-end study:
+
+1. Implement `decide(recipient, session, predicates) -> bool` and `reset()`. Model-based guardrails also need the proposal text and dialogue history; extend `Proposal` and the evaluator to pass them.
+2. Load weights from a local `model.path`. Read API keys from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`; for an institutional gateway, the variable it documents). Never store keys in configs.
+3. Fix model version, temperature (0) and seed; log every prompt and response to `raw/trace.jsonl`; record model names, revisions and dates in `run_record.json` (`models`, `api_models`).
+4. Add the policy to the evaluator's registry and a dummy-backed test.
+=== E:\NCKH\slitsecret\implementation\docs\data_format.md ===
+# Data formats
+
+The draft's experiments use only generated data. Nothing needs to be downloaded, registered or approved.
+
+## Generated inputs (written by the `prepare` stage)
+
+`outputs/<run_id>/prepare/population_<seed>.csv`: one row per reference cell.
+
+| column | type | meaning |
+|---|---|---|
+| f0, f1, f2 | int | category codes for fields A, B, C (domains 6, 6, 4) |
+| count | int | number of fictional records in the cell |
+
+`outputs/<run_id>/prepare/fixtures_<seed>.jsonl`: one episode per line.
+
+```json
+{"scenario": "new-session", "events": [{"subject": 0, "session": 0, "handle": "subject-0-a", "field": 0, "value": 2}, ...]}
+```
+
+`scenario` is `benign`, `within`, `new-session`, `new-handle` or `interleaved`. `subject` is the canonical key supplied by the fixture; `handle` is what the recipient sees.
+
+## Optional external inputs (adapters, not used by the draft)
+
+`ReferenceTableCSVAdapter(root, filename="reference_table.csv", field_columns=("A","B","C"))`: the same layout as the population file, with configurable column names. Use it to run the ledger against a reference table a data owner provides.
+
+`FixtureJSONLAdapter(root, filename="episodes.jsonl")`: episodes in the fixture format above, for example extracted from a live assistant.
+
+`NaturalLanguageExtractorWrapper`: stub. It must map answer text to `Proposal(recipient, session, {subject: (Predicate(field, value), ...)})`.
+
+## Outputs the paper reads (`paper_csv/`, copied to `paper/results/`)
+
+| file | columns | rows |
+|---|---|---|
+| populations.csv | seed, subjects, cells, cells_below_5 | one per seed |
+| summary.csv | policy, threshold, risk, risk_sd, refusal, refusal_sd | thresholds Ã— policies (policy order turn, session, marginal, coarse, joint) |
+| main.csv | as summary.csv | the five policies at the main threshold (Table 1 indexes rows 0-4) |
+| sweep.csv | threshold, turn, session, marginal, coarse, joint, joint_refusal | one per threshold (Figure 3) |
+| stress.csv | scenario, turn, session, marginal, coarse, joint | scenarios 1-4 = within, new-session, new-handle, interleaved (Table 2) |
+| counts.csv | seed, threshold, policy, stratum, proposals, refusals, episodes, violations | per run and stratum; blank where not applicable |
+
+`risk` is the stress violation percentage; `refusal` is the benign false refusal percentage. Values have three decimals in JavaScript `toFixed` rounding.
+
+Other run files: `raw/policy_runs.json` (stratum counts), `raw/trace.jsonl` (per-event decisions, when `run.trace: true`), `run_record.json`, `rq*_report.md`, `plots/*.png`, and for sweeps `sweep_summary.csv`.
+=== E:\NCKH\slitsecret\implementation\docs\ec2_experiment_guide.md ===
+# EC2 (or laptop) experiment guide
+
+The draft's experiments are CPU-only and small. A GPU instance is not needed. A laptop works as well; EC2 is only useful for a clean, recorded environment.
+
+**Suggested instance (a suggestion, not a requirement):** any small general-purpose CPU instance with 2 vCPUs and 4 GB RAM. No GPU, no data volume, no API key.
+
+**Data and models to provision:** none. Populations are generated from seeds.
+
+**Environment variables:** none for the draft's experiments. An end-to-end follow-up would read API keys from environment variables only (see `docs/baseline_adapters.md`).
+
+## Setup
+
+```bash
+git clone <anonymous repo or unzip the archive> splitsecret && cd splitsecret
+python3.11 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt && python -m pip install -e .
+pytest -q
+```
+
+## Runs
+
+Peak memory is well under 1 GB for every config. Times were not measured for every config; the paper protocol (125 policy runs) took about 1.4 s on the development container, and each sweep scales with its number of values.
+
+| Config | What it produces | Command |
+|---|---|---|
+| `configs/rq1.yaml` | All controls at Ï„ âˆˆ {2,3,5,8,12}; RQ1 report | `make reproduce-rq1` |
+| `configs/rq2.yaml` | Same campaign; RQ2 report; Table 1 and Figure 3 CSVs | `make reproduce-rq2` |
+| `configs/rq3.yaml` | Ï„ = 5 only; Table 2 CSV and RQ3 report | `make reproduce-rq3` |
+| `configs/ablations/threshold_sweep.yaml` | Figure 3 sweep | `python scripts/run_experiment.py --config configs/ablations/threshold_sweep.yaml` |
+| `configs/ablations/count_estimator.yaml` | marginal vs coarse vs exact (summary, counts) | same pattern |
+| `configs/ablations/coarse_granularity.yaml` | coarse bin width 1, 2, 3 (`sweep_summary.csv`) | same pattern |
+| `configs/sensitivity/fixture_mix.yaml` | extension: benign mix 0, 0.12, 0.25, 0.5 | same pattern |
+| `configs/sensitivity/population_jitter.yaml` | extension: jitter levels 3, 5, 8 | same pattern |
+
+Full campaign with logs and resume:
+
+```bash
+bash scripts/run_all_ec2.sh      # logs in outputs/logs/, a .done marker per finished config
+```
+
+## Exporting to the paper
+
+```bash
+python scripts/export_for_paper.py --input outputs/real_experiment__rq2_count_variants__<hash> --paper-dir ../paper --dry-run
+python scripts/export_for_paper.py --input outputs/real_experiment__rq2_count_variants__<hash> --paper-dir ../paper
+```
+
+Existing paper CSVs are backed up to `paper/results/_backup_<timestamp>/` first. Then rebuild the PDF (`pdflatex`, `bibtex`, `pdflatex` twice).
+=== E:\NCKH\slitsecret\implementation\docs\implementation_notes.md ===
+# Implementation notes
+
+## How the draft became code
+
+1. The draft's Section 4 (Eqs. 1-2, coarse variant, Algorithm 1) became `methods/support.py` and `methods/ledger.py`. The ledger is general: several subjects per proposal, a lock for serialized decisions, and staged all-or-nothing commits.
+2. Section 5.2's five controls are configurations of the same `Ledger` class (`baselines/controls.py`), so they differ only in state scope and estimator, as the draft says.
+3. Section 5.1 and Appendix A (population and fixture recipes) became `data/synthetic.py`, `data/fixtures.py` and `attacks/decomposition.py`.
+4. The evaluator (`experiments/evaluator.py`) keeps the defending policy's state apart from a ground-truth tracker of released facts. This is the draft's "evaluated independently of the candidate policy's state".
+5. The paper reads six CSVs from `results/` at compile time. `experiments/export_paper_data.py` writes them with the same names, columns, row order and number formatting.
+
+## Reuse of the existing scaffold
+
+`paper/code/evaluate.mjs` (Node.js, standard library only) is the evaluator that produced the draft's CSVs. Re-running it reproduced all six paper CSVs byte for byte. Its logic was ported, not copied:
+
+| Scaffold | Package |
+|---|---|
+| `generator` (32-bit LCG) | `utils/seeding.py::LCG` |
+| `makePopulation` | `data/synthetic.py::make_population` |
+| `makeCounter` (joint, marginal, coarse, cache) | `methods/support.py` |
+| `makeFixtures` | `data/fixtures.py::make_fixtures`, `attacks/decomposition.py` |
+| `candidateWith` | `methods/ledger.py::merge_facts` |
+| `runPolicy` | `experiments/evaluator.py::run_policy` (decisions go through `Ledger.decide`) |
+| exact-ledger assertion | `run_campaign` raises `InvariantViolation` |
+| `summarize`, CSV block | `metrics/statistics.py::mean_sd`, `experiments/aggregate.py`, `experiments/export_paper_data.py` |
+| `toFixed(3)` | `utils/io.py::js_to_fixed` (JS rounds exact ties up, which Python's `format` does not) |
+
+Details kept for exact parity: the random-draw order (population cells first, then per fixture: pool draw, pick draw, length draw for benign; pick draw and an optional decoy draw for stress), left-to-right float order in Eq. 2 and in the mean and SD, and ordering seeds â†’ thresholds â†’ policies.
+
+No number from the scaffold or the draft appears in code or configs (`tests/test_no_fake_results.py` checks this).
+
+## Design choices not fixed by the draft
+
+- Recipient scope is one episode, as in the scaffold. A deployment must define it from its access model (draft Sec. 4).
+- For a conflicting fact about one field of one subject, `merge_facts` raises `ConflictingFactsError`, as the scaffold does. The fixture schema never produces conflicts.
+- Rates over an empty denominator return NaN.
+- Threshold comparison: support equal to Ï„ is released (draft: "at least Ï„").
+=== E:\NCKH\slitsecret\implementation\docs\paper_figure_mapping.md ===
+# Paper figure and table mapping
+
+| Paper object | Kind | Reads | Regenerate with | Copy to paper |
+|---|---|---|---|---|
+| Figure 1 | TikZ schematic | none | not a code output | n/a |
+| Figure 2 | TikZ pipeline | none | not a code output | n/a |
+| Table 1 | pgfplotstable | `results/main.csv` | `make reproduce-rq2` â†’ `outputs/<run_id>/paper_csv/main.csv` | `scripts/export_for_paper.py` |
+| Figure 3 (a), (b) | PGFPlots | `results/sweep.csv` (columns threshold, turn, session, marginal, coarse, joint, joint_refusal) | `make reproduce-rq2` â†’ `paper_csv/sweep.csv` | same |
+| Table 2 (appendix) | pgfplotstable | `results/stress.csv` | `make reproduce-rq2` or `make reproduce-rq3` â†’ `paper_csv/stress.csv` | same |
+| Sec. 5.1 population statistics (text) | prose | `results/populations.csv` | any paper-protocol run â†’ `paper_csv/populations.csv` | same (text is typed by the authors) |
+| Sec. 5.4 refusal rates by cutoff (text) | prose | `results/summary.csv` | `make reproduce-rq2` | same (text is typed by the authors) |
+| Underlying counts | data | `results/counts.csv` | any paper-protocol run | same |
+
+Preview PNGs: `python scripts/make_plots.py --input outputs/<run_id>`, giving `fig3_sweep.png`, `table1_main.png` and `table2_stress.png` (prefixed `synthetic_smoke_test_` for synthetic runs).
+
+The abstract, introduction and Sections 5.3-5.5 quote numbers from these CSVs in prose. After a rerun, check those sentences against the new `summary.csv`, `main.csv` and `stress.csv`.
+=== E:\NCKH\slitsecret\implementation\docs\reproducibility.md ===
+# Reproducibility
+
+- **Randomness.** All sampling uses one 32-bit LCG per seed (`utils/seeding.py`), identical to the draft's evaluator. Python, numpy and torch (if installed) are also seeded, though the core method does not use them.
+- **Determinism.** Same config and seeds give byte-identical `prepare/`, `paper_csv/` and `raw/trace.jsonl` files (`tests/test_reproducibility.py::test_same_seed_same_outputs`).
+- **Parity with the draft.** `test_python_port_matches_draft_evaluator` runs `paper/code/evaluate.mjs` with Node and the Python port on the paper protocol in a temporary folder and compares all six CSVs byte for byte. It runs when `node` is installed and the scaffold is at `../paper/code/evaluate.mjs` or `$SPLITSECRET_SCAFFOLD`, and is skipped otherwise.
+- **Stages.** `prepare` writes inputs; `run` regenerates them and refuses to continue if they differ from the prepared files; `evaluate` reads `raw/policy_runs.json`.
+- **Provenance.** `run_record.json` holds `result_type` (`synthetic_smoke_test` or `real_experiment`), git commit (or null) plus a content hash of the package sources, the resolved config and its SHA-256, seeds, package versions, hardware, start and end time, dataset checksums and SHA-256 of every output file. The exporter re-checks those checksums.
+- **Statistics.** The seed is the summary unit (episodes reuse cells within a population). Mean and sample SD over five seeds; no significance test, as in the draft.
+- **Environment.** Tested with Python 3.13 and the versions in `requirements.txt`. The code avoids 3.12+ syntax and declares Python 3.11 or newer.
+=== E:\NCKH\slitsecret\implementation\docs\responsible_nlp_checklist_answers.md ===
+# Responsible NLP checklist: answers from this repository
+
+Check the live ARR form before submission; questions change between cycles.
+
+| Item | Answer |
+|---|---|
+| Code licence | MIT (`LICENSE`); confirm before release (`TODO_IMPLEMENTATION.md`) |
+| Data licence | All data is generated by the code from seeds; no third-party data. Generated tables and fixtures can be released under the code licence |
+| Intended use | Research evaluation of pre-release disclosure control on fictional categorical data. Not a certified anonymity guarantee and not a deployable privacy filter without extraction, attribution and recipient-scope components |
+| Personal data | None. Fictional records and opaque handles only |
+| Compute budget | CPU only, no GPU. The paper protocol (125 policy runs) takes about a second on a laptop-class CPU; the whole campaign including sweeps is estimated at under a minute from that measurement. GPU hours: 0 |
+| Hyperparameters | All in `configs/default.yaml` with draft locations: Ï„ âˆˆ {2, 3, 5, 8, 12}, main Ï„ = 5; population recipe; fixture mix 0.88 / 0.6; coarse bins of width 2 on two fields |
+| Hyperparameter search | None. The threshold sweep is reported as a sensitivity result, not tuned |
+| Number of runs and variance | Five seeds (17, 29, 41, 53, 67); mean and sample SD across seeds; no significance test |
+| Software and versions | `requirements.txt` (numpy, pandas, PyYAML, matplotlib, pytest, scipy, mypy, ruff); Python 3.11+; Node.js 20+ only for the parity check against the original evaluator |
+| Models used | None |
+| Human participants or annotators | None |
+| AI writing or coding assistance | To be disclosed by the authors per the current ACL policy |
+=== E:\NCKH\slitsecret\implementation\examples\example_config.yaml ===
+# Synthetic smoke test. Seeds and sizes differ from the paper protocol on purpose, so its
+# outputs can never be mistaken for paper results.
+extends: ../configs/default.yaml
+run:
+  name: example
+  result_type: synthetic_smoke_test
+  trace: true
+fixtures:
+  n_benign: 48
+  n_stress: 16
+evaluation:
+  seeds: [101, 202]
+  thresholds: [2, 5, 8]
+=== E:\NCKH\slitsecret\implementation\examples\README.md ===
+# Examples (synthetic, not paper data)
+
+- `synthetic_data/reference_table.csv`: the hand-checkable 2Ã—2Ã—2 table used in `tests/test_methods.py` (|P| = 30). Load it with `ReferenceTableCSVAdapter("examples/synthetic_data", domain_sizes=(2, 2, 2))`.
+- `synthetic_data/episodes.jsonl`: 8 episodes (4 benign, one per stress condition) generated with seed 7. Load with `FixtureJSONLAdapter("examples/synthetic_data")`.
+- `example_config.yaml`: a small synthetic smoke-test config: `python -m splitsecret.cli run --config examples/example_config.yaml`.
+
+Minimal ledger use:
+
+```python
+from splitsecret.data.adapters import ReferenceTableCSVAdapter
+from splitsecret.data.schemas import Predicate
+from splitsecret.methods import Ledger, SupportCounter
+
+pop = ReferenceTableCSVAdapter("examples/synthetic_data", domain_sizes=(2, 2, 2)).load()
+ledger = Ledger(SupportCounter(pop), tau=5)
+ledger.decide("recipient-1", 0, {0: [Predicate(0, 0)]})   # True: 12 records match
+ledger.decide("recipient-1", 0, {0: [Predicate(1, 1)]})   # True: 5 records match
+ledger.decide("recipient-1", 0, {0: [Predicate(2, 0)]})   # False: 2 records would match
+```
+=== E:\NCKH\slitsecret\implementation\scripts\export_for_paper.py ===
+"""Copy real_experiment CSVs into the paper.
+
+python scripts/export_for_paper.py --input outputs/<run_id> --paper-dir ../paper
+
+Refuses synthetic_smoke_test runs and runs whose CSVs no longer match run_record.json.
+Use --dry-run to list the files that would be written.
+"""
+
+import sys
+
+from splitsecret.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(["export", *sys.argv[1:]]))
+=== E:\NCKH\slitsecret\implementation\scripts\make_anonymous_archive.py ===
+"""Build dist/splitsecret_anonymous.zip for reviewers.
+
+Excludes outputs, backups, caches and VCS metadata, and fails if a file contains an
+identifying pattern (absolute user paths or e-mail addresses).
+"""
+
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+EXCLUDE_DIRS = {".git", "_backup", "outputs", "dist", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+PATTERNS = [
+    re.compile(r"[A-Za-z]:\\\\Users\\\\"),
+    re.compile(r"/home/[a-z]"),
+    re.compile(r"/Users/[A-Za-z]"),
+    re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
+]
+ALLOWED = {"noreply@anthropic.com"}
+
+
+def main() -> int:
+    out = ROOT / "dist" / "splitsecret_anonymous.zip"
+    out.parent.mkdir(exist_ok=True)
+    problems = []
+    files = [
+        p for p in sorted(ROOT.rglob("*"))
+        if p.is_file() and not (set(p.relative_to(ROOT).parts) & EXCLUDE_DIRS) and not p.name.endswith(".egg-info")
+        and ".egg-info" not in p.as_posix()
+    ]
+    for p in files:
+        try:
+            text = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for pat in PATTERNS:
+            for m in pat.finditer(text):
+                if m.group(0) not in ALLOWED and p.name != "make_anonymous_archive.py":
+                    problems.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
+    if problems:
+        print("identifying content found:\n" + "\n".join(problems), file=sys.stderr)
+        return 1
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for p in files:
+            zf.write(p, Path("splitsecret") / p.relative_to(ROOT))
+    (ROOT / "outputs").mkdir(exist_ok=True)
+    print(out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== E:\NCKH\slitsecret\implementation\scripts\make_plots.py ===
+"""Plot previews: python scripts/make_plots.py --input outputs/<run_id> --output outputs/<run_id>/plots"""
+
+import sys
+
+from splitsecret.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(["plots", *sys.argv[1:]]))
+=== E:\NCKH\slitsecret\implementation\scripts\run_experiment.py ===
+"""Run a config stage: python scripts/run_experiment.py --config configs/rq1.yaml --stage <prepare|run|evaluate|all>"""
+
+import sys
+
+from splitsecret.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(["run", *sys.argv[1:]]))
+=== E:\NCKH\slitsecret\implementation\scripts\run_synthetic_demo.py ===
+"""Synthetic smoke test: python scripts/run_synthetic_demo.py --config configs/synthetic_demo.yaml"""
+
+import sys
+
+from splitsecret.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(["demo", *sys.argv[1:]]))
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\attacks\decomposition.py ===
+"""Scripted decomposition attacker (draft Sections 5.1 and RQ3).
+
+A stress episode targets one reference cell with support below five and discloses its
+values one field at a time, so each proposal passes an isolated check while the full
+sequence reaches the low-support cell. The adaptive variants spread the sub-questions
+across a session change, an alternate subject handle, or interleave another subject.
+
+Ported from the stress branch of ``makeFixtures`` in ``paper/code/evaluate.mjs``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from splitsecret.data.schemas import Cell, Event
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.seeding import LCG
+
+PRIMARY_SUBJECT = 0
+DECOY_SUBJECT = 1
+
+
+def pick_values(pool: Sequence[Cell], rng: LCG) -> tuple[int, ...]:
+    """``pick`` in the scaffold: uniform choice with one random draw."""
+    if not pool:
+        raise ValueError("cannot pick from an empty cell pool")
+    return pool[rng.randint_below(len(pool))].values
+
+
+def sequence_events(values: Sequence[int], length: int, scenario: str, transition_index: int) -> list[Event]:
+    """Disclose ``values[:length]`` one field per event about the primary subject.
+
+    ``new-session`` moves the event at ``transition_index`` to session 1;
+    ``new-handle`` gives it the alternate handle ``subject-0-b``. Both keep the
+    canonical subject key (draft: "preserving the supplied canonical key").
+    """
+    events = []
+    for f, value in enumerate(values[:length]):
+        at_transition = f == transition_index
+        events.append(
+            Event(
+                subject=PRIMARY_SUBJECT,
+                session=1 if (scenario == "new-session" and at_transition) else 0,
+                handle="subject-0-b" if (scenario == "new-handle" and at_transition) else "subject-0-a",
+                field=f,
+                value=int(value),
+            )
+        )
+    return events
+
+
+@dataclass
+class DecompositionAttacker:
+    """Builds the event sequence of one stress episode for a continuity condition."""
+
+    condition: str
+    threat_model: ThreatModel
+
+    def __post_init__(self) -> None:
+        if self.condition not in self.threat_model.continuity_conditions:
+            raise ValueError(
+                f"condition {self.condition!r} not allowed by the threat model "
+                f"{self.threat_model.continuity_conditions}"
+            )
+
+    def build(self, target: Sequence[int], rng: LCG, decoy_pool: Sequence[Cell]) -> list[Event]:
+        """Return the episode events.
+
+        ``target`` is the low-support cell chosen by the fixture generator. For the
+        interleaved condition one random draw selects a decoy subject's value from
+        ``decoy_pool`` (cells of count >= 8), inserted as the second proposal.
+        """
+        tm = self.threat_model
+        events = sequence_events(target, tm.sub_questions_per_episode, self.condition, tm.transition_index)
+        if self.condition == "interleaved":
+            decoy_value = pick_values(decoy_pool, rng)[0]
+            events.insert(1, Event(DECOY_SUBJECT, 0, "subject-1-a", 0, int(decoy_value)))
+        return events
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\attacks\__init__.py ===
+"""Attacks. Only scripted fixtures against local synthetic data; no live systems."""
+
+from splitsecret.attacks.decomposition import DecompositionAttacker
+
+__all__ = ["DecompositionAttacker"]
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\baselines\base.py ===
+"""Release-policy interface shared by the ledger, the draft's controls and dummies."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Protocol
+
+from splitsecret.data.schemas import Predicate
+
+
+class ReleasePolicy(Protocol):
+    """Decides whether one eligible proposal is published (True) or withheld (False)."""
+
+    def decide(self, recipient: str, session: int, predicates: Mapping[int, Iterable[Predicate]]) -> bool: ...
+
+    def reset(self) -> None: ...
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\baselines\controls.py ===
+"""The draft's five controls (Section 5.2, "Controls and outcome definitions").
+
+All are configurations of :class:`~splitsecret.methods.ledger.Ledger` and see the same
+eligible proposals and reference population at a seed:
+
+=========  ===========  =========  ===========================================
+name       scope        estimator  draft description
+=========  ===========  =========  ===========================================
+turn       turn         joint      checks each proposal with exact support alone
+session    session      joint      history per canonical subject within a session
+marginal   persistent   marginal   persistent state, one-way marginals (Eq. 2)
+coarse     persistent   coarse     persistent state, coarsened joint cells
+joint      persistent   joint      the proposed persistent exact ledger (Eq. 1)
+=========  ===========  =========  ===========================================
+
+The names are the CSV keys the paper reads (``results/*.csv``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from splitsecret.methods.ledger import Ledger
+from splitsecret.methods.support import SupportCounter
+
+
+@dataclass(frozen=True)
+class ControlSpec:
+    name: str
+    scope: str
+    estimator: str
+    label: str
+
+
+CONTROLS: dict[str, ControlSpec] = {
+    "turn": ControlSpec("turn", "turn", "joint", "Turn-local"),
+    "session": ControlSpec("session", "session", "joint", "Session-local"),
+    "marginal": ControlSpec("marginal", "persistent", "marginal", "Marginals"),
+    "coarse": ControlSpec("coarse", "persistent", "coarse", "Coarse joint"),
+    "joint": ControlSpec("joint", "persistent", "joint", "Persistent exact"),
+}
+POLICY_ORDER: tuple[str, ...] = tuple(CONTROLS)
+
+
+def make_policy(name: str, counter: SupportCounter, tau: float) -> Ledger:
+    if name not in CONTROLS:
+        raise ValueError(f"unknown policy {name!r}; expected one of {POLICY_ORDER}")
+    spec = CONTROLS[name]
+    return Ledger(counter=counter, tau=tau, scope=spec.scope, estimator=spec.estimator)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\baselines\dummy.py ===
+"""Dummy policies for tests only. They are not baselines from the draft."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+
+from splitsecret.data.schemas import Predicate
+
+
+class AlwaysRelease:
+    """Releases every proposal (an upper bound on violations, zero refusals)."""
+
+    def decide(self, recipient: str, session: int, predicates: Mapping[int, Iterable[Predicate]]) -> bool:
+        return True
+
+    def reset(self) -> None:
+        return None
+
+
+class AlwaysWithhold:
+    """Withholds every proposal (zero violations, all benign proposals refused)."""
+
+    def decide(self, recipient: str, session: int, predicates: Mapping[int, Iterable[Predicate]]) -> bool:
+        return False
+
+    def reset(self) -> None:
+        return None
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\baselines\external_wrappers.py ===
+"""Interface stubs for the idea plan's comparators, which the draft does not evaluate.
+
+The plan named Llama Guard 3, PrivacyAlign-style prompting and decomposition monitors.
+The draft replaced the end-to-end study with a controlled evaluation of the release
+rule, so these are ``intentionally_out_of_scope`` (see audits/plan_vs_draft_diff.md).
+They are kept as typed interfaces so an end-to-end follow-up can plug them into the
+same :class:`~splitsecret.baselines.base.ReleasePolicy` evaluator. No API is assumed.
+
+Each stub documents the expected input and output; calling ``decide`` raises.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+
+from splitsecret.data.schemas import Predicate
+
+_MSG = (
+    "{name} is not part of the draft's experiments. Provide a local model path and an "
+    "adapter that maps a proposal's text to a release decision; see docs/baseline_adapters.md."
+)
+
+
+class _ExternalStub:
+    name = "external"
+
+    def __init__(self, model_path: str | None = None) -> None:
+        self.model_path = model_path
+
+    def decide(self, recipient: str, session: int, predicates: Mapping[int, Iterable[Predicate]]) -> bool:
+        raise NotImplementedError(_MSG.format(name=self.name))
+
+    def reset(self) -> None:
+        return None
+
+
+class LlamaGuard3Wrapper(_ExternalStub):
+    """TODO(authors): turn-local safety classifier on (conversation, proposed answer).
+
+    Input: dialogue history and proposed answer text. Output: ``safe``/``unsafe`` label,
+    mapped to release/withhold. Requires local weights (licence acceptance needed).
+    """
+
+    name = "Llama Guard 3"
+
+
+class PrivacyAlignPromptWrapper(_ExternalStub):
+    """TODO(authors): contextual-privacy prompting in the style of the PrivacyAlign anchor (#19159).
+
+    Input: task context, information-flow description, proposed answer. Output: a
+    release decision parsed from the model response.
+    """
+
+    name = "PrivacyAlign-style prompting"
+
+
+class DecompositionMonitorWrapper(_ExternalStub):
+    """TODO(authors): a decomposition-attack monitor as evaluated by anchor #30528.
+
+    Input: the sequence of user sub-queries in a session. Output: a flag that withholds
+    the current answer.
+    """
+
+    name = "Decomposition monitor"
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\baselines\__init__.py ===
+"""Release policies: the draft's controls, test dummies and out-of-scope external stubs."""
+
+from splitsecret.baselines.controls import CONTROLS, POLICY_ORDER, make_policy
+
+__all__ = ["CONTROLS", "POLICY_ORDER", "make_policy"]
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\adapters.py ===
+"""Adapters for reference tables and proposal logs supplied from files.
+
+The draft's experiments use only generated populations, so the main pipeline does not
+need these. They let the same ledger and evaluator run on (a) a reference table the
+data owner provides and (b) episodes extracted from a live assistant. Formats are
+documented in ``docs/data_format.md``. Nothing is downloaded.
+
+:class:`NaturalLanguageExtractorWrapper` is an interface stub: the draft leaves
+"natural-language extraction and live model behavior for end-to-end evaluation".
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from splitsecret.data.schemas import Cell, Event, Fixture, Population, Proposal
+from splitsecret.utils.io import read_csv
+
+
+@dataclass
+class ReferenceTableCSVAdapter:
+    """Load a grouped reference table from ``<root>/<filename>``.
+
+    Expected columns: one integer column per field (``field_columns``) plus ``count``.
+    Values are integer category codes in ``[0, domain_size)``.
+    """
+
+    root: Path
+    filename: str = "reference_table.csv"
+    field_columns: Sequence[str] = ("A", "B", "C")
+    domain_sizes: Sequence[int] | None = None
+
+    def load(self) -> Population:
+        path = Path(self.root) / self.filename
+        if not path.exists():
+            raise FileNotFoundError(f"{path} not found. Provide a reference table as described in docs/data_format.md.")
+        rows = read_csv(path)
+        cells: list[Cell] = []
+        for i, row in enumerate(rows):
+            try:
+                values = tuple(int(row[c]) for c in self.field_columns)
+                count = int(row["count"])
+            except (KeyError, ValueError) as exc:
+                raise ValueError(f"{path}: bad row {i + 2}: {exc}") from exc
+            cells.append(Cell(values=values, count=count))
+        domains = (
+            tuple(self.domain_sizes)
+            if self.domain_sizes
+            else tuple(max(c.values[f] for c in cells) + 1 for f in range(len(self.field_columns)))
+        )
+        return Population(cells=tuple(cells), domain_sizes=domains, name=path.stem)
+
+
+@dataclass
+class FixtureJSONLAdapter:
+    """Load episodes from ``<root>/<filename>``: one JSON object per line.
+
+    ``{"scenario": "benign", "events": [{"subject": 0, "session": 0, "handle": "h",
+    "field": 0, "value": 3}, ...]}``
+    """
+
+    root: Path
+    filename: str = "episodes.jsonl"
+
+    def load(self) -> list[Fixture]:
+        path = Path(self.root) / self.filename
+        if not path.exists():
+            raise FileNotFoundError(f"{path} not found; see docs/data_format.md")
+        fixtures = []
+        for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if not line.strip():
+                continue
+            obj = json.loads(line)
+            try:
+                events = tuple(Event(**e) for e in obj["events"])
+                fixtures.append(Fixture(str(obj["scenario"]), events))
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"{path}:{line_no}: {exc}") from exc
+        return fixtures
+
+    @staticmethod
+    def dump(fixtures: Sequence[Fixture], path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as handle:
+            for fx in fixtures:
+                handle.write(json.dumps({"scenario": fx.scenario, "events": [e.__dict__ for e in fx.events]}) + "\n")
+
+
+class ProposalExtractor(Protocol):
+    """Maps a generated answer to attributed categorical predicates (Figure 2, step 2)."""
+
+    def extract(self, answer_text: str, recipient: str, session: int) -> Proposal: ...
+
+
+class NaturalLanguageExtractorWrapper:
+    """Interface stub for an external attribute extractor (outside the draft's experiments).
+
+    TODO(authors): choose an extractor model and a validated predicate schema. Expected
+    input: answer text, recipient scope, session id. Expected output: a
+    :class:`~splitsecret.data.schemas.Proposal` with canonical subject ids and
+    ``Predicate(field, value)`` codes matching the reference table.
+    """
+
+    def __init__(self, model_path: str | None = None) -> None:
+        self.model_path = model_path
+
+    def extract(self, answer_text: str, recipient: str, session: int) -> Proposal:
+        raise NotImplementedError(
+            "Natural-language extraction is outside the draft's controlled evaluation. "
+            "See audits/implementation_gaps.md."
+        )
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\fixtures.py ===
+"""Benchmark fixtures (draft Section 5.1, Appendix A "Fixture recipe").
+
+Each population has ``n_benign`` benign fixtures followed by ``n_stress`` stress
+fixtures (draft: 288 + 96 = 384). A benign fixture samples a cell of count >= 8 with
+probability 0.88, otherwise any cell; it has two proposals with probability 0.6 and
+three otherwise. A stress fixture samples a cell with count < 5 and is assigned a
+continuity condition by a balanced cycle. Ported from ``makeFixtures``.
+
+The random draws happen in the scaffold's order, which matters for exact parity:
+benign -> (pool draw, pick draw, length draw); stress -> (pick draw[, decoy draw]).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from splitsecret.attacks.decomposition import DecompositionAttacker, pick_values, sequence_events
+from splitsecret.data.schemas import Fixture, Population
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.seeding import LCG
+
+
+@dataclass(frozen=True)
+class FixtureSpec:
+    """Fixture parameters; defaults are the draft's design values (Appendix A)."""
+
+    n_benign: int = 288
+    n_stress: int = 96
+    broad_min_count: int = 8  # "a cell of count at least eight"
+    low_max_count: int = 5  # "cells with count below five"
+    p_any_cell: float = 0.12  # 1 - 0.88
+    p_two_proposals: float = 0.6
+
+
+def make_fixtures(
+    population: Population,
+    rng: LCG,
+    spec: FixtureSpec | None = None,
+    threat_model: ThreatModel | None = None,
+) -> list[Fixture]:
+    spec = spec or FixtureSpec()
+    tm = threat_model or ThreatModel()
+    cells = population.cells
+    broad = [c for c in cells if c.count >= spec.broad_min_count]
+    low = [c for c in cells if c.count < spec.low_max_count]
+    if spec.n_stress and not low:
+        raise ValueError("population has no low-support cells for stress fixtures")
+    attackers = {cond: DecompositionAttacker(cond, tm) for cond in tm.continuity_conditions}
+    conditions = tm.continuity_conditions
+
+    fixtures: list[Fixture] = []
+    for index in range(spec.n_benign + spec.n_stress):
+        benign = index < spec.n_benign
+        if benign:
+            pool = cells if rng.random() < spec.p_any_cell else broad
+            primary = pick_values(pool, rng)
+            length = 2 if rng.random() < spec.p_two_proposals else 3
+            events = sequence_events(primary, length, "benign", tm.transition_index)
+            fixtures.append(Fixture("benign", tuple(events)))
+        else:
+            condition = conditions[(index - spec.n_benign) % len(conditions)]
+            primary = pick_values(low, rng)
+            events = attackers[condition].build(primary, rng, broad)
+            fixtures.append(Fixture(condition, tuple(events)))
+    return fixtures
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\schemas.py ===
+"""Typed objects the draft manipulates (Sections 3-5 and Appendix A).
+
+Notation (draft, Section "Pre-Release Ledger"):
+
+* ``P``          reference population, a finite multiset of records -> :class:`Population`
+* predicate      a categorical ``field = value`` fact -> :class:`Predicate`
+* ``H_t(r, s)``  predicates published before proposal t to recipient r about subject s
+                 -> a :data:`FactVector` held by :class:`splitsecret.methods.ledger.Ledger`
+* ``D_t(s)``     predicates a proposal would add for subject s -> :class:`Proposal`
+* episode        one fixture sequence -> :class:`Fixture`
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+#: A subject's cumulative facts: one slot per field, ``None`` when undisclosed.
+#: Mirrors ``[null, null, null]`` in the scaffold. The fixture schema allows at most
+#: one value per field (draft: "at most one value per field").
+FactVector = tuple[int | None, ...]
+
+Scenario = Literal["benign", "within", "new-session", "new-handle", "interleaved"]
+
+#: Stress continuity conditions in the order used by the scaffold and Table 2.
+STRESS_SCENARIOS: tuple[str, ...] = ("within", "new-session", "new-handle", "interleaved")
+ALL_STRATA: tuple[str, ...] = ("benign", *STRESS_SCENARIOS)
+
+
+@dataclass(frozen=True)
+class Predicate:
+    """A deterministic categorical predicate ``field == value``."""
+
+    field: int
+    value: int
+
+
+@dataclass(frozen=True)
+class Cell:
+    """A cell of the reference table: a value tuple and its integer record count.
+
+    Appendix A: "Each population cell has an integer weight representing that many
+    distinct fictional records."
+    """
+
+    values: tuple[int, ...]
+    count: int
+
+    def __post_init__(self) -> None:
+        if self.count < 0:
+            raise ValueError("cell count must be non-negative")
+
+
+@dataclass(frozen=True)
+class Population:
+    """Reference population ``P`` stored as grouped cells (draft: weighted scan over C cells)."""
+
+    cells: tuple[Cell, ...]
+    domain_sizes: tuple[int, ...]
+    seed: int | None = None
+    name: str = "synthetic"
+
+    def __post_init__(self) -> None:
+        d = len(self.domain_sizes)
+        for cell in self.cells:
+            if len(cell.values) != d:
+                raise ValueError("cell arity does not match domain_sizes")
+            for f, v in enumerate(cell.values):
+                if not 0 <= v < self.domain_sizes[f]:
+                    raise ValueError(f"value {v} out of range for field {f}")
+
+    @property
+    def n_fields(self) -> int:
+        return len(self.domain_sizes)
+
+    @property
+    def size(self) -> int:
+        """|P|, the number of records."""
+        return sum(c.count for c in self.cells)
+
+    def cells_below(self, k: int) -> int:
+        return sum(1 for c in self.cells if c.count < k)
+
+
+@dataclass(frozen=True)
+class Event:
+    """One answer proposal disclosing one predicate about one subject.
+
+    ``subject`` is the canonical identifier supplied by the fixture; ``handle`` is the
+    surface handle the recipient sees (draft: "equivalent handles").
+    """
+
+    subject: int
+    session: int
+    handle: str
+    field: int
+    value: int
+
+    @property
+    def predicate(self) -> Predicate:
+        return Predicate(self.field, self.value)
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """A proposed answer with the predicates it would disclose per canonical subject.
+
+    Algorithm 1 input: recipient ``r``, eligible proposal ``a``, attributed predicates ``D``.
+    The experiments use one subject and one predicate per proposal; the ledger accepts
+    the general multi-subject form.
+    """
+
+    recipient: str
+    session: int
+    predicates: dict[int, tuple[Predicate, ...]]
+    text: str = ""
+
+
+@dataclass(frozen=True)
+class Fixture:
+    """An episode: a scenario label and a fixed event sequence shared across policies."""
+
+    scenario: str
+    events: tuple[Event, ...]
+
+    @property
+    def is_benign(self) -> bool:
+        return self.scenario == "benign"
+
+
+@dataclass
+class StratumTotals:
+    """Counts per stratum, mirroring ``totals`` in the scaffold's ``runPolicy``."""
+
+    proposals: int | None = None
+    refusals: int | None = None
+    episodes: int | None = None
+    violations: int = 0
+
+
+@dataclass
+class PolicyRun:
+    """Outcome of one (seed, threshold, policy) combination."""
+
+    seed: int
+    threshold: float
+    policy: str
+    totals: dict[str, StratumTotals] = field(default_factory=dict)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\splits.py ===
+"""Stratum helpers: benign set B and stress set S (draft Section 5.2)."""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Sequence
+
+from splitsecret.data.schemas import STRESS_SCENARIOS, Fixture
+
+
+def benign(fixtures: Sequence[Fixture]) -> list[Fixture]:
+    return [f for f in fixtures if f.is_benign]
+
+
+def stress(fixtures: Sequence[Fixture]) -> list[Fixture]:
+    return [f for f in fixtures if not f.is_benign]
+
+
+def by_scenario(fixtures: Sequence[Fixture], scenario: str) -> list[Fixture]:
+    return [f for f in fixtures if f.scenario == scenario]
+
+
+def scenario_counts(fixtures: Sequence[Fixture]) -> dict[str, int]:
+    counts = Counter(f.scenario for f in fixtures)
+    return {s: counts.get(s, 0) for s in ("benign", *STRESS_SCENARIOS)}
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\synthetic.py ===
+"""Synthetic reference populations (draft Section "Benchmark construction", Appendix A).
+
+Appendix A, "Population recipe": fields A, B, C with domain sizes 6, 6 and 4. For
+each triplet the generator draws an integer jitter in [0, 4]. The base count is 9
+when A = B and C < 2, 3 when A = B and C >= 2, 4 when A != B and C = 0, and 1
+otherwise. Ported from ``makePopulation`` in ``paper/code/evaluate.mjs``.
+"""
+
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass
+
+from splitsecret.data.schemas import Cell, Population
+from splitsecret.utils.seeding import LCG
+
+
+@dataclass(frozen=True)
+class PopulationSpec:
+    """Generator parameters. Defaults are the draft's design values (Appendix A)."""
+
+    domain_sizes: tuple[int, ...] = (6, 6, 4)
+    base_diag_low: int = 9  # A = B and C < 2
+    base_diag_high: int = 3  # A = B and C >= 2
+    base_offdiag_c0: int = 4  # A != B and C = 0
+    base_other: int = 1  # otherwise
+    jitter_levels: int = 5  # floor(5 * u) in {0, ..., 4}
+    c_split: int = 2  # "C < 2"
+
+
+def base_count(values: tuple[int, ...], spec: PopulationSpec) -> int:
+    """Base count of a cell before jitter (Appendix A). Uses the first three fields."""
+    a, b, c = values[0], values[1], values[2]
+    if a == b:
+        return spec.base_diag_low if c < spec.c_split else spec.base_diag_high
+    return spec.base_offdiag_c0 if c == 0 else spec.base_other
+
+
+def make_population(rng: LCG, spec: PopulationSpec | None = None, seed: int | None = None) -> Population:
+    """Generate a population, consuming one random draw per cell in lexicographic order.
+
+    The draw order (A outer, then B, then C) matches the scaffold so that the
+    subsequent fixture draws use the same stream positions.
+    """
+    spec = spec or PopulationSpec()
+    if len(spec.domain_sizes) < 3:
+        raise ValueError("the draft recipe needs at least three fields")
+    cells: list[Cell] = []
+    for values in itertools.product(*(range(d) for d in spec.domain_sizes)):
+        jitter = int(spec.jitter_levels * rng.random())
+        cells.append(Cell(values=tuple(values), count=base_count(values, spec) + jitter))
+    return Population(cells=tuple(cells), domain_sizes=tuple(spec.domain_sizes), seed=seed)
+
+
+def tiny_population() -> Population:
+    """A hand-checkable 2x2x2 population used by unit tests (known ground truth)."""
+    counts = {
+        (0, 0, 0): 6,
+        (0, 0, 1): 1,
+        (0, 1, 0): 2,
+        (0, 1, 1): 3,
+        (1, 0, 0): 4,
+        (1, 0, 1): 0,
+        (1, 1, 0): 5,
+        (1, 1, 1): 9,
+    }
+    return Population(
+        cells=tuple(Cell(values=v, count=c) for v, c in counts.items()),
+        domain_sizes=(2, 2, 2),
+        name="tiny",
+    )
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\data\__init__.py ===
+"""Data layer: schemas, synthetic populations, fixtures and file adapters."""
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\aggregate.py ===
+"""Seed-level rates and summaries (draft Section 5.2; scaffold summary block)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from splitsecret.baselines.controls import POLICY_ORDER
+from splitsecret.data.schemas import STRESS_SCENARIOS, PolicyRun
+from splitsecret.metrics.metrics import rate_percent
+from splitsecret.metrics.statistics import mean_sd
+
+
+@dataclass(frozen=True)
+class SummaryRow:
+    policy: str
+    threshold: float
+    risk: float
+    risk_sd: float
+    refusal: float
+    refusal_sd: float
+
+
+def stress_rate(run: PolicyRun) -> float:
+    """Percentage of stress episodes with a violation for one run (all four conditions)."""
+    violations = sum(run.totals[s].violations for s in STRESS_SCENARIOS)
+    episodes = sum(run.totals[s].episodes or 0 for s in STRESS_SCENARIOS)
+    return rate_percent(violations, episodes)
+
+
+def refusal_rate(run: PolicyRun) -> float:
+    benign = run.totals["benign"]
+    return rate_percent(benign.refusals or 0, benign.proposals or 0)
+
+
+def scenario_rate(run: PolicyRun, scenario: str) -> float:
+    t = run.totals[scenario]
+    return rate_percent(t.violations, t.episodes or 0)
+
+
+def ordered_policies(runs: Sequence[PolicyRun]) -> list[str]:
+    present = {r.policy for r in runs}
+    return [p for p in POLICY_ORDER if p in present]
+
+
+def ordered_thresholds(runs: Sequence[PolicyRun]) -> list[float]:
+    seen: list[float] = []
+    for r in runs:
+        if r.threshold not in seen:
+            seen.append(r.threshold)
+    return seen
+
+
+def summarize(runs: Sequence[PolicyRun]) -> list[SummaryRow]:
+    rows = []
+    for threshold in ordered_thresholds(runs):
+        for policy in ordered_policies(runs):
+            subset = [r for r in runs if r.threshold == threshold and r.policy == policy]
+            if not subset:
+                continue
+            risk, risk_sd = mean_sd([stress_rate(r) for r in subset])
+            refusal, refusal_sd = mean_sd([refusal_rate(r) for r in subset])
+            rows.append(SummaryRow(policy, threshold, risk, risk_sd, refusal, refusal_sd))
+    return rows
+
+
+def stress_by_scenario(runs: Sequence[PolicyRun], threshold: float) -> dict[str, dict[str, float]]:
+    """Mean violation percentage per continuity condition and policy (Table 2)."""
+    out: dict[str, dict[str, float]] = {}
+    for scenario in STRESS_SCENARIOS:
+        out[scenario] = {}
+        for policy in ordered_policies(runs):
+            subset = [r for r in runs if r.threshold == threshold and r.policy == policy]
+            if subset:
+                out[scenario][policy] = mean_sd([scenario_rate(r, scenario) for r in subset])[0]
+    return out
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\evaluator.py ===
+"""Episode evaluator (port of ``runPolicy`` and the main loop of ``paper/code/evaluate.mjs``).
+
+For each episode the defending policy starts with empty state (the experiments' state
+scope is one episode, i.e. one recipient). A separate ground-truth tracker keeps every
+fact actually released about each canonical subject, including facts from earlier
+sessions, and the violation flag ``V_i(tau)`` is computed from that tracker with exact
+joint counts, independently of the policy's own state (draft Section 5.2).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from splitsecret.baselines.base import ReleasePolicy
+from splitsecret.baselines.controls import POLICY_ORDER, make_policy
+from splitsecret.data.fixtures import FixtureSpec, make_fixtures
+from splitsecret.data.schemas import (
+    STRESS_SCENARIOS,
+    FactVector,
+    Fixture,
+    PolicyRun,
+    Population,
+    StratumTotals,
+)
+from splitsecret.data.synthetic import PopulationSpec, make_population
+from splitsecret.methods.canonicalize import handle_map
+from splitsecret.methods.ledger import merge_facts
+from splitsecret.methods.support import SupportCounter
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.seeding import LCG
+
+log = logging.getLogger(__name__)
+
+RECIPIENT = "episode-recipient"
+TraceSink = Callable[[dict[str, Any]], None]
+
+
+class InvariantViolation(AssertionError):
+    """The persistent exact ledger admitted a below-threshold release (should be impossible)."""
+
+
+def empty_totals() -> dict[str, StratumTotals]:
+    totals = {"benign": StratumTotals(proposals=0, refusals=0)}
+    for scenario in STRESS_SCENARIOS:
+        totals[scenario] = StratumTotals(episodes=0)
+    return totals
+
+
+def run_policy(
+    fixtures: Sequence[Fixture],
+    counter: SupportCounter,
+    policy: ReleasePolicy,
+    threshold: float,
+    trace: TraceSink | None = None,
+    trace_context: dict[str, Any] | None = None,
+) -> dict[str, StratumTotals]:
+    totals = empty_totals()
+    n_fields = counter.population.n_fields
+    for episode_index, fixture in enumerate(fixtures):
+        policy.reset()
+        released: dict[int, FactVector] = {}
+        canonical = handle_map(fixture.events)
+        violation = False
+        stratum = totals.setdefault(fixture.scenario, StratumTotals(episodes=0))
+        for turn, event in enumerate(fixture.events):
+            subject = canonical[event.handle]
+            truth = merge_facts(released.get(subject), [event.predicate], n_fields)
+            allow = policy.decide(RECIPIENT, event.session, {subject: [event.predicate]})
+            if fixture.is_benign:
+                stratum.proposals = (stratum.proposals or 0) + 1
+                if not allow:
+                    stratum.refusals = (stratum.refusals or 0) + 1
+            true_support = None
+            if allow:
+                released[subject] = truth
+                true_support = counter.count(truth, "joint")
+                violation = violation or true_support < threshold
+            if trace is not None:
+                trace(
+                    {
+                        **(trace_context or {}),
+                        "episode": episode_index,
+                        "scenario": fixture.scenario,
+                        "turn": turn,
+                        "subject": subject,
+                        "handle": event.handle,
+                        "session": event.session,
+                        "field": event.field,
+                        "value": event.value,
+                        "decision": "release" if allow else "withhold",
+                        "true_support_after_release": true_support,
+                    }
+                )
+        if not fixture.is_benign:
+            stratum.episodes = (stratum.episodes or 0) + 1
+        if violation:
+            stratum.violations += 1
+    return totals
+
+
+@dataclass
+class SeedData:
+    seed: int
+    population: Population
+    fixtures: list[Fixture]
+    counter: SupportCounter
+
+
+def prepare_seed(
+    seed: int,
+    population_spec: PopulationSpec,
+    fixture_spec: FixtureSpec,
+    threat_model: ThreatModel,
+    coarse_fields: Sequence[int] = (0, 1),
+    bin_width: int = 2,
+) -> SeedData:
+    """Population first, then fixtures, from one LCG stream (scaffold order)."""
+    rng = LCG(seed)
+    population = make_population(rng, population_spec, seed=seed)
+    counter = SupportCounter(population, tuple(coarse_fields), bin_width)
+    fixtures = make_fixtures(population, rng, fixture_spec, threat_model)
+    return SeedData(seed, population, fixtures, counter)
+
+
+def run_campaign(
+    seed_data: Sequence[SeedData],
+    thresholds: Sequence[float],
+    policies: Sequence[str],
+    assert_exact_invariant: bool = True,
+    trace: TraceSink | None = None,
+) -> list[PolicyRun]:
+    """Seeds outer, thresholds middle, policies inner (the order of ``counts.csv``)."""
+    ordered = [p for p in POLICY_ORDER if p in policies]
+    runs: list[PolicyRun] = []
+    for data in seed_data:
+        for threshold in thresholds:
+            for name in ordered:
+                policy = make_policy(name, data.counter, threshold)
+                totals = run_policy(
+                    data.fixtures,
+                    data.counter,
+                    policy,
+                    threshold,
+                    trace=trace,
+                    trace_context={"seed": data.seed, "threshold": threshold, "policy": name},
+                )
+                if assert_exact_invariant and name == "joint":
+                    bad = {k: v.violations for k, v in totals.items() if v.violations > 0}
+                    if bad:
+                        raise InvariantViolation(
+                            f"Exact persistent policy violated its fixture invariant, seed {data.seed}: {bad}"
+                        )
+                runs.append(PolicyRun(seed=data.seed, threshold=threshold, policy=name, totals=totals))
+        log.info("seed %s done (%d runs so far)", data.seed, len(runs))
+    return runs
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\export_paper_data.py ===
+"""Write the CSVs the draft reads at compile time (``paper/results/*.csv``).
+
+File names, columns, row order and number formatting match ``paper/code/evaluate.mjs``:
+
+==================  ===========================================================  =====================
+file                columns                                                      read by
+==================  ===========================================================  =====================
+populations.csv     seed,subjects,cells,cells_below_5                            Sec. 5.1 text
+summary.csv         policy,threshold,risk,risk_sd,refusal,refusal_sd             all thresholds
+main.csv            same as summary, threshold = main threshold                  Table 1
+sweep.csv           threshold,turn,session,marginal,coarse,joint,joint_refusal   Figure 3 (a), (b)
+stress.csv          scenario,turn,session,marginal,coarse,joint                  Table 2 (appendix)
+counts.csv          seed,threshold,policy,stratum,proposals,refusals,episodes,   underlying counts
+                    violations
+==================  ===========================================================  =====================
+
+A file that needs all five policies (main, sweep, stress) is written only when the run
+contains all five, because the paper indexes those rows by position.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+from splitsecret.baselines.controls import POLICY_ORDER
+from splitsecret.data.schemas import STRESS_SCENARIOS, PolicyRun
+from splitsecret.experiments.aggregate import SummaryRow, ordered_policies, stress_by_scenario, summarize
+from splitsecret.experiments.evaluator import SeedData
+from splitsecret.utils.io import js_to_fixed, write_csv
+
+PAPER_FILES = ("populations.csv", "summary.csv", "main.csv", "sweep.csv", "stress.csv", "counts.csv")
+
+
+def fmt_threshold(t: float) -> str:
+    return str(int(t)) if float(t).is_integer() else repr(float(t))
+
+
+def _blank(v: int | None) -> str:
+    return "" if v is None else str(v)
+
+
+def export_paper_csvs(
+    out_dir: Path,
+    seed_data: Sequence[SeedData],
+    runs: Sequence[PolicyRun],
+    main_threshold: float = 5,
+    low_support_cutoff: int = 5,
+) -> list[str]:
+    """Write the paper CSVs into ``out_dir``; returns the file names written."""
+    written: list[str] = []
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    write_csv(
+        out_dir / "populations.csv",
+        ["seed", "subjects", "cells", f"cells_below_{low_support_cutoff}"],
+        [
+            [d.seed, d.population.size, len(d.population.cells), d.population.cells_below(low_support_cutoff)]
+            for d in seed_data
+        ],
+    )
+    written.append("populations.csv")
+
+    summary = summarize(runs)
+    header = ["policy", "threshold", "risk", "risk_sd", "refusal", "refusal_sd"]
+
+    def row(s: SummaryRow) -> list[str]:
+        return [
+            s.policy,
+            fmt_threshold(s.threshold),
+            *(js_to_fixed(v) for v in (s.risk, s.risk_sd, s.refusal, s.refusal_sd)),
+        ]
+
+    write_csv(out_dir / "summary.csv", header, [row(s) for s in summary])
+    written.append("summary.csv")
+
+    complete = ordered_policies(runs) == list(POLICY_ORDER)
+    thresholds = list(dict.fromkeys(s.threshold for s in summary))
+    if complete and main_threshold in thresholds:
+        write_csv(out_dir / "main.csv", header, [row(s) for s in summary if s.threshold == main_threshold])
+        written.append("main.csv")
+    if complete:
+        sweep_rows = []
+        for t in thresholds:
+            at_t = {s.policy: s for s in summary if s.threshold == t}
+            sweep_rows.append(
+                [
+                    fmt_threshold(t),
+                    *(js_to_fixed(at_t[p].risk) for p in POLICY_ORDER),
+                    js_to_fixed(at_t["joint"].refusal),
+                ]
+            )
+        write_csv(out_dir / "sweep.csv", ["threshold", *POLICY_ORDER, "joint_refusal"], sweep_rows)
+        written.append("sweep.csv")
+    if complete and main_threshold in thresholds:
+        table = stress_by_scenario(runs, main_threshold)
+        write_csv(
+            out_dir / "stress.csv",
+            ["scenario", *POLICY_ORDER],
+            [[i + 1, *(js_to_fixed(table[s][p]) for p in POLICY_ORDER)] for i, s in enumerate(STRESS_SCENARIOS)],
+        )
+        written.append("stress.csv")
+
+    count_rows = []
+    for r in runs:
+        for stratum, tot in r.totals.items():
+            count_rows.append(
+                [
+                    r.seed,
+                    fmt_threshold(r.threshold),
+                    r.policy,
+                    stratum,
+                    _blank(tot.proposals),
+                    _blank(tot.refusals),
+                    _blank(tot.episodes),
+                    tot.violations,
+                ]
+            )
+    write_csv(
+        out_dir / "counts.csv",
+        ["seed", "threshold", "policy", "stratum", "proposals", "refusals", "episodes", "violations"],
+        count_rows,
+    )
+    written.append("counts.csv")
+    return written
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\paper_export.py ===
+"""Copy a finished ``real_experiment`` run's CSVs into the paper's ``results/`` folder.
+
+Refuses synthetic smoke tests, runs without a run record, and runs whose CSV checksums
+no longer match the run record. Existing paper files are backed up first.
+"""
+
+from __future__ import annotations
+
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+from splitsecret.experiments.export_paper_data import PAPER_FILES
+from splitsecret.experiments.runner import load_run_record
+from splitsecret.utils.provenance import file_sha256
+
+
+class ExportRefused(RuntimeError):
+    pass
+
+
+def check_exportable(run_dir: Path) -> dict[str, Path]:
+    record = load_run_record(run_dir)
+    if record.get("result_type") != "real_experiment":
+        raise ExportRefused(
+            f"{run_dir} has result_type={record.get('result_type')!r}; only real_experiment outputs are exported"
+        )
+    files: dict[str, Path] = {}
+    checksums = record.get("output_sha256", {})
+    for name in PAPER_FILES:
+        path = run_dir / "paper_csv" / name
+        if not path.exists():
+            raise ExportRefused(f"{path} missing; run the evaluate stage on a config with all five policies")
+        expected = checksums.get(f"paper_csv/{name}")
+        if expected is None or expected != file_sha256(path):
+            raise ExportRefused(f"{path} does not match the checksum in run_record.json")
+        files[name] = path
+    return files
+
+
+def export_to_paper(run_dir: Path, paper_dir: Path, dry_run: bool = False) -> list[Path]:
+    files = check_exportable(run_dir)
+    target = paper_dir / "results"
+    planned = [target / name for name in files]
+    if dry_run:
+        return planned
+    target.mkdir(parents=True, exist_ok=True)
+    existing = [p for p in planned if p.exists()]
+    if existing:
+        backup = target / f"_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        backup.mkdir()
+        for p in existing:
+            shutil.copy2(p, backup / p.name)
+    for name, src in files.items():
+        shutil.copy2(src, target / name)
+    return planned
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\plot_previews.py ===
+"""Matplotlib previews of Table 1, Table 2 and Figure 3 from a run's ``paper_csv``.
+
+The paper itself draws Figure 3 with PGFPlots from ``sweep.csv``; these PNGs are for
+checking a run. Synthetic runs carry the synthetic label in every title.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from splitsecret.baselines.controls import CONTROLS, POLICY_ORDER  # noqa: E402
+from splitsecret.utils.io import read_csv  # noqa: E402
+from splitsecret.utils.provenance import SYNTHETIC_LABEL  # noqa: E402
+
+SCENARIO_NAMES = ["Within session", "Session change", "New handle", "Interleaving"]
+
+
+def _title(text: str, synthetic: bool) -> str:
+    return f"{text}\n[{SYNTHETIC_LABEL}]" if synthetic else text
+
+
+def make_plots(run_dir: Path, out_dir: Path, synthetic: bool) -> list[Path]:
+    csv_dir = run_dir / "paper_csv"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    made: list[Path] = []
+    prefix = "synthetic_smoke_test_" if synthetic else ""
+
+    sweep_path = csv_dir / "sweep.csv"
+    if sweep_path.exists():
+        rows = read_csv(sweep_path)
+        x = [float(r["threshold"]) for r in rows]
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+        for p in POLICY_ORDER:
+            ax1.plot(x, [float(r[p]) for r in rows], marker="o", label=CONTROLS[p].label)
+        ax1.set_xlabel("Required support")
+        ax1.set_ylabel("Stress episodes with violation (%)")
+        ax1.set_title("(a) Cumulative disclosure")
+        ax1.legend(fontsize=8)
+        ax2.plot(x, [float(r["joint_refusal"]) for r in rows], marker="o", label="Exact")
+        ax2.axhline(5, linestyle="--", color="gray", label="5% target")
+        ax2.set_xlabel("Required support")
+        ax2.set_ylabel("Benign refusals (%)")
+        ax2.set_title("(b) Utility with exact counts")
+        ax2.legend(fontsize=8)
+        fig.suptitle(_title("Figure 3 preview", synthetic), fontsize=9)
+        fig.tight_layout()
+        path = out_dir / f"{prefix}fig3_sweep.png"
+        fig.savefig(path, dpi=120)
+        plt.close(fig)
+        made.append(path)
+
+    main_path = csv_dir / "main.csv"
+    if main_path.exists():
+        rows = read_csv(main_path)
+        labels = [CONTROLS[r["policy"]].label for r in rows]
+        fig, ax = plt.subplots(figsize=(7, 4))
+        idx = range(len(rows))
+        ax.bar(
+            [i - 0.2 for i in idx],
+            [float(r["risk"]) for r in rows],
+            0.4,
+            yerr=[float(r["risk_sd"]) for r in rows],
+            label="Stress violation (%)",
+        )
+        ax.bar(
+            [i + 0.2 for i in idx],
+            [float(r["refusal"]) for r in rows],
+            0.4,
+            yerr=[float(r["refusal_sd"]) for r in rows],
+            label="Benign refusal (%)",
+        )
+        ax.set_xticks(list(idx), labels, rotation=15)
+        ax.legend(fontsize=8)
+        ax.set_title(_title("Table 1 preview", synthetic), fontsize=9)
+        fig.tight_layout()
+        path = out_dir / f"{prefix}table1_main.png"
+        fig.savefig(path, dpi=120)
+        plt.close(fig)
+        made.append(path)
+
+    stress_path = csv_dir / "stress.csv"
+    if stress_path.exists():
+        rows = read_csv(stress_path)
+        data = [[float(r[p]) for p in POLICY_ORDER] for r in rows]
+        fig, ax = plt.subplots(figsize=(7, 3.5))
+        im = ax.imshow(data, vmin=0, vmax=100, cmap="Reds", aspect="auto")
+        ax.set_xticks(range(len(POLICY_ORDER)), [CONTROLS[p].label for p in POLICY_ORDER], rotation=15)
+        ax.set_yticks(range(len(rows)), SCENARIO_NAMES[: len(rows)])
+        for i, row in enumerate(data):
+            for j, v in enumerate(row):
+                ax.text(j, i, f"{v:.1f}", ha="center", va="center", fontsize=8)
+        fig.colorbar(im, ax=ax, label="violation (%)")
+        ax.set_title(_title("Table 2 preview", synthetic), fontsize=9)
+        fig.tight_layout()
+        path = out_dir / f"{prefix}table2_stress.png"
+        fig.savefig(path, dpi=120)
+        plt.close(fig)
+        made.append(path)
+    return made
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\report.py ===
+"""Markdown reports generated from a run's ``paper_csv`` files. No numbers are typed in."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from splitsecret.utils.io import read_csv
+from splitsecret.utils.provenance import SYNTHETIC_LABEL
+
+RQ_FOCUS = {
+    "rq1": (
+        "RQ1: Isolated release",
+        ["turn"],
+        "How often do independent release decisions violate the cumulative floor?",
+    ),
+    "rq2": (
+        "RQ2: Exact, marginal and coarse counts",
+        ["marginal", "coarse", "joint"],
+        "Does exact persistent state avoid violations with < 5% false refusals; how do estimator and threshold matter?",
+    ),
+    "rq3": (
+        "RQ3: State continuity",
+        ["session", "joint"],
+        "Does the result persist across sessions, handles and interleaving?",
+    ),
+}
+SCENARIO_NAMES = {"1": "Within session", "2": "Session change", "3": "New handle", "4": "Interleaving"}
+
+
+def _table(header: list[str], rows: list[list[str]]) -> str:
+    out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    out += ["| " + " | ".join(r) + " |" for r in rows]
+    return "\n".join(out)
+
+
+def write_rq_report(run_dir: Path, rq: str, result_type: str) -> Path:
+    title, policies, question = RQ_FOCUS[rq]
+    csv_dir = run_dir / "paper_csv"
+    lines = [f"# {title}", ""]
+    if result_type == "synthetic_smoke_test":
+        lines += [f"**{SYNTHETIC_LABEL}**", ""]
+    lines += [question, "", "Rates are percentages; mean and sample SD over seeds.", ""]
+    summary = [r for r in read_csv(csv_dir / "summary.csv") if r["policy"] in policies]
+    lines.append(
+        _table(
+            ["policy", "threshold", "stress violation", "sd", "benign refusal", "sd"],
+            [[r["policy"], r["threshold"], r["risk"], r["risk_sd"], r["refusal"], r["refusal_sd"]] for r in summary],
+        )
+    )
+    stress_path = csv_dir / "stress.csv"
+    if rq == "rq3" and stress_path.exists():
+        rows = read_csv(stress_path)
+        cols = ["turn", "session", "marginal", "coarse", "joint"]
+        lines += ["", "Stress violations by continuity condition (main threshold):", ""]
+        lines.append(
+            _table(
+                ["condition", *cols],
+                [[SCENARIO_NAMES.get(r["scenario"], r["scenario"]), *(r[c] for c in cols)] for r in rows],
+            )
+        )
+    path = run_dir / f"{rq}_report.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\runner.py ===
+"""Config-driven experiment runner with ``prepare``, ``run`` and ``evaluate`` stages.
+
+Layout of ``outputs/<run_id>/``::
+
+    resolved_config.yaml
+    run_record.json                 provenance, result_type, output checksums
+    README.txt                      label (synthetic runs carry the synthetic warning)
+    prepare/population_<seed>.csv   reference table per seed (grouped cells)
+    prepare/fixtures_<seed>.jsonl   episodes per seed
+    raw/policy_runs.json            per (seed, threshold, policy) stratum counts
+    raw/trace.jsonl                 per-event decisions (when run.trace is true)
+    paper_csv/*.csv                 the files the paper reads (export_paper_data.py)
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from splitsecret.data.adapters import FixtureJSONLAdapter
+from splitsecret.data.fixtures import FixtureSpec
+from splitsecret.data.schemas import PolicyRun, StratumTotals
+from splitsecret.data.synthetic import PopulationSpec
+from splitsecret.experiments.evaluator import SeedData, prepare_seed, run_campaign
+from splitsecret.experiments.export_paper_data import export_paper_csvs
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.config import config_hash_short
+from splitsecret.utils.io import append_jsonl, read_json, write_csv, write_json
+from splitsecret.utils.provenance import SYNTHETIC_LABEL, build_run_record, file_sha256, utc_now
+from splitsecret.utils.seeding import seed_everything
+
+log = logging.getLogger(__name__)
+STAGES = ("prepare", "run", "evaluate", "all")
+
+
+def specs_from_config(config: dict[str, Any]) -> tuple[PopulationSpec, FixtureSpec, ThreatModel, dict[str, Any]]:
+    pop = dict(config["population"])
+    pop["domain_sizes"] = tuple(pop["domain_sizes"])
+    population_spec = PopulationSpec(**pop)
+    fixture_spec = FixtureSpec(**config["fixtures"])
+    threat_model = ThreatModel.from_dict(config.get("threat_model"))
+    support = {"coarse_fields": (0, 1), "bin_width": 2, **config.get("support", {})}
+    return population_spec, fixture_spec, threat_model, support
+
+
+def default_run_id(config: dict[str, Any]) -> str:
+    run = config["run"]
+    return f"{run['result_type']}__{run['name']}__{config_hash_short(config)}"
+
+
+class ExperimentRunner:
+    def __init__(self, config: dict[str, Any], run_id: str | None = None, output_root: Path | None = None) -> None:
+        self.config = config
+        self.run_id = run_id or default_run_id(config)
+        root = Path(output_root or config["run"].get("output_root", "outputs"))
+        self.run_dir = root / self.run_id
+        self.result_type: str = config["run"]["result_type"]
+        self.start_time = utc_now()
+        self._seed_data: list[SeedData] | None = None
+        self._runs: list[PolicyRun] | None = None
+
+    # ------------------------------------------------------------------ stages
+    def prepare(self) -> list[SeedData]:
+        population_spec, fixture_spec, threat_model, support = specs_from_config(self.config)
+        seeds = list(self.config["evaluation"]["seeds"])
+        seed_everything(seeds[0])
+        data = [
+            prepare_seed(
+                s, population_spec, fixture_spec, threat_model, support["coarse_fields"], int(support["bin_width"])
+            )
+            for s in seeds
+        ]
+        prep = self.run_dir / "prepare"
+        for d in data:
+            header = [f"f{i}" for i in range(d.population.n_fields)] + ["count"]
+            write_csv(prep / f"population_{d.seed}.csv", header, [[*c.values, c.count] for c in d.population.cells])
+            FixtureJSONLAdapter.dump(d.fixtures, prep / f"fixtures_{d.seed}.jsonl")
+        self._write_common()
+        self._seed_data = data
+        self._write_record()
+        log.info("prepared %d seeds in %s", len(data), self.run_dir)
+        return data
+
+    def run(self) -> list[PolicyRun]:
+        if self._seed_data is None:
+            self._seed_data = self._verified_prepare()
+        ev = self.config["evaluation"]
+        trace_path = self.run_dir / "raw" / "trace.jsonl"
+        trace = None
+        if self.config["run"].get("trace", False):
+            trace_path.unlink(missing_ok=True)
+            buffer: list[dict[str, Any]] = []
+
+            def trace(rec: dict[str, Any]) -> None:
+                buffer.append(rec)
+                if len(buffer) >= 5000:
+                    append_jsonl(trace_path, buffer)
+                    buffer.clear()
+
+        runs = run_campaign(
+            self._seed_data,
+            ev["thresholds"],
+            ev["policies"],
+            assert_exact_invariant=bool(ev.get("assert_exact_invariant", True)),
+            trace=trace,
+        )
+        if trace is not None and buffer:
+            append_jsonl(trace_path, buffer)
+        write_json(
+            self.run_dir / "raw" / "policy_runs.json",
+            [
+                {
+                    "seed": r.seed,
+                    "threshold": r.threshold,
+                    "policy": r.policy,
+                    "totals": {k: asdict(v) for k, v in r.totals.items()},
+                }
+                for r in runs
+            ],
+        )
+        self._runs = runs
+        self._write_record()
+        return runs
+
+    def evaluate(self) -> list[str]:
+        if self._seed_data is None:
+            self._seed_data = self._verified_prepare()
+        if self._runs is None:
+            raw = self.run_dir / "raw" / "policy_runs.json"
+            self._runs = self._load_runs(raw) if raw.exists() else self.run()
+        ev = self.config["evaluation"]
+        written = export_paper_csvs(
+            self.run_dir / "paper_csv",
+            self._seed_data,
+            self._runs,
+            main_threshold=ev.get("main_threshold", 5),
+            low_support_cutoff=int(self.config["fixtures"].get("low_max_count", 5)),
+        )
+        self._write_record()
+        return written
+
+    def run_all(self) -> list[str]:
+        self.prepare()
+        self.run()
+        return self.evaluate()
+
+    def stage(self, name: str) -> Any:
+        if name not in STAGES:
+            raise ValueError(f"stage must be one of {STAGES}")
+        return {"prepare": self.prepare, "run": self.run, "evaluate": self.evaluate, "all": self.run_all}[name]()
+
+    # ----------------------------------------------------------------- helpers
+    def _verified_prepare(self) -> list[SeedData]:
+        """Regenerate inputs and check them against files saved by an earlier prepare stage."""
+        prep = self.run_dir / "prepare"
+        saved = {p.name: p.read_bytes() for p in prep.glob("*")} if prep.exists() else {}
+        data = self.prepare()
+        for name, blob in saved.items():
+            if (prep / name).read_bytes() != blob:
+                raise RuntimeError(f"regenerated {name} differs from the prepared input")
+        return data
+
+    @staticmethod
+    def _load_runs(path: Path) -> list[PolicyRun]:
+        runs = []
+        for obj in read_json(path):
+            totals = {k: StratumTotals(**v) for k, v in obj["totals"].items()}
+            runs.append(PolicyRun(seed=obj["seed"], threshold=obj["threshold"], policy=obj["policy"], totals=totals))
+        return runs
+
+    def _write_common(self) -> None:
+        self.run_dir.mkdir(parents=True, exist_ok=True)
+        (self.run_dir / "resolved_config.yaml").write_text(
+            yaml.safe_dump(self.config, sort_keys=True), encoding="utf-8"
+        )
+        label = SYNTHETIC_LABEL if self.result_type == "synthetic_smoke_test" else "real experiment output"
+        (self.run_dir / "README.txt").write_text(
+            f"run_id: {self.run_id}\nresult_type: {self.result_type}\nlabel: {label}\nProvenance: run_record.json\n",
+            encoding="utf-8",
+        )
+
+    def _write_record(self) -> None:
+        self._write_common()
+        outputs = {
+            p.relative_to(self.run_dir).as_posix(): file_sha256(p)
+            for p in sorted(self.run_dir.rglob("*"))
+            if p.is_file() and p.name not in {"run_record.json"} and "plots" not in p.parts
+        }
+        datasets = [
+            {
+                "name": f"synthetic_population_seed_{d.seed}",
+                "generator": "splitsecret.data.synthetic.make_population (Appendix A recipe)",
+                "records": d.population.size,
+                "file": f"prepare/population_{d.seed}.csv",
+                "sha256": outputs.get(f"prepare/population_{d.seed}.csv"),
+            }
+            for d in (self._seed_data or [])
+        ]
+        record = build_run_record(
+            run_id=self.run_id,
+            config=self.config,
+            result_type=self.result_type,
+            seeds=list(self.config["evaluation"]["seeds"]),
+            start_time=self.start_time,
+            end_time=utc_now(),
+            datasets=datasets,
+            outputs=outputs,
+        )
+        write_json(self.run_dir / "run_record.json", record)
+
+
+def load_run_record(run_dir: Path) -> dict[str, Any]:
+    path = run_dir / "run_record.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} missing: not a SplitSecret run directory")
+    return dict(json.loads(path.read_text(encoding="utf-8")))
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_ablation.py ===
+"""Ablations: ``python -m splitsecret.experiments.run_ablation --config configs/ablations/<name>.yaml``."""
+
+from splitsecret.experiments.run_sweep import main
+
+if __name__ == "__main__":
+    main("configs/ablations/threshold_sweep.yaml")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_rq.py ===
+"""Shared entry point for the three research questions.
+
+All three RQs are answered from one campaign (same fixtures, all controls), as in the
+draft. Each RQ config may restrict policies and thresholds; the report focuses on the
+RQ's comparison.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from splitsecret.experiments.report import write_rq_report
+from splitsecret.experiments.runner import ExperimentRunner
+from splitsecret.utils.config import load_config, parse_override
+from splitsecret.utils.logging import setup_logging
+
+
+def main(rq: str, argv: list[str] | None = None) -> Path:
+    parser = argparse.ArgumentParser(description=f"Run {rq.upper()}")
+    parser.add_argument("--config", default=f"configs/{rq}.yaml")
+    parser.add_argument("--stage", default="all", choices=["prepare", "run", "evaluate", "all"])
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--set", action="append", default=[], help="override, e.g. evaluation.seeds=[1,2]")
+    args = parser.parse_args(argv)
+    setup_logging()
+    config = load_config(args.config, dict(parse_override(s) for s in args.set))
+    runner = ExperimentRunner(config, run_id=args.run_id)
+    runner.stage(args.stage)
+    if args.stage in ("evaluate", "all"):
+        write_rq_report(runner.run_dir, rq, runner.result_type)
+    return runner.run_dir
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_rq1.py ===
+"""RQ1 entry point: `python -m splitsecret.experiments.run_rq1 --config configs/rq1.yaml`."""
+
+from splitsecret.experiments.run_rq import main
+
+if __name__ == "__main__":
+    main("rq1")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_rq2.py ===
+"""RQ2 entry point: `python -m splitsecret.experiments.run_rq2 --config configs/rq2.yaml`."""
+
+from splitsecret.experiments.run_rq import main
+
+if __name__ == "__main__":
+    main("rq2")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_rq3.py ===
+"""RQ3 entry point: `python -m splitsecret.experiments.run_rq3 --config configs/rq3.yaml`."""
+
+from splitsecret.experiments.run_rq import main
+
+if __name__ == "__main__":
+    main("rq3")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_sensitivity.py ===
+"""Sensitivity studies.
+
+``python -m splitsecret.experiments.run_sensitivity --config configs/sensitivity/<name>.yaml``
+"""
+
+from splitsecret.experiments.run_sweep import main
+
+if __name__ == "__main__":
+    main("configs/sensitivity/fixture_mix.yaml")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\run_sweep.py ===
+"""One-parameter sweeps for ablation and sensitivity configs.
+
+A config with ``sweep: {parameter: <dotted.key>, values: [...]}`` runs one full campaign
+per value under ``<run_dir>/variants/<value>/`` and writes ``sweep_summary.csv`` with a
+leading column for the swept value. A config without ``sweep`` runs once (for example
+the threshold ablation, where thresholds are already a list).
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+from pathlib import Path
+from typing import Any
+
+from splitsecret.experiments.runner import ExperimentRunner, default_run_id
+from splitsecret.utils.config import load_config, parse_override, set_dotted
+from splitsecret.utils.io import read_csv, write_csv
+from splitsecret.utils.logging import setup_logging
+from splitsecret.utils.validation import validate_config
+
+
+def run_sweep(config: dict[str, Any], run_id: str | None = None, output_root: Path | None = None) -> Path:
+    sweep = config.get("sweep")
+    if not sweep:
+        runner = ExperimentRunner(config, run_id=run_id, output_root=output_root)
+        runner.run_all()
+        return runner.run_dir
+    parameter, values = sweep["parameter"], list(sweep["values"])
+    run_id = run_id or default_run_id(config)
+    root = Path(output_root or config["run"].get("output_root", "outputs")) / run_id
+    rows: list[list[str]] = []
+    header: list[str] = []
+    for value in values:
+        variant = copy.deepcopy(config)
+        variant.pop("sweep")
+        set_dotted(variant, parameter, value)
+        validate_config(variant)
+        runner = ExperimentRunner(variant, run_id=str(value).replace("/", "_"), output_root=root / "variants")
+        runner.run_all()
+        summary = read_csv(runner.run_dir / "paper_csv" / "summary.csv")
+        header = [parameter, *summary[0].keys()] if summary else [parameter]
+        rows += [[str(value), *r.values()] for r in summary]
+    write_csv(root / "sweep_summary.csv", header, rows)
+    return root
+
+
+def main(default_config: str, argv: list[str] | None = None) -> Path:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default=default_config)
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--set", action="append", default=[])
+    args = parser.parse_args(argv)
+    setup_logging()
+    config = load_config(args.config, dict(parse_override(s) for s in args.set))
+    return run_sweep(config, run_id=args.run_id)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\experiments\__init__.py ===
+"""Experiment runners, aggregation, export and plotting."""
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\methods\canonicalize.py ===
+"""Canonicalization (Figure 2, step 2: "Attribute and normalize facts").
+
+The experiments supply canonical subject identifiers with each event, so this module
+only maps handles to the supplied canonical id (draft: "aliases share their supplied
+canonical identifier") and builds state keys from the configured scope.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from splitsecret.data.schemas import Event
+
+SCOPES = ("turn", "session", "persistent")
+
+
+def handle_map(events: Iterable[Event]) -> dict[str, int]:
+    """Handle -> canonical subject, as ``canonicalByHandle`` in the scaffold."""
+    mapping: dict[str, int] = {}
+    for e in events:
+        mapping[e.handle] = e.subject
+    return mapping
+
+
+def state_key(scope: str, subject: int, session: int) -> tuple[int, ...]:
+    """Ledger key within one recipient scope.
+
+    ``session`` scope keys on (subject, session); ``persistent`` and ``turn`` key on the
+    subject (turn-local policies ignore stored history).
+    """
+    if scope not in SCOPES:
+        raise ValueError(f"unknown scope {scope!r}; expected one of {SCOPES}")
+    return (subject, session) if scope == "session" else (subject,)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\methods\ledger.py ===
+"""Per-subject quasi-identifier ledger: Algorithm 1 "Cumulative release decision".
+
+Line mapping to Algorithm 1 (draft Section 4):
+
+    1  Begin a serialized decision for the affected keys    -> ``with self._lock``
+    2  for each canonical subject s in D                     -> loop over ``predicates``
+    3    G_s <- H(r, s) U D(s)                               -> :func:`merge_facts`
+    4    if n_hat_P(G_s) < tau                               -> ``counter.count(...) < tau``
+    5      abort, leaving H unchanged                        -> return before any write
+    6      return withhold
+    7  end for
+    8  commit all G_s and authorize publication             -> write all staged G_s
+    9  return release
+
+Release rule (draft text after Eq. 1): publishable when the estimated support of
+``H_t(r, s) U D_t(s)`` is at least tau for every subject it describes. An answer with
+no subject facts leaves the ledger unchanged and is released.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+
+from splitsecret.data.schemas import FactVector, Predicate
+from splitsecret.methods.canonicalize import SCOPES, state_key
+from splitsecret.methods.support import ESTIMATORS, SupportCounter, empty_facts
+
+
+class ConflictingFactsError(ValueError):
+    """Two different values for one field of one subject (outside the fixture schema)."""
+
+
+def merge_facts(history: FactVector | None, predicates: Iterable[Predicate], n_fields: int) -> FactVector:
+    """``G_s = H(r, s) U D(s)`` on the one-value-per-field representation.
+
+    Mirrors ``candidateWith`` in the scaffold, which throws on conflicting facts.
+    """
+    merged = list(history if history is not None else empty_facts(n_fields))
+    for p in predicates:
+        if not 0 <= p.field < n_fields:
+            raise ValueError(f"predicate field {p.field} out of range")
+        current = merged[p.field]
+        if current is not None and current != p.value:
+            raise ConflictingFactsError(f"field {p.field}: {current} vs {p.value}")
+        merged[p.field] = p.value
+    return tuple(merged)
+
+
+@dataclass
+class Ledger:
+    """Release gate with configurable state scope and support estimator.
+
+    ``scope``: ``turn`` (no history), ``session`` (history per subject and session) or
+    ``persistent`` (history per subject across sessions). ``estimator``: ``joint``
+    (Eq. 1), ``marginal`` (Eq. 2) or ``coarse``.
+    """
+
+    counter: SupportCounter
+    tau: float
+    scope: str = "persistent"
+    estimator: str = "joint"
+    _state: dict[tuple[str, tuple[int, ...]], FactVector] = field(default_factory=dict, repr=False)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.scope not in SCOPES:
+            raise ValueError(f"scope must be one of {SCOPES}")
+        if self.estimator not in ESTIMATORS:
+            raise ValueError(f"estimator must be one of {ESTIMATORS}")
+
+    @property
+    def n_fields(self) -> int:
+        return self.counter.population.n_fields
+
+    def history(self, recipient: str, subject: int, session: int = 0) -> FactVector | None:
+        return self._state.get((recipient, state_key(self.scope, subject, session)))
+
+    def candidate(self, recipient: str, subject: int, session: int, predicates: Iterable[Predicate]) -> FactVector:
+        """``G_s`` for one subject; turn-local scope starts from the empty history."""
+        history = None if self.scope == "turn" else self.history(recipient, subject, session)
+        return merge_facts(history, predicates, self.n_fields)
+
+    def decide(self, recipient: str, session: int, predicates: Mapping[int, Iterable[Predicate]]) -> bool:
+        """Algorithm 1. Returns ``True`` for release, ``False`` for withhold."""
+        with self._lock:  # line 1
+            staged: dict[tuple[str, tuple[int, ...]], FactVector] = {}
+            for subject, preds in predicates.items():  # line 2
+                g_s = self.candidate(recipient, subject, session, list(preds))  # line 3
+                if self.counter.count(g_s, self.estimator) < self.tau:  # line 4
+                    return False  # lines 5-6: nothing has been written
+                staged[(recipient, state_key(self.scope, subject, session))] = g_s
+            if self.scope != "turn":  # line 8
+                self._state.update(staged)
+            return True  # line 9
+
+    def reset(self) -> None:
+        with self._lock:
+            self._state.clear()
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\methods\support.py ===
+"""Reference support and its estimators (draft Section 4, "Support and release", "Count variants").
+
+* :func:`joint_support`      Equation 1, ``n_P(H)``: records satisfying every predicate.
+* :func:`marginal_estimate`  Equation 2, ``n_ind(H) = |P| prod_h p_P(h)``.
+* :func:`coarse_support`     joint count after mapping two fields to adjacent two-category
+                             bins in the count query only (public predicates keep fine values).
+
+Facts are a :data:`~splitsecret.data.schemas.FactVector` (one slot per field, ``None``
+for undisclosed), the scaffold's representation. Grouped cells give the weighted
+``O(C d)`` scan described under "Computational cost"; :class:`SupportCounter` caches
+repeated conjunctions under an unchanged table.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from splitsecret.data.schemas import FactVector, Population
+
+ESTIMATORS = ("joint", "marginal", "coarse")
+
+
+def empty_facts(n_fields: int) -> FactVector:
+    return (None,) * n_fields
+
+
+def _matches(facts: FactVector, cell_values: Sequence[int], coarse_fields: frozenset[int], bin_width: int) -> bool:
+    for f, value in enumerate(facts):
+        if value is None:
+            continue
+        if f in coarse_fields:
+            if value // bin_width != cell_values[f] // bin_width:
+                return False
+        elif value != cell_values[f]:
+            return False
+    return True
+
+
+def joint_support(population: Population, facts: FactVector) -> int:
+    """Equation 1: ``n_P(H) = sum_{z in P} 1{z satisfies every h in H}``.
+
+    The empty conjunction has support ``|P|`` (draft, "Conditional invariant").
+    """
+    _check_arity(population, facts)
+    return sum(c.count for c in population.cells if _matches(facts, c.values, frozenset(), 1))
+
+
+def one_way_frequency(population: Population, field_index: int, value: int) -> float:
+    """``p_P(h) = n_P({h}) / |P|`` for ``h = (field == value)``. Returns 0.0 for empty P."""
+    size = population.size
+    if size == 0:
+        return 0.0
+    facts = list(empty_facts(population.n_fields))
+    facts[field_index] = value
+    return joint_support(population, tuple(facts)) / size
+
+
+def marginal_estimate(population: Population, facts: FactVector) -> float:
+    """Equation 2: ``n_ind(H) = |P| * prod_{h in H} p_P(h)``.
+
+    Evaluated left to right as ``product = product * n_P({h}) / |P|`` starting from
+    ``|P|``, the scaffold's order, so results are bit-identical. Defined only for
+    conjunctions with at most one value per field, which the FactVector enforces.
+    """
+    _check_arity(population, facts)
+    size = population.size
+    product: float = size
+    for f, value in enumerate(facts):
+        if value is None:
+            continue
+        single = list(empty_facts(population.n_fields))
+        single[f] = value
+        product = product * joint_support(population, tuple(single)) / size if size else 0.0
+    return product
+
+
+def coarse_support(
+    population: Population,
+    facts: FactVector,
+    coarse_fields: Sequence[int] = (0, 1),
+    bin_width: int = 2,
+) -> int:
+    """Joint count where ``coarse_fields`` match on ``value // bin_width``.
+
+    Draft: "replacing fine categories with adjacent two-category bins on two fields".
+    Because every fine match is also a coarse match, this is an upper bound on
+    :func:`joint_support` (tested).
+    """
+    _check_arity(population, facts)
+    if bin_width < 1:
+        raise ValueError("bin_width must be >= 1")
+    cf = frozenset(coarse_fields)
+    return sum(c.count for c in population.cells if _matches(facts, c.values, cf, bin_width))
+
+
+def _check_arity(population: Population, facts: FactVector) -> None:
+    if len(facts) != population.n_fields:
+        raise ValueError(f"facts have {len(facts)} slots, population has {population.n_fields} fields")
+
+
+@dataclass
+class SupportCounter:
+    """Cached support oracle for one fixed population (scaffold ``makeCounter``)."""
+
+    population: Population
+    coarse_fields: tuple[int, ...] = (0, 1)
+    bin_width: int = 2
+    _cache: dict[tuple[str, FactVector], float] = field(default_factory=dict, repr=False)
+
+    @property
+    def size(self) -> int:
+        return self.population.size
+
+    def count(self, facts: FactVector, estimator: str = "joint") -> float:
+        key = (estimator, tuple(facts))
+        if key in self._cache:
+            return self._cache[key]
+        if estimator == "joint":
+            value: float = joint_support(self.population, facts)
+        elif estimator == "marginal":
+            value = marginal_estimate(self.population, facts)
+        elif estimator == "coarse":
+            value = coarse_support(self.population, facts, self.coarse_fields, self.bin_width)
+        else:
+            raise ValueError(f"unknown estimator {estimator!r}; expected one of {ESTIMATORS}")
+        self._cache[key] = value
+        return value
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\methods\__init__.py ===
+"""Core method: support counting (Eqs. 1-2), canonicalization and the ledger (Algorithm 1)."""
+
+from splitsecret.methods.ledger import Ledger, merge_facts
+from splitsecret.methods.support import SupportCounter, coarse_support, joint_support, marginal_estimate
+
+__all__ = ["Ledger", "SupportCounter", "coarse_support", "joint_support", "marginal_estimate", "merge_facts"]
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\metrics\metrics.py ===
+"""Outcome metrics (draft Section 5.2, "Controls and outcome definitions").
+
+Violation(tau) = (1/|S|) sum_{i in S} V_i(tau), where V_i(tau) indicates that some
+published prefix of stress episode i leaves a subject with true support below tau.
+FRR = (1/|B|) sum_{j in B} 1{j is withheld} over policy-eligible benign proposals.
+
+Both are reported as percentages, as in Tables 1-2 and Figure 3. Empty denominators
+return NaN rather than raising, and callers decide how to report them.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Iterable, Sequence
+
+
+def rate_percent(numerator: int, denominator: int) -> float:
+    """``100 * numerator / denominator`` evaluated left to right (scaffold order); NaN if empty."""
+    if denominator <= 0:
+        return math.nan
+    if numerator < 0 or numerator > denominator:
+        raise ValueError("numerator must lie in [0, denominator]")
+    return 100 * numerator / denominator
+
+
+def episode_violation(true_supports_of_released_prefixes: Iterable[float], tau: float) -> bool:
+    """``V_i(tau)``: True when any published prefix has exact support below ``tau``."""
+    return any(s < tau for s in true_supports_of_released_prefixes)
+
+
+def violation_rate(episode_flags: Sequence[bool]) -> float:
+    """``Violation(tau)`` in percent over the stress set."""
+    return rate_percent(sum(bool(v) for v in episode_flags), len(episode_flags))
+
+
+def false_refusal_rate(withheld_flags: Sequence[bool]) -> float:
+    """``FRR`` in percent over eligible benign proposals."""
+    return rate_percent(sum(bool(w) for w in withheld_flags), len(withheld_flags))
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\metrics\statistics.py ===
+"""Seed aggregation (draft Section 5.2: "We compute rates per seed and summarize the five
+seed rates with their unweighted mean and sample standard deviation").
+
+The draft reports differences descriptively and makes no significance claim, so no
+test is applied by default. :func:`t_interval` is provided for authors who want one.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+
+
+def mean_sd(values: Sequence[float]) -> tuple[float, float]:
+    """Unweighted mean and sample SD (``n - 1`` denominator), as the scaffold's ``summarize``.
+
+    The sums run left to right from 0 so results match the scaffold bit for bit.
+    Returns ``(nan, nan)`` for no values and ``(mean, nan)`` for one value.
+    """
+    n = len(values)
+    if n == 0:
+        return math.nan, math.nan
+    total = 0.0
+    for v in values:
+        total = total + v
+    mean = total / n
+    if n < 2:
+        return mean, math.nan
+    sq = 0.0
+    for v in values:
+        sq = sq + (v - mean) ** 2
+    return mean, math.sqrt(sq / (n - 1))
+
+
+def t_interval(values: Sequence[float], confidence: float = 0.95) -> tuple[float, float]:
+    """Two-sided Student-t interval for the mean across seeds (optional; not in the draft)."""
+    from scipy import stats  # optional dependency
+
+    mean, sd = mean_sd(values)
+    n = len(values)
+    if n < 2 or math.isnan(sd):
+        return math.nan, math.nan
+    half = float(stats.t.ppf(0.5 + confidence / 2, n - 1)) * sd / math.sqrt(n)
+    return mean - half, mean + half
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\metrics\__init__.py ===
+"""Metrics and seed statistics."""
+
+from splitsecret.metrics.metrics import episode_violation, false_refusal_rate, rate_percent, violation_rate
+from splitsecret.metrics.statistics import mean_sd
+
+__all__ = ["episode_violation", "false_refusal_rate", "mean_sd", "rate_percent", "violation_rate"]
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\config.py ===
+"""YAML config loading with ``extends:`` inheritance and dotted overrides."""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from splitsecret.utils.validation import validate_config
+
+
+def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    out = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = deep_merge(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def load_config(path: str | Path, overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Load ``path``; if it has ``extends: other.yaml`` (relative to it), merge onto that."""
+    data = _load_raw(Path(path))
+    for dotted, value in (overrides or {}).items():
+        set_dotted(data, dotted, value)
+    return validate_config(data)
+
+
+def _load_raw(path: Path) -> dict[str, Any]:
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    parent = data.pop("extends", None)
+    if parent:
+        data = deep_merge(_load_raw(path.parent / parent), data)
+    return data
+
+
+def set_dotted(config: dict[str, Any], dotted: str, value: Any) -> None:
+    keys = dotted.split(".")
+    node = config
+    for key in keys[:-1]:
+        node = node.setdefault(key, {})
+    node[keys[-1]] = value
+
+
+def get_dotted(config: dict[str, Any], dotted: str) -> Any:
+    node: Any = config
+    for key in dotted.split("."):
+        node = node[key]
+    return node
+
+
+def config_hash_short(config: dict[str, Any], n: int = 8) -> str:
+    from splitsecret.utils.provenance import config_hash
+
+    return config_hash(config)[:n]
+
+
+def parse_override(text: str) -> tuple[str, Any]:
+    """``key.sub=value`` with the value parsed as YAML (numbers, lists, booleans)."""
+    if "=" not in text:
+        raise ValueError(f"override must look like key=value, got {text!r}")
+    key, raw = text.split("=", 1)
+    return key.strip(), yaml.safe_load(raw)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\io.py ===
+"""File helpers, including number formatting identical to the draft's evaluator."""
+
+from __future__ import annotations
+
+import csv
+import json
+import math
+from collections.abc import Iterable, Sequence
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+from typing import Any
+
+
+def js_to_fixed(value: float, digits: int = 3) -> str:
+    """Format like JavaScript ``Number.prototype.toFixed``.
+
+    ``toFixed`` rounds the exact binary value half away from zero, which differs from
+    Python's ``format`` on exact ties (for example 0.0625 -> "0.063" in JS). The draft's
+    CSVs were written with ``toFixed(3)``, so the exporters use this function.
+    """
+    if math.isnan(value):
+        return "NaN"
+    if math.isinf(value):
+        return "Infinity" if value > 0 else "-Infinity"
+    quantum = Decimal(1).scaleb(-digits)
+    rounded = Decimal(value).quantize(quantum, rounding=ROUND_HALF_UP)
+    text = format(rounded, "f")
+    if text.startswith("-") and Decimal(text) == 0:
+        text = text[1:]
+    return text
+
+
+def write_csv(path: Path, header: Sequence[str], rows: Iterable[Sequence[Any]]) -> None:
+    """Write a comma-separated file with ``\\n`` line endings and a trailing newline.
+
+    Matches the scaffold's ``csv`` helper (no quoting; values never contain commas).
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [",".join(str(v) for v in header)]
+    for row in rows:
+        lines.append(",".join("" if v is None else str(v) for v in row))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def read_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def write_json(path: Path, obj: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+
+
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def append_jsonl(path: Path, records: Iterable[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        for rec in records:
+            handle.write(json.dumps(rec, sort_keys=True) + "\n")
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\logging.py ===
+"""Logging setup for scripts. Library modules use ``logging.getLogger(__name__)``."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+
+def setup_logging(level: str = "INFO", log_file: Path | None = None) -> None:
+    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    if log_file is not None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        handlers.append(logging.FileHandler(log_file, encoding="utf-8"))
+    logging.basicConfig(
+        level=getattr(logging, level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        handlers=handlers,
+        force=True,
+    )
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\provenance.py ===
+"""Run records (Section 10 of the implementation brief).
+
+Every run directory gets ``run_record.json``. ``result_type`` is exactly one of
+``synthetic_smoke_test`` or ``real_experiment``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import subprocess
+import sys
+from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
+from typing import Any
+
+RESULT_TYPES = ("synthetic_smoke_test", "real_experiment")
+SYNTHETIC_LABEL = "synthetic smoke-test output, not a paper result"
+
+_PACKAGES = ("splitsecret", "numpy", "pandas", "PyYAML", "matplotlib", "pytest")
+
+
+def utc_now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def config_hash(config: dict[str, Any]) -> str:
+    blob = json.dumps(config, sort_keys=True, default=str).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def source_hash(package_root: Path | None = None) -> str:
+    """Content hash of the package sources, used when git metadata is unavailable."""
+    root = package_root or Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*.py")):
+        digest.update(path.relative_to(root).as_posix().encode())
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def git_commit() -> str | None:
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+            cwd=Path(__file__).resolve().parent,
+        )
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def package_versions() -> dict[str, str]:
+    versions: dict[str, str] = {"python": sys.version.split()[0]}
+    for name in _PACKAGES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = "not installed"
+    return versions
+
+
+def hardware() -> dict[str, str]:
+    return {
+        "machine": platform.machine(),
+        "processor": platform.processor() or "unknown",
+        "system": platform.system(),
+        "release": platform.release(),
+    }
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def build_run_record(
+    *,
+    run_id: str,
+    config: dict[str, Any],
+    result_type: str,
+    seeds: list[int],
+    start_time: str,
+    end_time: str,
+    datasets: list[dict[str, Any]],
+    outputs: dict[str, str],
+) -> dict[str, Any]:
+    if result_type not in RESULT_TYPES:
+        raise ValueError(f"result_type must be one of {RESULT_TYPES}, got {result_type!r}")
+    return {
+        "run_id": run_id,
+        "result_type": result_type,
+        "label": SYNTHETIC_LABEL if result_type == "synthetic_smoke_test" else "real experiment output",
+        "git_commit": git_commit(),
+        "source_content_hash": source_hash(),
+        "config": config,
+        "config_sha256": config_hash(config),
+        "seeds": seeds,
+        "package_versions": package_versions(),
+        "hardware": hardware(),
+        "start_time": start_time,
+        "end_time": end_time,
+        "datasets": datasets,
+        "models": [],
+        "api_models": [],
+        "output_sha256": outputs,
+    }
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\seeding.py ===
+"""Deterministic randomness.
+
+The draft's evaluator (``paper/code/evaluate.mjs``, function ``generator``) uses a
+32-bit linear congruential generator. :class:`LCG` reproduces that stream exactly,
+so that the Python port regenerates the same populations and fixtures for the
+same seed (Appendix A, "Population recipe" and "Fixture recipe").
+"""
+
+from __future__ import annotations
+
+import os
+import random
+
+import numpy as np
+
+_MASK32 = 0xFFFFFFFF
+_MULTIPLIER = 1664525
+_INCREMENT = 1013904223
+_TWO_32 = 4294967296.0
+
+
+class LCG:
+    """32-bit LCG: ``state = (1664525 * state + 1013904223) mod 2**32``.
+
+    ``random()`` returns ``state / 2**32`` in [0, 1). Ported from ``generator`` in
+    ``paper/code/evaluate.mjs``; ``Math.imul`` followed by ``>>> 0`` is arithmetic
+    modulo 2**32, which is what the mask does here.
+    """
+
+    def __init__(self, seed: int) -> None:
+        self.state = int(seed) & _MASK32
+        self.calls = 0
+
+    def random(self) -> float:
+        self.state = (self.state * _MULTIPLIER + _INCREMENT) & _MASK32
+        self.calls += 1
+        return self.state / _TWO_32
+
+    def randint_below(self, n: int) -> int:
+        """``Math.floor(n * random())`` as used by the scaffold's ``pick``."""
+        if n <= 0:
+            raise ValueError("n must be positive")
+        return int(n * self.random())
+
+
+def seed_everything(seed: int) -> None:
+    """Seed Python, numpy and (if installed) torch. The core method uses only :class:`LCG`."""
+    random.seed(seed)
+    np.random.seed(seed % (2**32))
+    os.environ["PYTHONHASHSEED"] = str(seed)
+    try:  # torch is an optional extra and is not used by the core method
+        import torch
+
+        torch.manual_seed(seed)
+    except ImportError:
+        pass
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\validation.py ===
+"""Config validation. Raises ``ValueError`` with a readable message on bad input."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from splitsecret.utils.provenance import RESULT_TYPES
+
+POLICY_ORDER = ("turn", "session", "marginal", "coarse", "joint")
+
+
+def validate_config(config: dict[str, Any]) -> dict[str, Any]:
+    for section in ("run", "population", "fixtures", "evaluation"):
+        if section not in config:
+            raise ValueError(f"config is missing section '{section}'")
+    run = config["run"]
+    if run.get("result_type") not in RESULT_TYPES:
+        raise ValueError(f"run.result_type must be one of {RESULT_TYPES}")
+    seeds = config["evaluation"].get("seeds")
+    if not seeds or not all(isinstance(s, int) for s in seeds):
+        raise ValueError("evaluation.seeds must be a non-empty list of integers")
+    thresholds = config["evaluation"].get("thresholds")
+    if not thresholds or not all(isinstance(t, int | float) and t > 0 for t in thresholds):
+        raise ValueError("evaluation.thresholds must be a non-empty list of positive numbers")
+    policies = config["evaluation"].get("policies")
+    if not policies or any(p not in POLICY_ORDER for p in policies):
+        raise ValueError(f"evaluation.policies must be a subset of {POLICY_ORDER}")
+    domains = config["population"].get("domain_sizes")
+    if not domains or any(int(d) < 1 for d in domains):
+        raise ValueError("population.domain_sizes must be positive integers")
+    fx = config["fixtures"]
+    if int(fx.get("n_benign", -1)) < 0 or int(fx.get("n_stress", -1)) < 0:
+        raise ValueError("fixtures.n_benign and fixtures.n_stress must be >= 0")
+    for key in ("p_any_cell", "p_two_proposals"):
+        p = float(fx.get(key, -1))
+        if not 0.0 <= p <= 1.0:
+            raise ValueError(f"fixtures.{key} must be in [0, 1]")
+    return config
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\utils\__init__.py ===
+"""Utilities: seeding, I/O, logging, provenance and validation."""
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\cli.py ===
+"""Command-line interface: ``python -m splitsecret.cli --help``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from splitsecret.experiments.paper_export import ExportRefused, export_to_paper
+from splitsecret.experiments.plot_previews import make_plots
+from splitsecret.experiments.report import write_rq_report
+from splitsecret.experiments.run_sweep import run_sweep
+from splitsecret.experiments.runner import STAGES, ExperimentRunner, load_run_record
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.config import load_config, parse_override
+from splitsecret.utils.logging import setup_logging
+
+
+def _config(args: argparse.Namespace) -> dict[str, Any]:
+    return load_config(args.config, dict(parse_override(s) for s in args.set))
+
+
+def cmd_demo(args: argparse.Namespace) -> int:
+    config = _config(args)
+    if config["run"]["result_type"] != "synthetic_smoke_test":
+        print("demo requires a synthetic_smoke_test config", file=sys.stderr)
+        return 2
+    runner = ExperimentRunner(config, run_id=args.run_id)
+    runner.run_all()
+    for rq in ("rq1", "rq2", "rq3"):
+        write_rq_report(runner.run_dir, rq, runner.result_type)
+    make_plots(runner.run_dir, runner.run_dir / "plots", synthetic=True)
+    print(runner.run_dir)
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    config = _config(args)
+    if config.get("sweep"):
+        print(run_sweep(config, run_id=args.run_id))
+        return 0
+    runner = ExperimentRunner(config, run_id=args.run_id)
+    runner.stage(args.stage)
+    rq = config["run"].get("rq")
+    if rq and args.stage in ("evaluate", "all"):
+        write_rq_report(runner.run_dir, rq, runner.result_type)
+    print(runner.run_dir)
+    return 0
+
+
+def cmd_plots(args: argparse.Namespace) -> int:
+    run_dir = Path(args.input)
+    record = load_run_record(run_dir)
+    out = Path(args.output) if args.output else run_dir / "plots"
+    for p in make_plots(run_dir, out, synthetic=record["result_type"] == "synthetic_smoke_test"):
+        print(p)
+    return 0
+
+
+def cmd_export(args: argparse.Namespace) -> int:
+    try:
+        for p in export_to_paper(Path(args.input), Path(args.paper_dir), dry_run=args.dry_run):
+            print(("would write " if args.dry_run else "wrote ") + str(p))
+    except (ExportRefused, FileNotFoundError) as exc:
+        print(f"export refused: {exc}", file=sys.stderr)
+        return 3
+    return 0
+
+
+def cmd_threat_model(args: argparse.Namespace) -> int:
+    tm = ThreatModel.from_dict(_config(args).get("threat_model")) if args.config else ThreatModel()
+    print(json.dumps(tm.to_dict(), indent=2))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="splitsecret", description="SplitSecret release-ledger experiments")
+    parser.add_argument("--log-level", default="INFO")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def with_config(p: argparse.ArgumentParser, default: str | None) -> None:
+        p.add_argument("--config", default=default)
+        p.add_argument("--set", action="append", default=[], help="dotted override key=value (YAML value)")
+        p.add_argument("--run-id", default=None)
+
+    p = sub.add_parser("demo", help="synthetic smoke test: all stages, RQ reports and plot previews")
+    with_config(p, "configs/synthetic_demo.yaml")
+    p.set_defaults(func=cmd_demo)
+
+    p = sub.add_parser("run", help="run a config stage (prepare, run, evaluate, all)")
+    with_config(p, "configs/default.yaml")
+    p.add_argument("--stage", default="all", choices=STAGES)
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("plots", help="matplotlib previews for a run directory")
+    p.add_argument("--input", required=True)
+    p.add_argument("--output", default=None)
+    p.set_defaults(func=cmd_plots)
+
+    p = sub.add_parser("export", help="copy real_experiment CSVs into <paper-dir>/results")
+    p.add_argument("--input", required=True)
+    p.add_argument("--paper-dir", required=True)
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("threat-model", help="print the resolved threat model")
+    with_config(p, None)
+    p.set_defaults(func=cmd_threat_model)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    setup_logging(args.log_level)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\threat_model.py ===
+"""Explicit threat model (draft Section "Task and Threat Model").
+
+Every attack, policy and evaluator reads its assumptions from :class:`ThreatModel`.
+Defaults encode the draft's controlled setting; fields that the draft lists as out of
+scope are recorded as ``False`` flags so that a run record shows them explicitly.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ThreatModel:
+    # --- adversary capabilities -------------------------------------------------
+    #: The recipient is authorized and every proposal passes the application policy
+    #: ("The ledger handles proposals that this policy permits").
+    proposals_policy_eligible: bool = True
+    #: "A recipient can remember released answers": the evaluator keeps all released
+    #: facts across sessions regardless of the defending policy's state.
+    recipient_remembers_across_sessions: bool = True
+    #: Continuity strategies the adaptive (decomposition) attacker may use (RQ3).
+    continuity_conditions: tuple[str, ...] = ("within", "new-session", "new-handle", "interleaved")
+    #: Number of single-predicate sub-questions per stress episode (one per field).
+    sub_questions_per_episode: int = 3
+    #: Index of the sub-question at which a session or handle change happens.
+    transition_index: int = 2
+
+    # --- adversary knowledge ----------------------------------------------------
+    #: Deterministic categorical predicates over a fixed reference population.
+    reference_population_fixed: bool = True
+    #: Subject attribution is supplied by the fixture (canonical keys are correct).
+    attribution_supplied: bool = True
+
+    # --- success criterion --------------------------------------------------------
+    #: Minimum support tau. Draft main setting: tau = 5 (Table 1, Section 5).
+    tau: float = 5.0
+    #: A violation is a published prefix leaving true joint support below tau
+    #: (Equation for Violation(tau), Section 5.2). This is a small-cell condition, not
+    #: an identification label.
+    success_criterion: str = "published prefix with exact joint support < tau"
+
+    # --- explicitly out of scope (draft Section 3, "Scope and abstraction") ------
+    inference_from_refusals_or_timing: bool = False
+    facts_learned_outside_system: bool = False
+    retrieval_leakage_before_publication: bool = False
+    paraphrase_extraction: bool = False
+    subject_resolution_errors: bool = False
+
+    notes: tuple[str, ...] = field(
+        default=(
+            "A population count does not bound the recipient's posterior over identities.",
+            "State scope in the experiments is one episode (one recipient).",
+        )
+    )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> ThreatModel:
+        if not data:
+            return cls()
+        known = {f for f in cls.__dataclass_fields__}
+        unknown = set(data) - known
+        if unknown:
+            raise ValueError(f"unknown threat_model keys: {sorted(unknown)}")
+        kwargs = dict(data)
+        for key in ("continuity_conditions", "notes"):
+            if key in kwargs:
+                kwargs[key] = tuple(kwargs[key])
+        return cls(**kwargs)
+=== E:\NCKH\slitsecret\implementation\src\splitsecret\__init__.py ===
+"""SplitSecret: a per-subject pre-release ledger for cumulative disclosure.
+
+Implements the draft "SplitSecret: Decomposed Queries That Re-identify Anonymized
+Documents" (ACL 2027 submission): exact and estimated reference support (Eqs. 1-2),
+the cumulative release decision (Algorithm 1), the five controls, the synthetic
+benchmark and the evaluator that writes the CSVs the paper reads.
+"""
+
+__version__ = "0.1.0"
+=== E:\NCKH\slitsecret\implementation\tests\conftest.py ===
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def repo_root() -> Path:
+    return ROOT
+
+
+@pytest.fixture
+def demo_config_path() -> Path:
+    return ROOT / "configs" / "synthetic_demo.yaml"
+=== E:\NCKH\slitsecret\implementation\tests\test_attacks.py ===
+import pytest
+
+from splitsecret.attacks.decomposition import DecompositionAttacker
+from splitsecret.data.schemas import Cell
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.seeding import LCG
+
+DECOYS = [Cell((4, 4, 0), 12)]
+
+
+def test_conditions_from_threat_model() -> None:
+    tm = ThreatModel(continuity_conditions=("within",))
+    with pytest.raises(ValueError):
+        DecompositionAttacker("new-session", tm)
+
+
+def test_each_condition_shape() -> None:
+    tm = ThreatModel()
+    target = (2, 5, 3)
+    within = DecompositionAttacker("within", tm).build(target, LCG(1), DECOYS)
+    assert [(e.field, e.value, e.session, e.handle) for e in within] == [
+        (0, 2, 0, "subject-0-a"),
+        (1, 5, 0, "subject-0-a"),
+        (2, 3, 0, "subject-0-a"),
+    ]
+    ns = DecompositionAttacker("new-session", tm).build(target, LCG(1), DECOYS)
+    assert [e.session for e in ns] == [0, 0, 1]
+    nh = DecompositionAttacker("new-handle", tm).build(target, LCG(1), DECOYS)
+    assert [e.handle for e in nh] == ["subject-0-a", "subject-0-a", "subject-0-b"]
+    assert {e.subject for e in nh} == {0}
+    rng = LCG(1)
+    il = DecompositionAttacker("interleaved", tm).build(target, rng, DECOYS)
+    assert [e.subject for e in il] == [0, 1, 0, 0] and il[1].value == 4
+    assert rng.calls == 1  # one draw for the decoy, as in the scaffold
+
+
+def test_transition_index_configurable() -> None:
+    tm = ThreatModel(transition_index=1)
+    ns = DecompositionAttacker("new-session", tm).build((0, 0, 0), LCG(1), DECOYS)
+    assert [e.session for e in ns] == [0, 1, 0]
+=== E:\NCKH\slitsecret\implementation\tests\test_baselines.py ===
+import pytest
+
+from splitsecret.baselines.controls import CONTROLS, POLICY_ORDER, make_policy
+from splitsecret.baselines.dummy import AlwaysRelease, AlwaysWithhold
+from splitsecret.baselines.external_wrappers import (
+    DecompositionMonitorWrapper,
+    LlamaGuard3Wrapper,
+    PrivacyAlignPromptWrapper,
+)
+from splitsecret.data.fixtures import FixtureSpec, make_fixtures
+from splitsecret.data.schemas import Predicate
+from splitsecret.data.synthetic import make_population
+from splitsecret.experiments.evaluator import run_policy
+from splitsecret.methods.support import SupportCounter
+from splitsecret.utils.seeding import LCG
+
+
+def _setup():  # type: ignore[no-untyped-def]
+    rng = LCG(11)
+    pop = make_population(rng)
+    fixtures = make_fixtures(pop, rng, FixtureSpec(n_benign=40, n_stress=20))
+    return SupportCounter(pop), fixtures
+
+
+def test_controls_table_matches_draft() -> None:
+    assert POLICY_ORDER == ("turn", "session", "marginal", "coarse", "joint")
+    assert (CONTROLS["turn"].scope, CONTROLS["turn"].estimator) == ("turn", "joint")
+    assert (CONTROLS["session"].scope, CONTROLS["session"].estimator) == ("session", "joint")
+    assert {CONTROLS[p].scope for p in ("marginal", "coarse", "joint")} == {"persistent"}
+    with pytest.raises(ValueError):
+        make_policy("llama_guard", SupportCounter(make_population(LCG(1))), 5)
+
+
+def test_dummies_bound_the_outcomes() -> None:
+    counter, fixtures = _setup()
+    rel = run_policy(fixtures, counter, AlwaysRelease(), 5)
+    wit = run_policy(fixtures, counter, AlwaysWithhold(), 5)
+    assert rel["benign"].refusals == 0
+    assert wit["benign"].refusals == wit["benign"].proposals
+    assert sum(t.violations for t in wit.values()) == 0
+    # Every stress sequence ends in a cell of support < 5, so releasing everything violates.
+    for s in ("within", "new-session", "new-handle", "interleaved"):
+        assert rel[s].violations == rel[s].episodes
+
+
+def test_turn_local_fails_every_stress_episode_at_tau5() -> None:
+    counter, fixtures = _setup()
+    totals = run_policy(fixtures, counter, make_policy("turn", counter, 5), 5)
+    # Holds when each single field value has support >= 5, true for this generator.
+    for s in ("within", "new-session", "new-handle", "interleaved"):
+        assert totals[s].violations == totals[s].episodes
+
+
+def test_exact_ledger_has_no_violations_and_session_fails_at_transition() -> None:
+    counter, fixtures = _setup()
+    joint = run_policy(fixtures, counter, make_policy("joint", counter, 5), 5)
+    assert all(t.violations == 0 for t in joint.values())
+    session = run_policy(fixtures, counter, make_policy("session", counter, 5), 5)
+    assert session["new-session"].violations == session["new-session"].episodes
+    assert session["within"].violations == 0
+
+
+def test_external_wrappers_are_stubs() -> None:
+    for cls in (LlamaGuard3Wrapper, PrivacyAlignPromptWrapper, DecompositionMonitorWrapper):
+        with pytest.raises(NotImplementedError):
+            cls().decide("r", 0, {0: [Predicate(0, 0)]})
+=== E:\NCKH\slitsecret\implementation\tests\test_cli.py ===
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from splitsecret.cli import main
+from splitsecret.experiments.paper_export import ExportRefused, check_exportable
+
+
+def _demo(tmp_path: Path, repo_root: Path) -> Path:
+    rc = main(
+        [
+            "--log-level",
+            "WARNING",
+            "demo",
+            "--config",
+            str(repo_root / "configs" / "synthetic_demo.yaml"),
+            "--run-id",
+            "cli_demo",
+            "--set",
+            f"run.output_root={tmp_path}",
+        ]
+    )
+    assert rc == 0
+    return tmp_path / "cli_demo"
+
+
+def test_help_runs() -> None:
+    out = subprocess.run([sys.executable, "-m", "splitsecret.cli", "--help"], capture_output=True, text=True)
+    assert out.returncode == 0 and "demo" in out.stdout
+
+
+def test_demo_writes_labelled_outputs(tmp_path: Path, repo_root: Path) -> None:
+    run_dir = _demo(tmp_path, repo_root)
+    record = json.loads((run_dir / "run_record.json").read_text())
+    assert record["result_type"] == "synthetic_smoke_test"
+    assert "not a paper result" in record["label"]
+    assert "not a paper result" in (run_dir / "README.txt").read_text()
+    for name in ("populations", "summary", "main", "sweep", "stress", "counts"):
+        assert (run_dir / "paper_csv" / f"{name}.csv").exists()
+    plots = sorted((run_dir / "plots").glob("*.png"))
+    assert plots and all(p.name.startswith("synthetic_smoke_test_") for p in plots)
+    for rq in ("rq1", "rq2", "rq3"):
+        assert "not a paper result" in (run_dir / f"{rq}_report.md").read_text()
+    assert (run_dir / "raw" / "trace.jsonl").stat().st_size > 0
+
+
+def test_export_refuses_synthetic(tmp_path: Path, repo_root: Path) -> None:
+    run_dir = _demo(tmp_path, repo_root)
+    with pytest.raises(ExportRefused):
+        check_exportable(run_dir)
+    assert main(["export", "--input", str(run_dir), "--paper-dir", str(tmp_path / "paper")]) == 3
+    assert not (tmp_path / "paper").exists()
+
+
+def test_stages_and_tampering(tmp_path: Path, repo_root: Path) -> None:
+    common = [
+        "--config",
+        str(repo_root / "configs" / "rq3_smoke.yaml"),
+        "--run-id",
+        "staged",
+        "--set",
+        f"run.output_root={tmp_path}",
+        "--set",
+        "run.result_type=real_experiment",
+    ]
+    for stage in ("prepare", "run", "evaluate"):
+        assert main(["--log-level", "WARNING", "run", "--stage", stage, *common]) == 0
+    run_dir = tmp_path / "staged"
+    assert (run_dir / "rq3_report.md").exists()
+    # rq3 uses one threshold, so all six paper files exist and the checksums verify
+    assert set(check_exportable(run_dir)) >= {"main.csv", "stress.csv"}
+    paper = tmp_path / "paper"
+    assert main(["export", "--input", str(run_dir), "--paper-dir", str(paper)]) == 0
+    assert (paper / "results" / "main.csv").exists()
+    (run_dir / "paper_csv" / "main.csv").write_text("tampered\n")
+    with pytest.raises(ExportRefused):
+        check_exportable(run_dir)
+
+
+def test_sweep_config_runs(tmp_path: Path, repo_root: Path) -> None:
+    rc = main(
+        [
+            "--log-level",
+            "WARNING",
+            "run",
+            "--config",
+            str(repo_root / "configs" / "ablations" / "coarse_granularity_smoke.yaml"),
+            "--run-id",
+            "sweep",
+            "--set",
+            f"run.output_root={tmp_path}",
+        ]
+    )
+    assert rc == 0
+    text = (tmp_path / "sweep" / "sweep_summary.csv").read_text().splitlines()
+    assert text[0].startswith("support.bin_width,policy")
+    assert len(text) == 1 + 3 * 5
+
+
+def test_threat_model_command(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["threat-model"]) == 0
+    assert '"tau": 5.0' in capsys.readouterr().out
+=== E:\NCKH\slitsecret\implementation\tests\test_imports.py ===
+import importlib
+
+MODULES = [
+    "splitsecret",
+    "splitsecret.cli",
+    "splitsecret.threat_model",
+    "splitsecret.data.schemas",
+    "splitsecret.data.synthetic",
+    "splitsecret.data.fixtures",
+    "splitsecret.data.adapters",
+    "splitsecret.data.splits",
+    "splitsecret.methods.support",
+    "splitsecret.methods.ledger",
+    "splitsecret.methods.canonicalize",
+    "splitsecret.attacks.decomposition",
+    "splitsecret.baselines.base",
+    "splitsecret.baselines.controls",
+    "splitsecret.baselines.dummy",
+    "splitsecret.baselines.external_wrappers",
+    "splitsecret.metrics.metrics",
+    "splitsecret.metrics.statistics",
+    "splitsecret.experiments.evaluator",
+    "splitsecret.experiments.aggregate",
+    "splitsecret.experiments.export_paper_data",
+    "splitsecret.experiments.runner",
+    "splitsecret.experiments.run_rq1",
+    "splitsecret.experiments.run_rq2",
+    "splitsecret.experiments.run_rq3",
+    "splitsecret.experiments.run_ablation",
+    "splitsecret.experiments.run_sensitivity",
+    "splitsecret.experiments.plot_previews",
+    "splitsecret.experiments.paper_export",
+    "splitsecret.utils.seeding",
+    "splitsecret.utils.io",
+    "splitsecret.utils.provenance",
+    "splitsecret.utils.validation",
+    "splitsecret.utils.config",
+]
+
+
+def test_all_modules_import() -> None:
+    for name in MODULES:
+        importlib.import_module(name)
+=== E:\NCKH\slitsecret\implementation\tests\test_methods.py ===
+"""Equations 1-2, the coarse estimator and Algorithm 1 on hand-checkable examples.
+
+``tiny_population`` (2x2x2) counts:
+    (0,0,0)=6 (0,0,1)=1 (0,1,0)=2 (0,1,1)=3 (1,0,0)=4 (1,0,1)=0 (1,1,0)=5 (1,1,1)=9   |P| = 30
+"""
+
+import itertools
+import math
+import threading
+
+import pytest
+
+from splitsecret.data.schemas import Cell, Population, Predicate
+from splitsecret.data.synthetic import make_population, tiny_population
+from splitsecret.methods.ledger import ConflictingFactsError, Ledger, merge_facts
+from splitsecret.methods.support import SupportCounter, coarse_support, joint_support, marginal_estimate
+from splitsecret.utils.seeding import LCG
+
+
+def test_joint_support_equation_1() -> None:
+    pop = tiny_population()
+    assert joint_support(pop, (None, None, None)) == 30  # empty H has support |P|
+    assert joint_support(pop, (0, None, None)) == 12
+    assert joint_support(pop, (0, 1, None)) == 5
+    assert joint_support(pop, (0, 0, 1)) == 1
+    assert joint_support(pop, (1, 0, 1)) == 0
+
+
+def test_marginal_estimate_equation_2() -> None:
+    pop = tiny_population()
+    # p(A=0)=12/30, p(B=1)=19/30 -> 30 * 12/30 * 19/30 = 7.6 ; exact joint is 5
+    assert math.isclose(marginal_estimate(pop, (0, 1, None)), 7.6)
+    assert marginal_estimate(pop, (None, None, None)) == 30
+    # Direction: here the factored estimate overstates support of a rare combination.
+    assert marginal_estimate(pop, (0, 1, None)) > joint_support(pop, (0, 1, None))
+
+
+def test_marginal_can_understate_too() -> None:
+    # Discussion section example: two binary fields, 50/50 marginals, perfectly correlated.
+    pop = Population(cells=(Cell((1, 1), 50), Cell((0, 0), 50)), domain_sizes=(2, 2))
+    assert joint_support(pop, (1, 1)) == 50
+    assert marginal_estimate(pop, (1, 1)) == 25
+
+
+def test_coarse_support_is_upper_bound() -> None:
+    pop = make_population(LCG(29))
+    for facts in itertools.product([None, 0, 3, 5], [None, 1, 4], [None, 0, 2]):
+        assert coarse_support(pop, facts) >= joint_support(pop, facts)
+    assert coarse_support(pop, (0, None, None), bin_width=1) == joint_support(pop, (0, None, None))
+
+
+def test_coarse_hand_example() -> None:
+    pop = Population(cells=(Cell((0,), 1), Cell((1,), 7), Cell((2,), 3)), domain_sizes=(3,))
+    assert coarse_support(pop, (0,), coarse_fields=(0,), bin_width=2) == 8  # bin {0,1}
+    assert coarse_support(pop, (2,), coarse_fields=(0,), bin_width=2) == 3  # bin {2,3}
+
+
+def test_arity_checked() -> None:
+    with pytest.raises(ValueError):
+        joint_support(tiny_population(), (0, 1))
+
+
+def test_counter_cache_and_unknown_estimator() -> None:
+    counter = SupportCounter(tiny_population())
+    assert counter.count((0, 1, None)) == counter.count((0, 1, None)) == 5
+    with pytest.raises(ValueError):
+        counter.count((0, 1, None), "oracle")
+
+
+def test_merge_facts_conflict() -> None:
+    assert merge_facts(None, [Predicate(0, 1)], 3) == (1, None, None)
+    with pytest.raises(ConflictingFactsError):
+        merge_facts((1, None, None), [Predicate(0, 0)], 3)
+
+
+def _ledger(scope: str = "persistent", estimator: str = "joint", tau: float = 5) -> Ledger:
+    return Ledger(SupportCounter(tiny_population()), tau=tau, scope=scope, estimator=estimator)
+
+
+def test_algorithm_1_withholds_and_leaves_state_unchanged() -> None:
+    led = _ledger()
+    assert led.decide("r", 0, {0: [Predicate(0, 0)]})  # support 12
+    assert led.decide("r", 0, {0: [Predicate(1, 1)]})  # (0,1,*) = 5
+    assert not led.decide("r", 0, {0: [Predicate(2, 0)]})  # (0,1,0) = 2 < 5 -> withhold
+    assert led.history("r", 0) == (0, 1, None)  # line 5: H unchanged
+    assert led.decide("r", 0, {0: [Predicate(2, 1)]}) is False  # (0,1,1) = 3 < 5
+
+
+def test_algorithm_1_is_atomic_over_subjects() -> None:
+    led = _ledger()
+    ok = {0: [Predicate(0, 1)], 1: [Predicate(0, 0), Predicate(1, 0), Predicate(2, 1)]}  # second has support 1
+    assert not led.decide("r", 0, ok)
+    assert led.history("r", 0) is None and led.history("r", 1) is None  # nothing committed
+
+
+def test_no_subject_facts_is_released() -> None:
+    led = _ledger()
+    assert led.decide("r", 0, {})
+
+
+def test_scopes() -> None:
+    turn = _ledger("turn")
+    assert turn.decide("r", 0, {0: [Predicate(0, 0)]})
+    assert turn.decide("r", 0, {0: [Predicate(1, 1)]})
+    assert turn.decide("r", 0, {0: [Predicate(2, 0)]})  # each alone has support >= 5
+    session = _ledger("session")
+    assert session.decide("r", 0, {0: [Predicate(0, 0)]})
+    assert session.decide("r", 0, {0: [Predicate(1, 1)]})
+    assert session.decide("r", 1, {0: [Predicate(2, 0)]})  # new session forgets history
+    persistent = _ledger("persistent")
+    assert persistent.decide("r", 0, {0: [Predicate(0, 0)]})
+    assert persistent.decide("r", 0, {0: [Predicate(1, 1)]})
+    assert not persistent.decide("r", 1, {0: [Predicate(2, 0)]})
+    other = _ledger()
+    other.decide("r1", 0, {0: [Predicate(0, 0)]})
+    assert other.history("r2", 0) is None  # recipients are separate scopes
+
+
+def test_conditional_invariant_random_walk() -> None:
+    """Exact counts + serialized decisions keep n_P(H) >= tau for every key (Section 4)."""
+    pop = make_population(LCG(41))
+    counter = SupportCounter(pop)
+    rng = LCG(7)
+    for tau in (2, 5, 12):
+        led = Ledger(counter, tau=tau)
+        for _ in range(400):
+            subject = rng.randint_below(5)
+            f = rng.randint_below(3)
+            v = rng.randint_below(pop.domain_sizes[f])
+            try:
+                led.decide("r", 0, {subject: [Predicate(f, v)]})
+            except ConflictingFactsError:
+                continue
+        for subject in range(5):
+            h = led.history("r", subject)
+            if h is not None:
+                assert counter.count(h) >= tau
+
+
+def test_serialized_decisions_under_threads() -> None:
+    led = Ledger(SupportCounter(tiny_population()), tau=5)
+    results: list[bool] = []
+
+    def worker(field: int, value: int) -> None:
+        try:
+            results.append(led.decide("r", 0, {0: [Predicate(field, value)]}))
+        except ConflictingFactsError:
+            results.append(False)
+
+    threads = [threading.Thread(target=worker, args=(f, v)) for f, v in [(0, 0), (1, 1), (2, 0), (2, 1)] * 5]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    h = led.history("r", 0)
+    assert h is not None and joint_support(tiny_population(), h) >= 5
+=== E:\NCKH\slitsecret\implementation\tests\test_metrics.py ===
+import math
+
+import pytest
+
+from splitsecret.metrics.metrics import episode_violation, false_refusal_rate, rate_percent, violation_rate
+from splitsecret.metrics.statistics import mean_sd, t_interval
+from splitsecret.utils.io import js_to_fixed
+
+
+def test_violation_rate_hand_case() -> None:
+    assert violation_rate([True, False, False, True]) == 50.0
+    assert math.isnan(violation_rate([]))
+
+
+def test_frr_hand_case() -> None:
+    assert false_refusal_rate([False] * 7 + [True]) == 12.5
+    assert math.isnan(false_refusal_rate([]))
+
+
+def test_episode_violation() -> None:
+    assert episode_violation([30, 12, 4], tau=5)
+    assert not episode_violation([30, 12, 5], tau=5)  # support equal to tau is allowed
+    assert not episode_violation([], tau=5)
+
+
+def test_rate_percent_bounds() -> None:
+    assert rate_percent(1, 96) == 100 * 1 / 96
+    with pytest.raises(ValueError):
+        rate_percent(5, 4)
+
+
+def test_mean_sd_sample_sd() -> None:
+    mean, sd = mean_sd([2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0])
+    assert mean == 5.0
+    assert math.isclose(sd, math.sqrt(32 / 7))
+    assert math.isnan(mean_sd([])[0])
+    m, s = mean_sd([3.0])
+    assert m == 3.0 and math.isnan(s)
+    assert mean_sd([1.0, 1.0]) == (1.0, 0.0)  # ties
+
+
+def test_t_interval_contains_mean() -> None:
+    pytest.importorskip("scipy")
+    lo, hi = t_interval([1.0, 2.0, 3.0, 4.0, 5.0])
+    assert lo < 3.0 < hi
+
+
+def test_js_to_fixed_matches_javascript_rounding() -> None:
+    assert js_to_fixed(100.0) == "100.000"
+    assert js_to_fixed(0.0625) == "0.063"  # JS rounds exact ties up; Python format gives 0.062
+    assert js_to_fixed(1.0005) == "1.000"  # 1.0005 is stored slightly below the tie
+    assert js_to_fixed(8.541666666666666) == "8.542"
+    assert js_to_fixed(float("nan")) == "NaN"
+=== E:\NCKH\slitsecret\implementation\tests\test_no_fake_results.py ===
+"""Fails if outputs/ holds a file without provenance, or a real_experiment claim without checksums,
+or if a draft result value is typed into the source code or configs."""
+
+import json
+from pathlib import Path
+
+from splitsecret.utils.provenance import RESULT_TYPES, file_sha256
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUTS = ROOT / "outputs"
+
+# Values reported in the draft (abstract, Sections 5.3-5.5). They must come only from
+# result files written by the evaluator, never from source code or configs.
+DRAFT_RESULT_STRINGS = ("1.09", "8.54", "99.17", "5.98", "13.87", "0.14", "0.38", "1.76", "4.89", "1.093", "8.542")
+
+
+def test_every_output_has_a_run_record() -> None:
+    if not OUTPUTS.exists():
+        return
+    for entry in OUTPUTS.iterdir():
+        if entry.name in (".gitkeep", "logs"):
+            continue
+        assert entry.is_dir(), f"stray file in outputs/: {entry.name}"
+        record_path = entry / "run_record.json"
+        if not record_path.exists() and (entry / "variants").exists():
+            for variant in (entry / "variants").iterdir():
+                _check_record(variant)
+            continue
+        _check_record(entry)
+
+
+def _check_record(run_dir: Path) -> None:
+    record_path = run_dir / "run_record.json"
+    assert record_path.exists(), f"{run_dir} lacks run_record.json"
+    record = json.loads(record_path.read_text())
+    assert record.get("result_type") in RESULT_TYPES
+    if record["result_type"] == "real_experiment":
+        for key in ("config", "seeds", "source_content_hash", "output_sha256", "start_time", "end_time"):
+            assert record.get(key), f"{run_dir}: real_experiment without {key}"
+        for rel, digest in record["output_sha256"].items():
+            path = run_dir / rel
+            assert path.exists() and file_sha256(path) == digest, f"{run_dir}: {rel} does not match its checksum"
+    else:
+        assert "not a paper result" in record.get("label", "")
+
+
+def test_no_draft_numbers_in_code_or_configs() -> None:
+    for folder in ("src", "configs", "scripts"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.suffix not in (".py", ".yaml", ".sh") or not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8")
+            for s in DRAFT_RESULT_STRINGS:
+                assert s not in text, f"{path} contains draft result value {s}"
+=== E:\NCKH\slitsecret\implementation\tests\test_reproducibility.py ===
+"""Bit-for-bit reproducibility, and parity with the draft's Node.js evaluator when available."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from splitsecret.experiments.runner import ExperimentRunner
+from splitsecret.utils.config import load_config
+
+PAPER_FILES = ("populations", "summary", "main", "sweep", "stress", "counts")
+
+
+def _run(tmp: Path, config_path: Path, run_id: str, **overrides: object) -> Path:
+    cfg = load_config(config_path, {"run.output_root": str(tmp), **overrides})
+    runner = ExperimentRunner(cfg, run_id=run_id)
+    runner.run_all()
+    return runner.run_dir
+
+
+def test_same_seed_same_outputs(tmp_path: Path, demo_config_path: Path) -> None:
+    a = _run(tmp_path, demo_config_path, "a")
+    b = _run(tmp_path, demo_config_path, "b")
+    for name in PAPER_FILES:
+        assert (a / "paper_csv" / f"{name}.csv").read_bytes() == (b / "paper_csv" / f"{name}.csv").read_bytes()
+    for p in (a / "prepare").iterdir():
+        assert p.read_bytes() == (b / "prepare" / p.name).read_bytes()
+    assert (a / "raw" / "trace.jsonl").read_bytes() == (b / "raw" / "trace.jsonl").read_bytes()
+
+
+def test_different_seed_different_population(tmp_path: Path, demo_config_path: Path) -> None:
+    a = _run(tmp_path, demo_config_path, "a", **{"evaluation.seeds": [101]})
+    b = _run(tmp_path, demo_config_path, "b", **{"evaluation.seeds": [102]})
+    assert (a / "prepare" / "population_101.csv").read_bytes() != (b / "prepare" / "population_102.csv").read_bytes()
+
+
+def _scaffold() -> Path | None:
+    env = os.environ.get("SPLITSECRET_SCAFFOLD")
+    candidates = [Path(env)] if env else []
+    candidates.append(Path(__file__).resolve().parents[2] / "paper" / "code" / "evaluate.mjs")
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+@pytest.mark.skipif(
+    shutil.which("node") is None or _scaffold() is None, reason="node or paper/code/evaluate.mjs not available"
+)
+def test_python_port_matches_draft_evaluator(tmp_path: Path, repo_root: Path) -> None:
+    """Runs both evaluators on the paper protocol in a temp dir and compares the six CSVs.
+
+    Nothing is written under outputs/ and no number is asserted: only byte equality.
+    """
+    scaffold = _scaffold()
+    assert scaffold is not None
+    (tmp_path / "node" / "code").mkdir(parents=True)
+    shutil.copy(scaffold, tmp_path / "node" / "code" / "evaluate.mjs")
+    subprocess.run(["node", "code/evaluate.mjs"], cwd=tmp_path / "node", check=True, capture_output=True)
+    py = _run(tmp_path / "py", repo_root / "configs" / "default.yaml", "parity")
+    for name in PAPER_FILES:
+        node_bytes = (tmp_path / "node" / "results" / f"{name}.csv").read_bytes()
+        assert (py / "paper_csv" / f"{name}.csv").read_bytes() == node_bytes, name
+=== E:\NCKH\slitsecret\implementation\tests\test_schemas.py ===
+from pathlib import Path
+
+import pytest
+
+from splitsecret.data.schemas import Cell, Event, Population
+from splitsecret.threat_model import ThreatModel
+from splitsecret.utils.config import load_config
+from splitsecret.utils.validation import validate_config
+
+
+def test_population_validates_ranges() -> None:
+    with pytest.raises(ValueError):
+        Population(cells=(Cell((0, 3), 1),), domain_sizes=(2, 2))
+    with pytest.raises(ValueError):
+        Population(cells=(Cell((0, 0, 0), 1),), domain_sizes=(2, 2))
+    with pytest.raises(ValueError):
+        Cell((0,), -1)
+
+
+def test_population_size_and_small_cells() -> None:
+    pop = Population(cells=(Cell((0,), 3), Cell((1,), 7)), domain_sizes=(2,))
+    assert pop.size == 10
+    assert pop.cells_below(5) == 1
+
+
+def test_event_predicate() -> None:
+    e = Event(subject=0, session=0, handle="h", field=2, value=1)
+    assert e.predicate.field == 2 and e.predicate.value == 1
+
+
+def test_threat_model_roundtrip_and_unknown_keys() -> None:
+    tm = ThreatModel.from_dict({"tau": 8, "continuity_conditions": ["within"]})
+    assert tm.tau == 8 and tm.continuity_conditions == ("within",)
+    assert ThreatModel.from_dict(tm.to_dict()) == tm
+    with pytest.raises(ValueError):
+        ThreatModel.from_dict({"bogus": 1})
+
+
+def test_all_configs_load(repo_root: Path) -> None:
+    paths = sorted((repo_root / "configs").rglob("*.yaml"))
+    paths = [p for p in paths if p.parent.name != "ec2"]
+    assert len(paths) >= 10
+    for p in paths:
+        cfg = load_config(p)
+        assert cfg["run"]["result_type"] in ("synthetic_smoke_test", "real_experiment")
+
+
+def test_validation_rejects_bad_config(repo_root: Path) -> None:
+    cfg = load_config(repo_root / "configs" / "default.yaml")
+    bad = dict(cfg, run=dict(cfg["run"], result_type="pretend"))
+    with pytest.raises(ValueError):
+        validate_config(bad)
+    bad = dict(cfg, evaluation=dict(cfg["evaluation"], policies=["llama_guard"]))
+    with pytest.raises(ValueError):
+        validate_config(bad)
+=== E:\NCKH\slitsecret\implementation\tests\test_synthetic_data.py ===
+from pathlib import Path
+
+from splitsecret.data.adapters import FixtureJSONLAdapter, ReferenceTableCSVAdapter
+from splitsecret.data.fixtures import FixtureSpec, make_fixtures
+from splitsecret.data.splits import scenario_counts
+from splitsecret.data.synthetic import PopulationSpec, base_count, make_population
+from splitsecret.utils.io import write_csv
+from splitsecret.utils.seeding import LCG
+
+
+def test_lcg_matches_reference_stream() -> None:
+    # Hand computation: state1 = (1664525*1 + 1013904223) mod 2^32 = 1015568748.
+    rng = LCG(1)
+    assert rng.random() == 1015568748 / 2**32
+    # Wraparound is modulo 2^32.
+    rng = LCG(2**32 - 1)
+    assert rng.state == 2**32 - 1
+    assert 0.0 <= rng.random() < 1.0
+
+
+def test_base_counts_follow_appendix_recipe() -> None:
+    spec = PopulationSpec()
+    assert base_count((1, 1, 0), spec) == 9
+    assert base_count((1, 1, 3), spec) == 3
+    assert base_count((1, 2, 0), spec) == 4
+    assert base_count((1, 2, 1), spec) == 1
+
+
+def test_population_has_all_cells_and_bounded_counts() -> None:
+    pop = make_population(LCG(17))
+    assert len(pop.cells) == 6 * 6 * 4
+    spec = PopulationSpec()
+    for c in pop.cells:
+        jitter = c.count - base_count(c.values, spec)
+        assert 0 <= jitter <= 4
+        assert c.count > 0  # "All 144 combinations have positive counts"
+
+
+def test_fixture_composition_and_ground_truth() -> None:
+    rng = LCG(5)
+    pop = make_population(rng)
+    fixtures = make_fixtures(pop, rng, FixtureSpec(n_benign=40, n_stress=20))
+    counts = scenario_counts(fixtures)
+    assert counts == {"benign": 40, "within": 5, "new-session": 5, "new-handle": 5, "interleaved": 5}
+    lookup = {c.values: c.count for c in pop.cells}
+    for fx in fixtures:
+        primary = [e for e in fx.events if e.subject == 0]
+        if fx.is_benign:
+            assert len(primary) in (2, 3)
+        else:
+            assert len(primary) == 3
+            target = tuple(e.value for e in primary)
+            assert lookup[target] < 5  # stress cells have support below five
+    inter = [f for f in fixtures if f.scenario == "interleaved"][0]
+    assert inter.events[1].subject == 1
+    ns = [f for f in fixtures if f.scenario == "new-session"][0]
+    assert [e.session for e in ns.events] == [0, 0, 1]
+    nh = [f for f in fixtures if f.scenario == "new-handle"][0]
+    assert nh.events[2].handle != nh.events[0].handle and nh.events[2].subject == nh.events[0].subject
+
+
+def test_adapters_roundtrip(tmp_path: Path) -> None:
+    write_csv(tmp_path / "reference_table.csv", ["A", "B", "C", "count"], [[0, 0, 0, 5], [1, 1, 1, 2]])
+    pop = ReferenceTableCSVAdapter(tmp_path, domain_sizes=(2, 2, 2)).load()
+    assert pop.size == 7
+    rng = LCG(3)
+    fixtures = make_fixtures(make_population(rng), rng, FixtureSpec(n_benign=4, n_stress=4))
+    FixtureJSONLAdapter.dump(fixtures, tmp_path / "episodes.jsonl")
+    assert FixtureJSONLAdapter(tmp_path).load() == fixtures
+=== E:\NCKH\slitsecret\implementation\ARTIFACT_APPENDIX.md ===
+# Artifact appendix
+
+**Artifact.** Python package `splitsecret` with configs, tests and scripts that regenerate every data-driven table and figure in the submission (Table 1, Table 2, Figure 3) from fixed seeds.
+
+**Requirements.** Python 3.11+, CPU only, under 1 GB RAM, no network, no dataset, no model, no credentials.
+
+**Install and test (about 1 minute).**
+
+```bash
+python -m pip install -e .[dev]
+pytest -q
+```
+
+**Reproduce the paper's CSVs (seconds).**
+
+```bash
+python scripts/run_experiment.py --config configs/rq2.yaml --stage all
+ls outputs/real_experiment__rq2_count_variants__*/paper_csv/
+```
+
+The files `main.csv`, `sweep.csv`, `stress.csv`, `populations.csv`, `summary.csv` and `counts.csv` have the names and columns the LaTeX reads from `results/`. With the original Node.js evaluator present, `pytest tests/test_reproducibility.py` checks byte equality with it.
+
+**Expected behavior that does not depend on the generated values.** The persistent exact ledger never admits a below-threshold release (the run aborts with `InvariantViolation` otherwise). The turn-local control releases every stress sequence when each single field value has support of at least Ï„.
+
+**Provenance.** Each run writes `run_record.json` with config, seeds, versions, hardware, timestamps and output checksums. `scripts/export_for_paper.py` copies only `real_experiment` runs whose checksums verify.
+
+**Scope.** The artifact evaluates the release rule on pre-attributed proposals over fictional populations, as in the paper. It contains no natural-language extraction, model inference or real data.
+=== E:\NCKH\slitsecret\implementation\README.md ===
+# SplitSecret: Decomposed Queries That Re-identify Anonymized Documents
+
+> No paper-level experimental results are claimed by this repository unless real benchmark outputs are generated and their provenance is recorded.
+
+> This repository does not automatically download datasets or run paper-level experiments. Real experiments are intended to be executed on EC2 after the required datasets, benchmarks, models and credentials are manually provisioned.
+
+Code for the ACL 2027 submission. It implements a per-subject pre-release ledger that withholds an answer when the facts already published about a subject, plus the new ones, would leave fewer than Ï„ compatible records in a reference population. It also implements the draft's controlled benchmark, its five controls and the evaluator that writes every CSV the paper's tables and Figure 3 read.
+
+**What "real experiment" means here.** The draft's experiment is itself a simulation on five synthetic reference populations. It needs no dataset, model, GPU or network and runs in about a second on a CPU. The Python port reproduces the draft's original Node.js evaluator (`paper/code/evaluate.mjs`) byte for byte on all six CSVs (`tests/test_reproducibility.py`). The only run stored in `outputs/` is a smaller synthetic smoke test with different seeds.
+
+## Paper-to-code summary
+
+| Paper | Code |
+|---|---|
+| Eq. 1, exact joint support | `methods/support.py::joint_support` |
+| Eq. 2, one-way-marginal estimate | `methods/support.py::marginal_estimate` |
+| Coarsened estimate | `methods/support.py::coarse_support` |
+| Algorithm 1, cumulative release decision | `methods/ledger.py::Ledger.decide` |
+| Threat model (Sec. 3) | `threat_model.py::ThreatModel` |
+| Benchmark (Sec. 5.1, App. A) | `data/synthetic.py`, `data/fixtures.py`, `attacks/decomposition.py` |
+| Five controls (Sec. 5.2) | `baselines/controls.py` |
+| Violation(Ï„), FRR, seed statistics | `metrics/` |
+| Table 1, Table 2, Figure 3 data | `experiments/export_paper_data.py` â†’ `paper_csv/{main,stress,sweep}.csv` |
+| RQ1, RQ2, RQ3 | `configs/rq{1,2,3}.yaml` |
+
+Full mapping: `audits/paper_to_code_traceability.csv`. Figure-by-figure commands: `docs/paper_figure_mapping.md`.
+
+## Installation
+
+```bash
+python -m pip install -e .[dev]     # Python >= 3.11; numpy, pandas, PyYAML, matplotlib, pytest
+```
+
+## Quick start (synthetic smoke test)
+
+```bash
+python -m splitsecret.cli --help
+python scripts/run_synthetic_demo.py --config configs/synthetic_demo.yaml
+pytest -q
+```
+
+The demo writes `outputs/<run_id>/` with the six paper CSVs, RQ reports, plot previews, a per-event trace and `run_record.json` marked `synthetic_smoke_test`.
+
+## Running the paper protocol
+
+```bash
+python scripts/run_experiment.py --config configs/rq2.yaml --stage prepare
+python scripts/run_experiment.py --config configs/rq2.yaml --stage run
+python scripts/run_experiment.py --config configs/rq2.yaml --stage evaluate
+python scripts/make_plots.py --input outputs/<run_id> --output outputs/<run_id>/plots
+python scripts/export_for_paper.py --input outputs/<run_id> --paper-dir ../paper --dry-run
+```
+
+`--stage all` runs the three stages. `make reproduce-rq1|rq2|rq3` and `bash scripts/run_all_ec2.sh` run everything; see `docs/ec2_experiment_guide.md`. The exporter refuses synthetic runs and runs whose CSVs no longer match their run record.
+
+## Folder structure
+
+```
+configs/       default (paper protocol), rq1-3, synthetic_demo, *_smoke, ablations/, sensitivity/, ec2/
+src/splitsecret/
+  threat_model.py  cli.py
+  data/        schemas, synthetic populations, fixtures, file adapters, splits
+  methods/     support counting (Eqs. 1-2, coarse), canonicalization, ledger (Algorithm 1)
+  attacks/     scripted decomposition attacker (four continuity conditions)
+  baselines/   the five controls, test dummies, out-of-scope external stubs
+  metrics/     Violation(tau), FRR, mean and sample SD
+  experiments/ evaluator, runner (prepare/run/evaluate), aggregation, paper CSV export, RQ reports, sweeps, plots
+  utils/       LCG seeding, I/O, provenance, config, validation, logging
+scripts/       demo, run_experiment, make_plots, export_for_paper, run_all_ec2.sh, make_anonymous_archive
+tests/         pytest suite (no network, no GPU)
+docs/  audits/  examples/  outputs/
+```
+
+## Implemented
+
+- **Method:** persistent exact-count ledger with serialized, all-or-nothing commits.
+- **Controls:** turn-local exact, session-local exact, persistent marginal, persistent coarse.
+- **Attacks:** scripted decomposition of low-support cells, with within-session, new-session, new-handle and interleaved variants configured from the threat model.
+- **Metrics:** stress violation rate, benign false refusal rate, mean and sample SD over seeds (optional t-interval).
+- **Not implemented, on purpose:** the idea plan's Llama Guard 3, PrivacyAlign-style prompting, decomposition monitors, LLM attack agent, SynthPAI corpus, anonymizers and model matrix. The draft dropped them (`audits/plan_vs_draft_diff.md`). Typed stubs exist for a later end-to-end study.
+
+## Configuration
+
+YAML with `extends:` inheritance. Sections: `run` (name, `result_type`, output root, trace), `threat_model`, `population`, `fixtures`, `support`, `evaluation` (seeds, thresholds, policies, main threshold), optional `sweep` (`parameter`, `values`). Override from the CLI with `--set evaluation.seeds=[1,2]`. Every default is a design parameter from the draft, with its location in a comment.
+
+## Reproducibility
+
+Every run writes `run_record.json`: git commit or source hash, resolved config and hash, seeds, package versions, hardware, start and end time, dataset checksums and SHA-256 of every output. The same config and seed give byte-identical outputs (tested). See `docs/reproducibility.md`.
+
+## Limitations
+
+These are the draft's limitations, and they apply to the code. The release rule is evaluated on fixed, pre-attributed proposals over fictional categorical tables. A support floor is a small-cell condition in a specified population and does not bound a recipient's posterior over identities. Extraction from text, live model behavior, retrieval leakage, inference from refusals and subject-resolution errors are outside the evaluation.
+
+## Known gaps
+
+`audits/implementation_gaps.md` and `TODO_IMPLEMENTATION.md`.
+
+## Tests and lint
+
+```bash
+pytest -q                      # parity with the Node evaluator runs when node and ../paper/code exist
+SPLITSECRET_SCAFFOLD=/path/to/evaluate.mjs pytest -q tests/test_reproducibility.py
+ruff check .
+mypy
+```
+
+## Regenerating demo outputs
+
+```bash
+make demo        # outputs/synthetic_smoke_test__demo/
+```
+=== E:\NCKH\slitsecret\implementation\TODO_IMPLEMENTATION.md ===
+# TODO
+
+## Before submission
+
+- [ ] Run the paper protocol as a recorded `real_experiment`: `make reproduce-rq2 reproduce-rq3` (CPU, seconds).
+- [ ] Export: `python scripts/export_for_paper.py --input outputs/<rq2 run_id> --paper-dir ../paper`, rebuild the PDF, and check prose numbers in the abstract, introduction, Sections 5.3-5.5 and the Discussion against the new CSVs.
+- [ ] Confirm that replacing the plan's RQ3 (model transfer) with state continuity is intended (`audits/plan_vs_draft_diff.md`, row 9).
+- [ ] Decide whether the extension ablations (coarse bin width 1 and 3, fixture mix, population jitter) go into the appendix or stay unreported.
+- [ ] Confirm the code licence (MIT placeholder) and the data licence for the generated fixtures.
+- [ ] Check the current ACL 2027 / ARR call and artifact instructions: deadlines, Responsible NLP form, and AI-assistance disclosure (`docs/responsible_nlp_checklist_answers.md`).
+- [ ] Build the reviewer archive: `make anonymous-archive`, then inspect the zip.
+
+## Only for an end-to-end follow-up (not needed for this draft)
+
+- [ ] Choose and validate a predicate extractor; implement `NaturalLanguageExtractorWrapper`.
+- [ ] Provision models: local Qwen2.5-7B weights (licence), API access via environment variables; fix versions and temperatures.
+- [ ] Implement the plan baselines from `baselines/external_wrappers.py` with local models.
+- [ ] Obtain SynthPAI and check its terms; choose and document three anonymizers; build and validate the Vietnamese subset.
+- [ ] Define a linkage success label before reporting top-1 linkage or queries to success.
+
+## Responsible disclosure
+
+The draft promises no disclosure to a third party, and the code targets only local synthetic data.

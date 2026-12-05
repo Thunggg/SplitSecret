@@ -1,0 +1,11 @@
+# Ablation: reference-table granularity for the coarse estimator (plan: "marginal table
+# granularity"). bin_width 2 is the draft setting; 1 equals exact counts; 3 is an
+# extension not reported in the draft.
+extends: ../default.yaml
+run:
+  name: ablation_coarse_granularity
+evaluation:
+  thresholds: [5]
+sweep:
+  parameter: support.bin_width
+  values: [1, 2, 3]

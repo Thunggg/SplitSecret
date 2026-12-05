@@ -1,0 +1,10 @@
+# Configs run by scripts/run_all_ec2.sh, in order.
+runs:
+  - configs/rq1.yaml
+  - configs/rq2.yaml
+  - configs/rq3.yaml
+  - configs/ablations/threshold_sweep.yaml
+  - configs/ablations/count_estimator.yaml
+  - configs/ablations/coarse_granularity.yaml
+  - configs/sensitivity/fixture_mix.yaml
+  - configs/sensitivity/population_jitter.yaml

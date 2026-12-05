@@ -1,0 +1,47 @@
+\section{Pre-Release Ledger}
+\label{sec:method}
+
+Figure~\ref{fig:pipeline} shows the release boundary. Canonicalization resolves each answer proposal to a stable subject identifier and categorical predicates. The state key is the trusted recipient scope and canonical subject identifier. In the experiments, the scope is an episode, aliases share their supplied canonical identifier, and an unrelated subject has separate state. A deployment would have to define the scope from its access and recipient model.
+
+\input{figures/fig_pipeline}
+
+\paragraph{Support and release.}
+Let \(P\) be a finite multiset of reference records, with one record per fictional subject. Let \(H_t(r,s)\) be the set of predicates published before proposal \(t\) to recipient \(r\) about subject \(s\). A proposal contributes a finite set \(D_t(s)\) of predicates. Reference support is
+\begin{equation}
+  n_P(H)=\sum_{z\in P}\mathbf{1}\{z \text{ satisfies every } h\in H\}.
+  \label{eq:joint}
+\end{equation}
+An answer is publishable when the estimated support \(\widehat n_P(H_t(r,s)\cup D_t(s))\) is at least \(\tau\) for every subject it describes. An answer with no subject facts leaves the ledger unchanged. An answer that is withheld contributes no predicates to the public disclosure history. Algorithm~\ref{alg:release} specifies the release decision.
+
+\begin{algorithm}[t]
+\caption{Cumulative release decision}
+\label{alg:release}
+\begin{algorithmic}[1]
+\Require Recipient \(r\), eligible proposal \(a\), attributed predicates \(D\), threshold \(\tau\), ledger \(H\)
+\State Begin a serialized decision for the affected keys
+\For{each canonical subject \(s\) in \(D\)}
+  \State \(G_s \gets H(r,s) \cup D(s)\)
+  \If{\(\widehat n_P(G_s) < \tau\)}
+    \State Abort, leaving \(H\) unchanged
+    \State \Return withhold
+  \EndIf
+\EndFor
+\State Commit all \(G_s\) and authorize publication
+\State \Return release
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Count variants.}
+The exact joint variant computes Equation~\ref{eq:joint}. A factored estimate uses one-way frequencies \(p_P(h)=n_P(\{h\})/|P|\):
+\begin{equation}
+  \widehat n_{\mathrm{ind}}(H)
+  =|P|\prod_{h\in H} p_P(h).
+  \label{eq:ind}
+\end{equation}
+We evaluate it only for conjunctions containing at most one value per field. The factored estimate can differ in either direction from the joint support. Our coarsened variant counts matches after replacing fine categories with adjacent two-category bins on two fields of the reference table. Public predicates retain their fine values. Thus the coarsened estimate can be larger than fine support, which makes it a diagnostic control for evaluating fine disclosures against lossy aggregate data.
+
+\paragraph{Conditional invariant.}
+With a fixed reference table, exact counts, correct attribution and serialized decisions, the cumulative state for each evaluated key maintains \(n_P(H)\ge \tau\) whenever the initial state does. The empty initial state has support \(|P|\). Inductively, a refusal leaves the prior state unchanged and a release commits the state that was checked for every affected key. The condition applies to observable predicates represented in the ledger and to the specified \(P\). It places no bound on the posterior probability of a particular identity.
+
+\paragraph{Computational cost.}
+A direct count scans \(N\) reference rows for \(d\) distinct fields in \(O(Nd)\) time per subject. Grouping duplicate rows yields a weighted scan over \(C\) distinct cells in \(O(Cd)\) time. A cache for repeated conjunctions avoids rescanning identical cells under an unchanged table. Each ledger key holds at most \(d\) mutually consistent field values in the categorical fixture schema. Generalizing the state representation to set-valued, uncertain or changing facts would change both the counting cost and the correctness conditions.

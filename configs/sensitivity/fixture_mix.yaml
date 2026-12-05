@@ -1,0 +1,10 @@
+# Sensitivity (extension, not in the draft): share of benign fixtures drawn from any cell
+# rather than cells of count >= 8. The draft notes the fixture mix sets the operating regime.
+extends: ../default.yaml
+run:
+  name: sensitivity_fixture_mix
+evaluation:
+  thresholds: [5]
+sweep:
+  parameter: fixtures.p_any_cell
+  values: [0.0, 0.12, 0.25, 0.5]

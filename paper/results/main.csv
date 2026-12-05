@@ -1,0 +1,6 @@
+policy,threshold,risk,risk_sd,refusal,refusal_sd
+turn,5,100.000,0.000,0.000,0.000
+session,5,25.000,0.000,1.093,0.481
+marginal,5,8.542,0.872,5.982,0.665
+coarse,5,99.167,1.863,0.029,0.064
+joint,5,0.000,0.000,1.093,0.481

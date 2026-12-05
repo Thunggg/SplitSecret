@@ -1,0 +1,10 @@
+# Synthetic smoke-test version of sensitivity/population_jitter.yaml.
+extends: population_jitter.yaml
+run:
+  name: population_jitter_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]

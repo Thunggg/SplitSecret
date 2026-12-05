@@ -1,0 +1,16 @@
+\section{Introduction}
+\label{sec:intro}
+
+An assistant answers four ordinary questions about an anonymized case file. Each answer fits several records in a fictional reference population. Together, the four answers fit only one. A turn-local screen can approve all four releases because its decision sees only the next answer. A screen that retains the earlier disclosures can withhold the fourth answer while still allowing the first three (Figure~\ref{fig:overview}).
+
+Retrieval-augmented generation can give assistants access to information beyond model parameters \citep{lewis2020rag}. An organization may redact direct identifiers before serving such records, yet a useful answer can still contain facts associated with a subject. Measuring the privacy of the stored text and deciding whether to release the next answer address different parts of this system. The latter decision depends on what the same recipient has already received. Two answer sequences can also look alike while serving different purposes, a challenge for decomposition-detection datasets \citep{anonymous2026decomposition}. We label benign utility by the underlying task and measure cumulative exposure separately.
+
+Text anonymization studies show that residual subject information can survive edits \citep{pilan2022tab,oh2026spia,anonymous2026probes}. Contextual-integrity evaluations test whether an agent's information flows are appropriate to their context \citep{guo2026agentciscope,tamber2026privacyalign}. A contextually appropriate release can still contribute to a small set of compatible records. Conversely, a large compatible set does not make an otherwise unauthorized disclosure permissible. We treat the release rule as an additional requirement after the ordinary authorization decision.
+
+Prior work already measures the decline of support during simulated multi-turn clinical disclosure \citep{weatherhead2026decay} and tracks re-identification onset with per-entity dialogue state \citep{lee2026onset}. We study a narrower intervention. Given the same proposed answers and trusted subject attribution, how much does a pre-release check improve cumulative support, and how many benign answers does the check withhold? This isolates the decision rule from the attribution and generation errors that an end-to-end system would add.
+
+\begin{itemize}
+\item We define a controlled disclosure benchmark with 1,920 episodes across five synthetic populations. It separates policy eligibility from post-release support and includes four state-continuity conditions.
+\item We specify a per-subject pre-release ledger that enforces a minimum support of five in a fixed joint table when the supplied subject and fact labels are correct.
+\item We compare five controls at five cutoffs. At the main cutoff, the exact ledger maintains the reference support floor on all 480 stress episodes and refuses 1.09\% of benign proposals on average.
+\end{itemize}

@@ -1,0 +1,42 @@
+paper_section,page_or_algorithm_or_equation,paper_object,implementation_file,class_or_function_name,test_file,implementation_status,notes
+Sec. 4,Eq. 1,Exact joint support n_P(H),src/splitsecret/methods/support.py,joint_support,tests/test_methods.py,implemented,
+Sec. 4,Eq. 2,Factored one-way-marginal estimate n_ind(H),src/splitsecret/methods/support.py,marginal_estimate; one_way_frequency,tests/test_methods.py,implemented,bit-identical float order
+Sec. 4,Count variants,Coarsened joint count,src/splitsecret/methods/support.py,coarse_support,tests/test_methods.py,implemented,"bins on fields 0,1, width 2"
+Sec. 4,Algorithm 1,Cumulative release decision,src/splitsecret/methods/ledger.py,Ledger.decide; merge_facts,tests/test_methods.py,implemented,line mapping in docstring
+Sec. 4,Support and release,"State key (recipient scope, canonical subject)",src/splitsecret/methods/canonicalize.py,state_key; handle_map,tests/test_methods.py::test_scopes,implemented,episode = recipient scope
+Sec. 4,Conditional invariant,Exact ledger keeps n_P(H) >= tau,src/splitsecret/experiments/evaluator.py,run_campaign (InvariantViolation),tests/test_methods.py::test_conditional_invariant_random_walk,implemented,informal proof in draft; checked empirically
+Sec. 4,Computational cost,Grouped weighted scan and cache,src/splitsecret/methods/support.py,SupportCounter,tests/test_methods.py,implemented,
+Sec. 3,Threat model,"Recipient, eligibility, outcome, out-of-scope items",src/splitsecret/threat_model.py,ThreatModel,tests/test_schemas.py,implemented,
+Sec. 5.1,Benchmark construction,Five synthetic reference tables,src/splitsecret/data/synthetic.py,make_population; PopulationSpec,tests/test_synthetic_data.py,implemented,"seeds 17,29,41,53,67 in configs/default.yaml"
+App. A,Population recipe,LCG stream and base counts,src/splitsecret/utils/seeding.py; src/splitsecret/data/synthetic.py,LCG; base_count,tests/test_synthetic_data.py,implemented,
+App. A,Fixture recipe,Benign and stress fixtures,src/splitsecret/data/fixtures.py,make_fixtures; FixtureSpec,tests/test_synthetic_data.py,implemented,
+Sec. 5.1,Stress fixtures,Decomposition attacker with four continuity conditions,src/splitsecret/attacks/decomposition.py,DecompositionAttacker,tests/test_attacks.py,implemented,scripted; no LLM agent
+Sec. 5.2,Controls,Turn-local exact,src/splitsecret/baselines/controls.py,CONTROLS['turn'],tests/test_baselines.py,implemented,
+Sec. 5.2,Controls,Session-local exact,src/splitsecret/baselines/controls.py,CONTROLS['session'],tests/test_baselines.py,implemented,
+Sec. 5.2,Controls,Persistent marginal,src/splitsecret/baselines/controls.py,CONTROLS['marginal'],tests/test_baselines.py,implemented,
+Sec. 5.2,Controls,Persistent coarse,src/splitsecret/baselines/controls.py,CONTROLS['coarse'],tests/test_baselines.py,implemented,
+Sec. 5.2,Controls,Persistent exact (proposed),src/splitsecret/baselines/controls.py,CONTROLS['joint'],tests/test_baselines.py,implemented,
+Sec. 5.2,Violation(tau),Stress violation rate,src/splitsecret/metrics/metrics.py; src/splitsecret/experiments/evaluator.py,violation_rate; episode_violation; run_policy,tests/test_metrics.py,implemented,ground truth tracked separately from policy state
+Sec. 5.2,FRR,Benign false refusal rate,src/splitsecret/metrics/metrics.py,false_refusal_rate; rate_percent,tests/test_metrics.py,implemented,
+Sec. 5.2,Statistics,Mean and sample SD over seeds,src/splitsecret/metrics/statistics.py,mean_sd,tests/test_metrics.py,implemented,
+Sec. 5.3,RQ1,Isolated release,configs/rq1.yaml; src/splitsecret/experiments/run_rq1.py,main('rq1'),tests/test_cli.py,implemented,
+Sec. 5.4,RQ2,"Exact, marginal and coarse counts",configs/rq2.yaml; src/splitsecret/experiments/run_rq2.py,main('rq2'),tests/test_cli.py,implemented,
+Sec. 5.5,RQ3,State continuity,configs/rq3.yaml; src/splitsecret/experiments/run_rq3.py,main('rq3'),tests/test_cli.py::test_stages_and_tampering,implemented,
+Sec. 5.4,Figure 3,Threshold sweep,configs/ablations/threshold_sweep.yaml,run_sweep,tests/test_cli.py,implemented,
+Sec. 5.3,Table 1,main.csv,src/splitsecret/experiments/export_paper_data.py,export_paper_csvs,tests/test_reproducibility.py,implemented,byte parity with paper/code/evaluate.mjs
+App. A,Table 2,stress.csv,src/splitsecret/experiments/export_paper_data.py,export_paper_csvs,tests/test_reproducibility.py,implemented,
+Sec. 5.4,Figure 3,sweep.csv,src/splitsecret/experiments/export_paper_data.py,export_paper_csvs,tests/test_reproducibility.py,implemented,
+Sec. 5.1,Population statistics,populations.csv,src/splitsecret/experiments/export_paper_data.py,export_paper_csvs,tests/test_reproducibility.py,implemented,
+App. A,Outputs,summary.csv and counts.csv,src/splitsecret/experiments/export_paper_data.py,export_paper_csvs,tests/test_reproducibility.py,implemented,
+Fig. 1,Figure 1,Schematic (TikZ),n/a,n/a,n/a,intentionally_out_of_scope,"conceptual diagram, no data"
+Fig. 2,Figure 2,Pipeline (TikZ),n/a,n/a,n/a,intentionally_out_of_scope,"conceptual diagram, no data"
+Sec. 4 / Fig. 2,Step 2,Natural-language attribute extraction,src/splitsecret/data/adapters.py,NaturalLanguageExtractorWrapper,tests/test_synthetic_data.py,adapter_stub_waiting_for_external_dependency,draft leaves this for end-to-end work
+Plan,Baselines,Llama Guard 3,src/splitsecret/baselines/external_wrappers.py,LlamaGuard3Wrapper,tests/test_baselines.py,intentionally_out_of_scope,dropped by draft
+Plan,Baselines,PrivacyAlign-style prompting,src/splitsecret/baselines/external_wrappers.py,PrivacyAlignPromptWrapper,tests/test_baselines.py,intentionally_out_of_scope,dropped by draft
+Plan,Baselines,Decomposition monitors,src/splitsecret/baselines/external_wrappers.py,DecompositionMonitorWrapper,tests/test_baselines.py,intentionally_out_of_scope,dropped by draft
+Plan,Setup,"GPT-4o, Claude via Val, Qwen2.5-7B",n/a,n/a,n/a,intentionally_out_of_scope,no model in draft
+Plan,Setup,SynthPAI and Vietnamese subset; 3 anonymizers; auxiliary profiles,n/a,n/a,n/a,intentionally_out_of_scope,replaced by synthetic tables
+Plan,Metrics,Top-1 linkage rate; queries to success,n/a,n/a,n/a,intentionally_out_of_scope,"draft measures a small-cell condition, not linkage"
+Plan,RQ3 (plan),Transfer across models,n/a,n/a,n/a,intentionally_out_of_scope,draft RQ3 is state continuity
+Extension,Ablation,Coarse bin width 1 and 3,configs/ablations/coarse_granularity.yaml,run_sweep,tests/test_cli.py::test_sweep_config_runs,implemented,width 2 is the draft; others are extensions
+Extension,Sensitivity,Fixture mix and population jitter,configs/sensitivity/,run_sweep,tests/test_cli.py,implemented,not in draft; labelled as extension

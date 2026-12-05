@@ -1,0 +1,115 @@
+\begin{thebibliography}{14}
+\providecommand{\natexlab}[1]{#1}
+
+\bibitem[{{Anonymous}(2026{\natexlab{a}})}]{anonymous2026probes}
+{Anonymous}. 2026{\natexlab{a}}.
+\newblock \href {https://openreview.net/forum?id=6YSRWeZUVW} {Adversarial
+  accuracy misses what linear probes still infer from anonymized text}.
+\newblock Anonymous submission under review at ICLR 2027.
+
+\bibitem[{{Anonymous}(2026{\natexlab{b}})}]{anonymous2026decomposition}
+{Anonymous}. 2026{\natexlab{b}}.
+\newblock \href {https://openreview.net/forum?id=F0NzC1CdRm} {Are datasets
+  reliable? pitfalls in evaluating decomposition-attack detection}.
+\newblock Anonymous submission under review at ICLR 2027.
+
+\bibitem[{Garfinkel(2015)}]{garfinkel2015deidentification}
+Simson~L. Garfinkel. 2015.
+\newblock \href {https://doi.org/10.6028/NIST.IR.8053} {De-identification of
+  personal information}.
+\newblock NIST Interagency or Internal Report 8053, National Institute of
+  Standards and Technology.
+
+\bibitem[{Guo et~al.(2026)Guo, Chen, Lin, Liu, and Li}]{guo2026agentciscope}
+Chengquan Guo, Zhaorun Chen, Zinan Lin, Xiaodong Liu, and Bo~Li. 2026.
+\newblock \href {https://arxiv.org/abs/2610.19158} {{AgentCIScope}: Grounded
+  contextual integrity evaluation for {LLM} agents}.
+\newblock arXiv:2610.19158.
+
+\bibitem[{Lee et~al.(2026)Lee, Park, and Son}]{lee2026onset}
+Yeongseop Lee, Seungun Park, and Yunsik Son. 2026.
+\newblock \href {https://doi.org/10.3390/app16083680} {Early detection of
+  re-identification risk in multi-turn dialogues via entity-aware evidence
+  accumulation}.
+\newblock \emph{Applied Sciences}, 16(8):3680.
+
+\bibitem[{Lewis et~al.(2020)Lewis, Perez, Piktus, Petroni, Karpukhin, Goyal,
+  K{\"u}ttler, Lewis, tau Yih, Rockt{\"a}schel, Riedel, and
+  Kiela}]{lewis2020rag}
+Patrick Lewis, Ethan Perez, Aleksandra Piktus, Fabio Petroni, Vladimir
+  Karpukhin, Naman Goyal, Heinrich K{\"u}ttler, Mike Lewis, Wen tau Yih, Tim
+  Rockt{\"a}schel, Sebastian Riedel, and Douwe Kiela. 2020.
+\newblock \href
+  {https://proceedings.neurips.cc/paper/2020/hash/6b493230-Abstract.html}
+  {Retrieval-augmented generation for knowledge-intensive {NLP} tasks}.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~33, pages 9459--9474.
+
+\bibitem[{Oh et~al.(2026)Oh, Kim, Oh, Kang, Kang, Wang, Park, Jung, and
+  Kim}]{oh2026spia}
+Myeong~Seok Oh, Dong-Yun Kim, Hanseok Oh, Chaean Kang, Joeun Kang, Xiaonan
+  Wang, Hyunjung Park, Young~Cheol Jung, and Hansaem Kim. 2026.
+\newblock \href {https://doi.org/10.18653/v1/2026.acl-long.778} {Subject-level
+  inference for realistic text anonymization evaluation}.
+\newblock In \emph{Proceedings of the 64th Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 17100--17135.
+
+\bibitem[{Pil{\'a}n et~al.(2022)Pil{\'a}n, Lison, {\O}vrelid, Papadopoulou,
+  S{\'a}nchez, and Batet}]{pilan2022tab}
+Ildik{\'o} Pil{\'a}n, Pierre Lison, Lilja {\O}vrelid, Anthi Papadopoulou, David
+  S{\'a}nchez, and Montserrat Batet. 2022.
+\newblock \href {https://doi.org/10.1162/coli_a_00458} {The text anonymization
+  benchmark ({TAB}): A dedicated corpus and evaluation framework for text
+  anonymization}.
+\newblock \emph{Computational Linguistics}, 48(4):1053--1101.
+
+\bibitem[{Staab et~al.(2024)Staab, Vero, Balunovi{\'c}, and
+  Vechev}]{staab2024beyond}
+Robin Staab, Mark Vero, Mislav Balunovi{\'c}, and Martin Vechev. 2024.
+\newblock \href
+  {https://proceedings.iclr.cc/paper_files/paper/2024/file/9028b8a3ca98f58e373f0c1497a17448-Paper-Conference.pdf}
+  {Beyond memorization: Violating privacy via inference with large language
+  models}.
+\newblock In \emph{The Twelfth International Conference on Learning
+  Representations}.
+
+\bibitem[{Sweeney(2002)}]{sweeney2002kanonymity}
+Latanya Sweeney. 2002.
+\newblock \href {https://doi.org/10.1142/S0218488502001648} {{$k$}-anonymity: A
+  model for protecting privacy}.
+\newblock \emph{International Journal of Uncertainty, Fuzziness and
+  Knowledge-Based Systems}, 10(5):557--570.
+
+\bibitem[{Tamber et~al.(2026)Tamber, Puri, Brunet, Taslakian, Lin, and
+  Gella}]{tamber2026privacyalign}
+Manveer~Singh Tamber, Abhay Puri, Marc-Etienne Brunet, Perouz Taslakian, Jimmy
+  Lin, and Spandana Gella. 2026.
+\newblock \href {https://arxiv.org/abs/2606.21710} {{PrivacyAlign}: Contextual
+  privacy alignment for {LLM} agents}.
+\newblock arXiv:2606.21710.
+
+\bibitem[{Weatherhead et~al.(2026)Weatherhead, Hasan, Weatherhead, Golovko,
+  Grant, Garcia, Certuche, Powell, Abril, and McCaffrey}]{weatherhead2026decay}
+James Weatherhead, Azra Hasan, Jake Weatherhead, George Golovko, Bradley Grant,
+  Juan~David Garcia, Hugo~Sebastian Certuche, Reuben~Peter Powell, Jose~Marri
+  Abril, and Peter McCaffrey. 2026.
+\newblock \href {https://doi.org/10.3389/fdgth.2026.1832168} {{$k$}-anonymity
+  decay in multi-turn clinical large language model conversations}.
+\newblock \emph{Frontiers in Digital Health}, 8:1832168.
+
+\bibitem[{Yang et~al.(2026)Yang, Yang, Xu, Wang, and Ding}]{yang2026memjoin}
+Qishun Yang, Shu Yang, Difei Xu, Di~Wang, and Meng Ding. 2026.
+\newblock \href {https://arxiv.org/abs/2610.24359} {Can agents keep secrets
+  they were never told? benchmarking latent privacy risks across sessions with
+  {MemJoin}}.
+\newblock arXiv:2610.24359.
+
+\bibitem[{Yukhymenko et~al.(2024)Yukhymenko, Staab, Vero, and
+  Vechev}]{yukhymenko2024synthpai}
+Hanna Yukhymenko, Robin Staab, Mark Vero, and Martin Vechev. 2024.
+\newblock \href {https://doi.org/10.52202/079017-3837} {A synthetic dataset for
+  personal attribute inference}.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~37, pages 120735--120779.
+
+\end{thebibliography}

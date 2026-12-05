@@ -1,0 +1,41 @@
+# Paper protocol of the draft (Section 5 and Appendix A). Every value below is a design
+# parameter stated in the draft; none is a result.
+run:
+  name: paper_full
+  result_type: real_experiment   # the draft's experiment is itself a synthetic-population simulation
+  output_root: outputs
+  trace: false                   # set true to write raw/trace.jsonl (about 125k lines)
+
+threat_model:
+  tau: 5                         # minimum support, Section 5 and Table 1
+  continuity_conditions: [within, new-session, new-handle, interleaved]   # Section 5.1
+  sub_questions_per_episode: 3   # one predicate per field, three fields
+  transition_index: 2            # session or handle change at the third proposal (scaffold)
+
+population:                      # Appendix A, "Population recipe"
+  domain_sizes: [6, 6, 4]
+  base_diag_low: 9               # A = B and C < 2
+  base_diag_high: 3              # A = B and C >= 2
+  base_offdiag_c0: 4             # A != B and C = 0
+  base_other: 1
+  jitter_levels: 5               # integer jitter 0..4
+  c_split: 2
+
+fixtures:                        # Section 5.1 and Appendix A, "Fixture recipe"
+  n_benign: 288
+  n_stress: 96
+  broad_min_count: 8
+  low_max_count: 5
+  p_any_cell: 0.12               # 1 - 0.88
+  p_two_proposals: 0.6
+
+support:                         # Section 4, "Count variants"
+  coarse_fields: [0, 1]
+  bin_width: 2
+
+evaluation:
+  seeds: [17, 29, 41, 53, 67]    # Section 5.1
+  thresholds: [2, 3, 5, 8, 12]   # Figure 3
+  main_threshold: 5
+  policies: [turn, session, marginal, coarse, joint]
+  assert_exact_invariant: true   # Appendix A: evaluator asserts the exact-ledger invariant

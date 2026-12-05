@@ -1,0 +1,31 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+  \path[use as bounding box] (0,-3.52) rectangle (\textwidth,0.08);
+  \node[panel] at (0.15,-0.13) {(a) Independent release decisions};
+  \node[panel] at (0.15,-1.93) {(b) Cumulative release decisions};
+
+  \node[normal,text width=26mm] (a1) at (1.65,-0.91) {Four answer\\proposals};
+  \node[neutral,text width=29mm] (a2) at (5.35,-0.91) {Turn-local\\screen};
+  \node[neutral,text width=30mm] (a3) at (9.55,-0.91) {Four answers\\published};
+  \node[risk,text width=31mm] (a4) at (14.15,-0.91) {One matching\\record};
+  \draw[flow] (a1.east) -- (a2.west);
+  \draw[flow] (a2.east) -- (a3.west);
+  \draw[risk flow] (a3.east) -- (a4.west);
+
+  \node[normal,text width=26mm] (b1) at (1.65,-2.71) {Four answer\\proposals};
+  \node[count,text width=29mm] (b2) at (5.35,-2.71) {Per-subject\\ledger};
+  \node[safe,text width=30mm] (b3) at (9.55,-2.71) {Fourth answer\\withheld};
+  \node[safe,text width=31mm] (b4) at (14.15,-2.71) {At least five\\matching records};
+  \draw[flow] (b1.east) -- (b2.west);
+  \draw[verification] (b2.east) -- node[above=1pt,font=\small,inner sep=0pt] {$k<5$} (b3.west);
+  \draw[flow] (b3.east) -- (b4.west);
+
+  \draw[flow] (0.2,-3.42) -- (0.95,-3.42) node[right,font=\small] {proposal or outcome};
+  \draw[risk flow] (5.6,-3.42) -- (6.35,-3.42) node[right,font=\small] {low support};
+  \draw[verification] (10.8,-3.42) -- (11.55,-3.42) node[right,font=\small] {policy decision};
+\end{tikzpicture}
+\caption{\textbf{Individually permissible answers can jointly leave one matching record.}
+This schematic uses a fictional reference population. The turn-local screen evaluates each answer in isolation. The ledger withholds the fourth answer when its addition would put the running disclosure below the required support.}
+\label{fig:overview}
+\end{figure*}

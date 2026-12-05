@@ -1,0 +1,11 @@
+\section{Task and Threat Model}
+\label{sec:task}
+
+\paragraph{System and trust.}
+An organization hosts an assistant over anonymized case notes. The user is authorized to request certain information, and the application provides the proposed textual answer, its recipient scope, and the facts it would disclose about each subject. The data owner controls the reference table and canonical subject identifiers. We model the final release boundary as a separate service that can withhold a proposal independently of the generator. A response is first evaluated against the application policy. The ledger handles proposals that this policy permits.
+
+\paragraph{Observations and outcome.}
+A recipient can remember released answers and may have access to auxiliary information. We consider deterministic, categorical predicates on a fixed reference population. The measurable outcome is whether successfully published answers make fewer than \(\tau\) reference records compatible with a subject's disclosed facts. This objective measures a small-cell condition within the specified population. Actual identification would require an additional success label and an evaluation of the information available to the recipient. A population count cannot establish how likely the recipient considers any of the matching records.
+
+\paragraph{Scope and abstraction.}
+The controlled experiment directly supplies a candidate event and canonical subject attribution. Cases exercise persistence through a session transition, equivalent handles, and interleaved subjects. They represent continuity requirements for an authorized recipient in the application setting. The evaluation does not cover inference from refusal text or timing, facts learned outside the system, retrieval leakage before publication, paraphrase extraction, or errors in subject resolution. Section~\ref{sec:discussion} discusses the assumptions behind recipient identity and subject resolution.

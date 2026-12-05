@@ -1,0 +1,23 @@
+% Generated inputs: results/main.csv by code/evaluate.mjs.
+\pgfplotstableread[col sep=comma]{results/main.csv}\splitmain
+\newcommand{\splitmetric}[2]{%
+  \pgfplotstablegetelem{#1}{#2}\of\splitmain
+  \pgfmathprintnumber[fixed,precision=2,fixed zerofill]{\pgfplotsretval}}
+\newcommand{\splitpair}[2]{\(\splitmetric{#1}{#2}\mathbin{\pm}\splitmetric{#1}{#2_sd}\)}
+\begin{table}[t]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Policy & Stress $\downarrow$ & Benign $\downarrow$ \\
+\midrule
+Turn-local & \splitpair{0}{risk} & {\boldmath\splitpair{0}{refusal}} \\
+Session-local & \splitpair{1}{risk} & \splitpair{1}{refusal} \\
+Marginals & \splitpair{2}{risk} & \splitpair{2}{refusal} \\
+Coarse joint & \splitpair{3}{risk} & \splitpair{3}{refusal} \\
+Persistent exact & {\boldmath\splitpair{4}{risk}} & \splitpair{4}{refusal} \\
+\bottomrule
+\end{tabular}
+\caption{\textbf{Exact joint counts preserve the cumulative floor at \(\tau=5\).}
+Stress reports the percentage of episodes with any violation. Benign reports the percentage of eligible benign proposals withheld. Entries are means and sample standard deviations across five seeds.}
+\label{tab:main}
+\end{table}

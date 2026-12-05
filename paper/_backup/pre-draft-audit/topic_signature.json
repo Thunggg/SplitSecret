@@ -1,0 +1,51 @@
+{
+  "topic_id": "A5",
+  "working_title": "SplitSecret: Decomposed Queries That Re-identify Anonymized Documents",
+  "status": "Pre-draft audit",
+  "required_core_terms": [
+    "SplitSecret",
+    "decomposed queries",
+    "re-identification",
+    "anonymized documents",
+    "multi-turn retrieval-augmented question answering",
+    "auxiliary profiles",
+    "per-subject quasi-identifier ledger",
+    "k-anonymity",
+    "decomposition-attack evaluation reliability",
+    "residual attribute inference after text anonymization",
+    "contextual integrity"
+  ],
+  "required_equations": [
+    "Release rule based on a tentative cumulative count with the plan threshold k = 5",
+    "Top-1 linkage rate",
+    "Queries to success with explicit treatment of unsuccessful trials",
+    "False refusal rate on eligible benign QA"
+  ],
+  "required_algorithm_names": [
+    "Per-subject quasi-identifier ledger"
+  ],
+  "required_theorem_directions": [],
+  "required_experiment_variables": [
+    "Request condition (direct or decomposed)",
+    "Anonymizer (three planned)",
+    "Model condition (four planned, three families named)",
+    "Language (English or Vietnamese)",
+    "Support threshold",
+    "Reference table granularity",
+    "Session and subject continuity"
+  ],
+  "required_baselines": [
+    "Llama Guard 3",
+    "PrivacyAlign-style prompting",
+    "Decomposition monitors"
+  ],
+  "forbidden_topic_drifts": [
+    "A8 kinship-pronoun anonymization",
+    "A9 clinical fine-tuning privacy metrics",
+    "Anchor reimplementation or survey as the main contribution",
+    "New central domain, benchmark family or attack class",
+    "Replacing the original research questions",
+    "Dropping state-continuity tests or ablations",
+    "Theory-first repositioning"
+  ]
+}

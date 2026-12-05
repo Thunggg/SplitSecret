@@ -1,0 +1,11 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Text anonymization and identity risk.}
+\citet{sweeney2002kanonymity} formalized a minimum equivalence-class size for structured releases. De-identification guidance also treats the choice of a reference population and available auxiliary knowledge as central to risk assessment \citep{garfinkel2015deidentification}. TAB annotates text that may identify a protected subject \citep{pilan2022tab}. SPIA evaluates residual information by subject in anonymized documents \citep{oh2026spia}. Subject attributes can remain inferable after rewriting even when a particular inference model becomes less accurate \citep{anonymous2026probes}. Personal attribute inference from text \citep{staab2024beyond} motivates controlled resources such as SynthPAI \citep{yukhymenko2024synthpai}. We use an independent categorical population so that the exact joint distribution is known and the release rule can be checked directly.
+
+\paragraph{Cumulative disclosure.}
+\citet{weatherhead2026decay} measure support decay under simulated clinical disclosure using a synthetic cohort. \citet{lee2026onset} maintain separate dialogue histories for entities and evaluate the timing of risk signals. MemJoin measures disclosure of relations supported jointly by an agent's memory across sessions \citep{yang2026memjoin}. These studies establish precedent for measuring composition, attributing cues to subjects, and retaining state across exchanges. Our comparison concerns a pre-release decision over supplied, case-level answer proposals. It contrasts session and recipient scope while holding the proposals and subject labels fixed.
+
+\paragraph{Contextual privacy and decomposition.}
+AgentCIScope grounds contextual-integrity evaluation in executable agent tasks \citep{guo2026agentciscope}. PrivacyAlign uses human annotations to guide evaluation and training for contextual privacy \citep{tamber2026privacyalign}. Decomposition evaluation also has to distinguish sequences that serve benign goals from those that express unsafe intent \citep{anonymous2026decomposition}. These lines of work motivate keeping authorization and privacy exposure as distinct labels. Our benchmark deliberately removes the intent-classification decision by supplying policy-eligible proposals.

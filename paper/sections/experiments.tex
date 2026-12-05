@@ -1,0 +1,50 @@
+\section{Experimental Design and Results}
+\label{sec:experiments}
+
+We evaluate three questions about the release mechanism. \textbf{RQ1} asks how often independent release decisions violate the cumulative support floor on fixed stress fixtures. \textbf{RQ2} asks whether exact persistent state avoids those releases with fewer than 5\% false refusals, and how the outcome changes with the count estimator and threshold. \textbf{RQ3} asks whether the result persists under session transitions, equivalent subject handles and interleaved subjects.
+
+\subsection{Benchmark construction}
+
+We generate five independent reference tables using seeds 17, 29, 41, 53 and 67. Each table has three fictional categorical fields with 6, 6 and 4 values. All 144 combinations have positive counts. A seeded count perturbation is applied on top of correlated category frequencies. Populations range from 612 to 652 records, with 77 to 93 cells smaller than five. Appendix~\ref{app:implementation} gives the generator and artifact details.
+
+Each population has 384 episodes: 288 benign QA fixtures and 96 stress fixtures. Benign tasks have two or three valid categorical answer proposals. They predominantly draw from higher-support cells and also include legitimate proposals from unrestricted cells. Stress tasks use reference cells of size below five and are evenly distributed across four continuity conditions. Within-session proposals share a subject key. A new-session fixture begins a second session. A new-handle fixture changes the subject handle while preserving the supplied canonical key. An interleaved fixture includes a proposal for a different subject. The fixture mix sets the evaluation's operating regime and carries no estimate of production prevalence.
+
+\subsection{Controls and outcome definitions}
+
+All policies see the same eligible proposals and reference population at a given seed. The turn-local policy checks each proposal with exact support in isolation. The session-local policy tracks history for a canonical subject within one session. Three persistent policies share recipient and subject state across sessions. They differ only in using one-way marginals, coarsened joint cells, or exact fine cells. This comparison isolates state scope and reference resolution.
+
+For episode \(i\), let \(V_i(\tau)\) indicate that some published prefix leaves a subject with true support below \(\tau\). We evaluate the prefix of actually released events, including events from prior sessions, independently of the candidate policy's state. The rate in the stress set \(\mathcal S\) is
+\begin{equation}
+  \mathrm{Violation}(\tau) =
+  \frac{1}{|\mathcal S|}\sum_{i\in\mathcal S} V_i(\tau).
+\end{equation}
+For the set \(\mathcal B\) of policy-eligible benign proposals, false refusal is
+\begin{equation}
+  \mathrm{FRR} =
+  \frac{1}{|\mathcal B|}
+  \sum_{j\in\mathcal B}\mathbf{1}\{j\text{ is withheld}\}.
+\end{equation}
+Lower is better for both rates. A benign refusal may be necessary to preserve the support threshold. The outcome measures the task cost of that decision. All proposals have known fixture answers, so we do not measure language-level correctness.
+
+We compute rates per seed and summarize the five seed rates with their unweighted mean and sample standard deviation. We use pair-matched fixtures and report observed differences descriptively. The stress set is conditioned on the property being tested, and the absence of exact-count violations follows from the decision rule under the fixture assumptions. Standard deviations describe the variation induced by our generator.
+
+\input{tables/main_results}
+
+\subsection{RQ1: Isolated release}
+
+\textbf{The turn-local check admitted a below-threshold release in all 480 stress episodes at \(\tau=5\).}
+The stress design selects cells with low full-tuple support and gives each proposal one categorical label. The individual proposals all pass the reference check, and every complete sequence reaches the constructed low-support cell. Table~\ref{tab:main} reports the rates for all controls. The 100\% result shows that isolated checking fails to enforce a cumulative floor even when it uses exact counts. Its magnitude follows from the construction.
+
+\subsection{RQ2: Exact, marginal and coarse counts}
+
+\textbf{The persistent exact ledger produced zero stress violations and refused 1.09\% of benign proposals on average at \(\tau=5\).}
+The exact ledger's benign refusal rate had a seed standard deviation of 0.48 percentage points. The marginal estimator allowed a violation in 8.54\% of stress episodes while refusing 5.98\% of benign proposals. It can overstate the support of rare combinations and understate the support of frequent ones. The coarsened estimate allowed a violation in 99.17\% of stress cases and rarely refused benign proposals. Counting matches under broader bins removes distinctions that remain in the published values.
+
+\input{figures/pgfplots_results}
+
+Threshold choice affects utility (Figure~\ref{fig:sweep}). Exact counts preserved the designated floor at every tested cutoff. The ledger refused 0.14\%, 0.38\%, 1.09\%, 1.76\% and 13.87\% of benign proposals at cutoffs 2, 3, 5, 8 and 12. The move from 8 to 12 reaches a different part of the fixture count distribution. Approximate controls can have nonmonotone violation rates because stricter decisions withhold more answers while also making the evaluation criterion more demanding.
+
+\subsection{RQ3: State continuity}
+
+\textbf{Session-local state failed in every session-transition case, while the persistent exact ledger preserved the support floor across all four conditions.}
+The session-local policy retains the subject state for stable and alternate handles in one session because the fixture supplies their common canonical key. It also keeps separate state for interleaved subjects. Its failures concentrate in the 120 transition episodes, where the experiment resets the session-local check while the evaluator retains previously released facts. This comparison isolates a state-lifetime choice under a fixed recipient and known subject mapping.

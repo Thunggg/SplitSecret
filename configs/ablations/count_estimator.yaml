@@ -1,0 +1,7 @@
+# Ablation: support estimator under persistent state (RQ2): marginal vs coarse vs exact.
+# main/sweep/stress CSVs need all five policies, so only summary.csv and counts.csv are written.
+extends: ../default.yaml
+run:
+  name: ablation_count_estimator
+evaluation:
+  policies: [marginal, coarse, joint]

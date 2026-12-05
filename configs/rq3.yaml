@@ -1,0 +1,7 @@
+# RQ3: state continuity (Table 2), at the main threshold.
+extends: default.yaml
+run:
+  name: rq3_state_continuity
+  rq: rq3
+evaluation:
+  thresholds: [5]

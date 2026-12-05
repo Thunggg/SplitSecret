@@ -1,0 +1,5 @@
+# Not needed for any experiment in the draft (all CPU). Only for an end-to-end follow-up
+# that plugs a local model into data/adapters.py or baselines/external_wrappers.py.
+-r requirements.txt
+torch>=2.2
+transformers>=4.44

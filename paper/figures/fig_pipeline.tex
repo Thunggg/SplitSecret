@@ -1,0 +1,21 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \path[use as bounding box] (-3.5,0.6) rectangle (3.5,-4.7);
+  \node[normal,text width=43mm] (draft) at (0,0) {1. Generate QA proposal};
+  \node[count,text width=43mm,below=of draft] (facts) {2. Attribute and normalize facts};
+  \node[count,text width=43mm,below=of facts] (count) {3. Check cumulative support};
+  \node[safe,text width=26mm] (allow) at (-1.8,-3.86) {Commit and release};
+  \node[risk,text width=26mm] (deny) at (1.8,-3.86) {Withhold};
+  \begin{scope}[on background layer]
+    \node[boundary,fit=(facts)(count)] {};
+  \end{scope}
+  \draw[flow] (draft.south) -- (facts.north);
+  \draw[flow] (facts.south) -- (count.north);
+  \draw[verification] (count.south -| allow.north) -- (allow.north);
+  \draw[verification] (count.south -| deny.north) -- (deny.north);
+\end{tikzpicture}
+\caption{\textbf{The release check sits between answer generation and publication.}
+The dashed boundary marks the trusted attribution and counting steps. The experiments supply proposals and subject labels directly.}
+\label{fig:pipeline}
+\end{figure}

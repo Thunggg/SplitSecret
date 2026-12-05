@@ -1,0 +1,10 @@
+# Synthetic smoke-test version of ablations/threshold_sweep.yaml.
+extends: threshold_sweep.yaml
+run:
+  name: threshold_sweep_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]

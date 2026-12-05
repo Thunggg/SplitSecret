@@ -1,0 +1,45 @@
+PY ?= python
+
+.PHONY: install dev test lint typecheck demo reproduce-rq1 reproduce-rq2 reproduce-rq3 ablations sensitivity campaign anonymous-archive clean
+
+install:
+	$(PY) -m pip install -e .
+
+dev:
+	$(PY) -m pip install -e .[dev]
+
+test:
+	$(PY) -m pytest -q
+
+lint:
+	ruff check .
+
+typecheck:
+	mypy
+
+demo:
+	$(PY) scripts/run_synthetic_demo.py --config configs/synthetic_demo.yaml --run-id synthetic_smoke_test__demo
+
+reproduce-rq1:
+	$(PY) scripts/run_experiment.py --config configs/rq1.yaml --stage all
+
+reproduce-rq2:
+	$(PY) scripts/run_experiment.py --config configs/rq2.yaml --stage all
+
+reproduce-rq3:
+	$(PY) scripts/run_experiment.py --config configs/rq3.yaml --stage all
+
+ablations:
+	for c in threshold_sweep count_estimator coarse_granularity; do $(PY) scripts/run_experiment.py --config configs/ablations/$$c.yaml; done
+
+sensitivity:
+	for c in fixture_mix population_jitter; do $(PY) scripts/run_experiment.py --config configs/sensitivity/$$c.yaml; done
+
+campaign:
+	bash scripts/run_all_ec2.sh
+
+anonymous-archive:
+	$(PY) scripts/make_anonymous_archive.py
+
+clean:
+	rm -rf .pytest_cache .mypy_cache .ruff_cache dist build src/*.egg-info

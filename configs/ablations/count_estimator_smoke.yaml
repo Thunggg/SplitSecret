@@ -1,0 +1,10 @@
+# Synthetic smoke-test version of ablations/count_estimator.yaml.
+extends: count_estimator.yaml
+run:
+  name: count_estimator_smoke
+  result_type: synthetic_smoke_test
+fixtures:
+  n_benign: 24
+  n_stress: 8
+evaluation:
+  seeds: [101]
