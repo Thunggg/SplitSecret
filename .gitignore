@@ -8,5 +8,6 @@ build/
 outputs/*
 !outputs/.gitkeep
 .env
+.llm_cache/
 data_raw/*
 models_cache/*

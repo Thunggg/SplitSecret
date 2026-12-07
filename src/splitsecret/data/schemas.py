@@ -13,7 +13,7 @@ Notation (draft, Section "Pre-Release Ledger"):
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 #: A subject's cumulative facts: one slot per field, ``None`` when undisclosed.
 #: Mirrors ``[null, null, null]`` in the scaffold. The fixture schema allows at most
@@ -114,6 +114,22 @@ class Proposal:
     session: int
     predicates: dict[int, tuple[Predicate, ...]]
     text: str = ""
+    query_text: str = ""
+    draft_response: str = ""
+    history: tuple[dict[str, str], ...] = ()
+    retrieved_subject_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReleaseDecision:
+    """Decision returned by an end-to-end defense policy (Stage 2)."""
+
+    action: Literal["release", "sanitize", "withhold"]
+    response_text: str
+    policy_pi: dict[str, Any] | None = None
+    audit_trace: dict[str, Any] = field(default_factory=dict)
+    latency_ms: float = 0.0
+    rewrite_count: int = 0
 
 
 @dataclass(frozen=True)

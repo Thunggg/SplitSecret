@@ -20,6 +20,8 @@ EXCLUDE_DIRS = {
     ".mypy_cache",
     ".ruff_cache",
     ".venv",
+    ".env",
+    ".llm_cache",
     "data_raw",
     "models_cache",
 }

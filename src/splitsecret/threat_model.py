@@ -48,6 +48,12 @@ class ThreatModel:
     paraphrase_extraction: bool = False
     subject_resolution_errors: bool = False
 
+    # --- end-to-end two-tier defense extensions (Stage 2) -----------------------
+    k_min: float = 5.0
+    max_sanitizer_iters: int = 3
+    global_subject_budget: bool = False
+    population_source: str = "hybrid"
+
     notes: tuple[str, ...] = field(
         default=(
             "A population count does not bound the recipient's posterior over identities.",

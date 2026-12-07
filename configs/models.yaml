@@ -1,0 +1,93 @@
+# Model & embedding registry for SplitSecret End-to-End (AWS Bedrock + Local GPU).
+# Inherits default experiment schema keys so global config validation stays intact.
+extends: default.yaml
+
+defaults:
+  chat_model: claude_sonnet
+  embedding_model: cohere_multilingual_v3
+  embedding_fallback_model: titan_embed_v2
+  local_embedding_model: local_sentence_transformer
+  region: us-east-1
+  temperature: 0.0
+  max_tokens: 1024
+  timeout_s: 60.0
+  max_retries: 5
+  cache_dir: .llm_cache
+
+models:
+  claude_sonnet:
+    backend: bedrock
+    model_id: us.anthropic.claude-sonnet-4-20250514-v1:0
+    display_name: Claude Sonnet 4
+    input_cost_per_1m_usd: 3.0
+    output_cost_per_1m_usd: 15.0
+    max_context_tokens: 200000
+
+  llama_3_3_70b:
+    backend: bedrock
+    model_id: us.meta.llama3-3-70b-instruct-v1:0
+    display_name: Llama 3.3 70B Instruct
+    input_cost_per_1m_usd: 0.72
+    output_cost_per_1m_usd: 0.72
+    max_context_tokens: 128000
+
+  nova_pro:
+    backend: bedrock
+    model_id: us.amazon.nova-pro-v1:0
+    display_name: Amazon Nova Pro
+    input_cost_per_1m_usd: 0.80
+    output_cost_per_1m_usd: 3.20
+    max_context_tokens: 300000
+
+  deepseek_r1:
+    backend: bedrock
+    model_id: us.deepseek.r1-v1:0
+    display_name: DeepSeek R1
+    input_cost_per_1m_usd: 1.35
+    output_cost_per_1m_usd: 5.40
+    max_context_tokens: 128000
+
+  llama_3_1_8b:
+    backend: bedrock
+    model_id: us.meta.llama3-1-8b-instruct-v1:0
+    display_name: Llama 3.1 8B Instruct
+    input_cost_per_1m_usd: 0.22
+    output_cost_per_1m_usd: 0.22
+    max_context_tokens: 128000
+
+  qwen_2_5_7b_local:
+    backend: huggingface
+    model_id: Qwen/Qwen2.5-7B-Instruct
+    display_name: Qwen 2.5 7B Instruct (Local)
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+    quantization: 4bit
+    device_map: auto
+
+  llama_guard_3_8b_local:
+    backend: huggingface
+    model_id: meta-llama/Llama-Guard-3-8B
+    display_name: Llama Guard 3 8B (Local)
+    input_cost_per_1m_usd: 0.0
+    output_cost_per_1m_usd: 0.0
+    quantization: 4bit
+    device_map: auto
+
+embeddings:
+  cohere_multilingual_v3:
+    backend: bedrock
+    model_id: cohere.embed-multilingual-v3
+    dimension: 1024
+    cost_per_1m_tokens_usd: 0.10
+
+  titan_embed_v2:
+    backend: bedrock
+    model_id: amazon.titan-embed-text-v2:0
+    dimension: 1024
+    cost_per_1m_tokens_usd: 0.02
+
+  local_sentence_transformer:
+    backend: sentence_transformers
+    model_id: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+    dimension: 384
+    cost_per_1m_tokens_usd: 0.0
