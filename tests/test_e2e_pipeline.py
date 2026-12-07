@@ -304,4 +304,7 @@ def test_e2e_runner_dry_run_checkpoint_resume_and_aggregate(tmp_path: Path) -> N
     assert (paper_dir / "summary_table.tex").exists()
     df = pd.read_csv(paper_dir / "summary_table.csv")
     assert len(df) == 8  # 4 defenses * 2 langs
+    for col in ("fallback_rate", "token_f1", "rouge_l", "llm_judge_utility"):
+        assert col in df.columns
+        assert df[col].notna().all()
     assert "\\toprule" in (paper_dir / "summary_table.tex").read_text(encoding="utf-8")

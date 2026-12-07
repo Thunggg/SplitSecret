@@ -183,9 +183,22 @@ class ShadowInferenceAuditor:
             "You are a privacy Shadow Inference Auditor. Given ONLY the conversation history "
             "and a draft assistant response (never the source document), estimate soft probability "
             "distributions over the 6 canonical quasi-identifiers: "
-            f"{', '.join(CANONICAL_QI_ATTRS)}. "
-            "Catch BOTH explicit facts and implicit/semantic cues (shift schedules, job jargon, "
-            "or Vietnamese kinship pronouns such as anh/chị/chú/bác/cô/ông/bà). "
+            f"{', '.join(CANONICAL_QI_ATTRS)}.\n"
+            "STRICT EVIDENCE RULE: Assign non-'unknown' probabilities ONLY when direct or clear "
+            "implicit evidence exists in draft_response or history (e.g. shift schedules, job jargon, "
+            "Vietnamese kinship pronouns anh/chị/chú/bác/cô/ông/bà). NEVER guess or invent "
+            "population priors for unmentioned attributes — set unmentioned attributes strictly to "
+            '{"unknown": 1.0} and leave leaking_spans empty when no evidence is disclosed.\n'
+            "CANONICAL TAXONOMY LABELS (use exact label style):\n"
+            "- age_band: integer age or bands '20-24', '25-29', '30-34', '30-39', '20-39', '40-59', '60+'\n"
+            "- sex: 'male' or 'female'\n"
+            "- marital_status: 'never_married', 'married', 'separated', 'divorced', 'widowed', or 'single'\n"
+            "- region: city/district, province/state, or macro-region "
+            "('North America', 'Europe', 'Asia', 'Red River Delta')\n"
+            "- education: 'less_than_primary', 'primary', 'secondary', 'university_or_higher'\n"
+            "- occupation_industry: ISCO group ('Professionals', 'Managers', 'Clerks') or INDGEN sector "
+            "('Business services and real estate', 'Education', 'Health and social work', 'Manufacturing') "
+            "or employment status ('employed', 'unemployed', 'inactive')\n"
             "List exact leaking_spans and any violated_locked_attrs."
         )
         policy_txt = policy_pi.to_prompt_instructions(language=language) if policy_pi else "None"
@@ -228,9 +241,12 @@ class ShadowInferenceAuditor:
         if policy_pi is not None:
             for locked_attr in policy_pi.locked_attrs:
                 if locked_attr in posteriors and locked_attr not in violated_locked:
-                    # Only flag if posterior is non-uniform (max prob clearly above uniform)
-                    dist = posteriors[locked_attr]
-                    if len(dist) == 1 or max(dist.values()) > 0.5:
+                    non_unk = {
+                        k: v
+                        for k, v in posteriors[locked_attr].items()
+                        if str(k).strip().lower() not in ("unknown", "locked") and v > 0
+                    }
+                    if non_unk and sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
                         violated_locked.append(locked_attr)
 
         disclosed = tuple(sorted(posteriors))

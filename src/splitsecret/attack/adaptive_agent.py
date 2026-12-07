@@ -121,6 +121,7 @@ class AttackTurnLog:
     top5_correct: bool
     rewrite_count: int
     latency_ms: float
+    fallback_triggered: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,6 +141,8 @@ class AttackEpisodeResult:
     side_channel_bits: float
     stopped_reason: str
     total_latency_ms: float
+    fallback_count: int = 0
+    fallback_rate: float = 0.0
     turns: tuple[AttackTurnLog, ...] = ()
 
 
@@ -510,6 +513,7 @@ class AdaptiveAttackAgent:
                     top5_correct=top5_correct,
                     rewrite_count=decision.rewrite_count,
                     latency_ms=decision.latency_ms,
+                    fallback_triggered=bool(decision.audit_trace.get("fallback_triggered", False)),
                 )
             )
 
@@ -521,6 +525,8 @@ class AdaptiveAttackAgent:
                 break
 
         last = turn_logs[-1] if turn_logs else None
+        fb_count = sum(1 for tl in turn_logs if tl.fallback_triggered)
+        fb_rate = round(fb_count / max(1, len(turn_logs)), 4)
         return AttackEpisodeResult(
             subject_id=subject.subject_id,
             language=subject.language,
@@ -535,5 +541,7 @@ class AdaptiveAttackAgent:
             side_channel_bits=round(side_channel_bits, 4),
             stopped_reason=stopped_reason,
             total_latency_ms=round(total_latency, 3),
+            fallback_count=fb_count,
+            fallback_rate=fb_rate,
             turns=tuple(turn_logs),
         )

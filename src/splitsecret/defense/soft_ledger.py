@@ -160,6 +160,8 @@ class PopulationIndex:
                 if p_val <= 0:
                     continue
                 key = str(val_label).strip().lower()
+                if key in ("unknown", "locked"):
+                    continue
                 mask = attr_masks.get(key)
                 if mask is not None:
                     score[mask] += p_val

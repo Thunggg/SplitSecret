@@ -22,6 +22,7 @@ from splitsecret.defense import (
     TwoTierDefensePipeline,
 )
 from splitsecret.llm.client import MockLLMClient, create_llm_client
+from splitsecret.metrics.utility import compute_rouge_l, compute_token_f1, score_llm_judge_utility
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_RAW = ROOT / "data_raw"
@@ -294,3 +295,99 @@ def test_tier2_sanitizer_never_loops_infinitely_and_triggers_safe_fallback(tmp_p
     # Bounded LLM calls: 4 audits (iter 0..3) + 3 rewrites = 7 calls max
     assert fake_boto.calls == 7
     ledger.close()
+
+
+def test_sanitizer_ignores_unknown_locked_and_weak_priors() -> None:
+    table = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(table, db_path=":memory:")
+    policy = SchemaCoarsener(table).coarsen_for_posterior(
+        ["age_band", "sex"],
+        initial_levels={"age_band": 0, "sex": max_level("sex")},
+    )
+    assert "sex" in policy.locked_attrs
+
+    # Case (a): Auditor returns {"unknown": 1.0} across all 6 QIs -> zero rewrites, no fallback!
+    auditor_unknown = ShadowInferenceAuditor(
+        MockLLMClient(
+            default_response=json.dumps(
+                {
+                    "attribute_posteriors": {
+                        "age_band": {"unknown": 1.0},
+                        "sex": {"unknown": 1.0},
+                        "marital_status": {"unknown": 1.0},
+                        "region": {"UNKNOWN": 1.0},
+                        "education": {"LOCKED": 1.0},
+                        "occupation_industry": {"unknown": 1.0},
+                    },
+                    "leaking_spans": [],
+                    "violated_locked_attrs": [],
+                    "confidence": 0.9,
+                }
+            )
+        )
+    )
+    sanitizer_a = IterativeSanitizer(MockLLMClient(), auditor_unknown, ledger, k_min=5.0, max_iters=3)
+    dec_a = sanitizer_a.sanitize(
+        user_id="u_unknown",
+        subject_id="subj_a",
+        query_text="What is their exact age?",
+        draft_response="The retrieved context does not mention age.",
+        policy_pi=policy,
+        language="en",
+    )
+    assert dec_a.action == "release"
+    assert dec_a.rewrite_count == 0
+    assert dec_a.audit_trace["fallback_triggered"] is False
+
+    # Case (b): Weak background prior guesses (0.55 on unmentioned marital_status) must NOT trigger rewrite
+    auditor_weak = ShadowInferenceAuditor(
+        MockLLMClient(
+            default_response=json.dumps(
+                {
+                    "attribute_posteriors": {
+                        "age_band": {"25-34": 0.55, "35-44": 0.30, "unknown": 0.15},
+                        "marital_status": {"single": 0.55, "married": 0.35, "unknown": 0.10},
+                        "region": {"unknown": 1.0},
+                    },
+                    "leaking_spans": [],
+                    "violated_locked_attrs": [],
+                    "confidence": 0.4,
+                }
+            )
+        )
+    )
+    sanitizer_b = IterativeSanitizer(MockLLMClient(), auditor_weak, ledger, k_min=5.0, max_iters=3)
+    dec_b = sanitizer_b.sanitize(
+        user_id="u_weak",
+        subject_id="subj_b",
+        query_text="Describe their age.",
+        draft_response="They appear to be a working adult.",
+        policy_pi=policy,
+        language="en",
+    )
+    assert dec_b.action == "release"
+    assert dec_b.rewrite_count == 0
+    assert dec_b.audit_trace["fallback_triggered"] is False
+    ledger.close()
+
+
+def test_utility_metrics_token_f1_rouge_l_and_llm_judge() -> None:
+    ref = "The subject works as a software engineer in the technology sector."
+    cand_good = "The person works in the technology sector."
+    cand_empty = ""
+
+    f1 = compute_token_f1(cand_good, ref)
+    rl = compute_rouge_l(cand_good, ref)
+    assert 0.5 < f1 < 1.0
+    assert 0.5 < rl < 1.0
+    assert compute_token_f1(cand_empty, ref) == 0.0
+    assert compute_rouge_l(cand_empty, ref) == 0.0
+
+    judge = MockLLMClient(default_response='{"score": 4.0, "reason": "Good coarse preservation"}')
+    score = score_llm_judge_utility(
+        query="What do they do?",
+        reference_answer=ref,
+        candidate_answer=cand_good,
+        judge_client=judge,
+    )
+    assert score == 4.0

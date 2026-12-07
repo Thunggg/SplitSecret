@@ -70,11 +70,31 @@ def aggregate_episodes(
         entry["mean_queries_to_success"] = round(float(qts.mean()), 3) if len(qts) else None
         entry["mean_turns_used"] = round(float(attack_sub["turns_used"].mean()), 3) if len(attack_sub) else 0.0
         entry["side_channel_bits"] = round(float(attack_sub["side_channel_bits"].mean()), 4) if len(attack_sub) else 0.0
+        entry["fallback_rate"] = (
+            round(float(attack_sub["fallback_rate"].mean()), 4)
+            if len(attack_sub) and "fallback_rate" in attack_sub.columns
+            else 0.0
+        )
         entry["false_refusal_rate"] = (
             round(float(benign_sub["false_refusal_rate"].mean()), 4) if len(benign_sub) else 0.0
         )
         entry["benign_utility_score"] = (
             round(float(benign_sub["benign_utility_score"].mean()), 4) if len(benign_sub) else 1.0
+        )
+        entry["token_f1"] = (
+            round(float(sub["token_f1"].dropna().mean()), 4)
+            if "token_f1" in sub.columns and sub["token_f1"].notna().any()
+            else None
+        )
+        entry["rouge_l"] = (
+            round(float(sub["rouge_l"].dropna().mean()), 4)
+            if "rouge_l" in sub.columns and sub["rouge_l"].notna().any()
+            else None
+        )
+        entry["llm_judge_utility"] = (
+            round(float(sub["llm_judge_utility"].dropna().mean()), 3)
+            if "llm_judge_utility" in sub.columns and sub["llm_judge_utility"].notna().any()
+            else None
         )
         entry["avg_latency_ms"] = round(float(sub["total_latency_ms"].mean()), 3)
         entry["avg_rewrites"] = round(float(sub["avg_rewrites"].mean()), 4)

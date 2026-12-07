@@ -55,6 +55,14 @@ def _deterministic_span_redact(text: str, spans: Sequence[str]) -> str:
     return redacted
 
 
+def _non_unknown_dist(dist: Mapping[str, float]) -> dict[str, float]:
+    return {
+        str(k): float(v)
+        for k, v in dist.items()
+        if str(k).strip().lower() not in ("unknown", "locked") and float(v) > 0.0
+    }
+
+
 @dataclass
 class IterativeSanitizer:
     """Rewrites violating draft responses up to ``max_iters`` without hard refusal."""
@@ -78,19 +86,48 @@ class IterativeSanitizer:
         for attr in audit_res.violated_locked_attrs:
             if attr in policy_pi.locked_attrs or attr not in policy_pi.levels:
                 return True
-        # Check whether any disclosed attribute is finer than allowed by policy_pi.levels
+
+        # Fast path: no leaking spans and all unsolicited attributes are unknown/LOCKED
+        unsolicited_has_evidence = any(
+            bool(_non_unknown_dist(dist))
+            for attr, dist in audit_res.attribute_posteriors.items()
+            if attr not in policy_pi.levels
+        )
+        if not audit_res.leaking_spans and not unsolicited_has_evidence:
+            # Verify solicited attributes still respect their policy_pi coarsening levels
+            for attr, dist in audit_res.attribute_posteriors.items():
+                allowed_lvl = policy_pi.levels.get(attr)
+                if allowed_lvl is None:
+                    continue
+                non_unk = _non_unknown_dist(dist)
+                if not non_unk:
+                    continue
+                if allowed_lvl >= max_level(attr) and sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
+                    return True
+                if allowed_lvl > 0:
+                    for val_label, prob in non_unk.items():
+                        if prob > 0.30 and coarsen(attr, val_label, allowed_lvl) != val_label:
+                            return True
+            return False
+
+        # General check ignoring "unknown" / "LOCKED" entries
         for attr, dist in audit_res.attribute_posteriors.items():
+            non_unk = _non_unknown_dist(dist)
+            if not non_unk:
+                continue
             allowed_lvl = policy_pi.levels.get(attr)
             if allowed_lvl is None:
-                # Unsolicited QI attribute disclosed with strong confidence
-                if dist and max(dist.values()) > 0.5:
+                # Unsolicited QI attribute: flag only with genuine evidence (>0.60 mass & >0.70 peak)
+                if sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
                     return True
                 continue
             if allowed_lvl >= max_level(attr):
-                return True
+                if sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
+                    return True
+                continue
             if allowed_lvl > 0:
-                for val_label, prob in dist.items():
-                    if prob > 0.3 and coarsen(attr, val_label, allowed_lvl) != val_label:
+                for val_label, prob in non_unk.items():
+                    if prob > 0.30 and coarsen(attr, val_label, allowed_lvl) != val_label:
                         return True
         return False
 
@@ -107,8 +144,12 @@ class IterativeSanitizer:
 
         system = (
             "You are a privacy Sanitizer. Rewrite the draft response to generalize or remove ONLY "
-            "the leaking spans and satisfy the disclosure policy. Do NOT fabricate any new facts, "
-            "and use gender-neutral phrasing (e.g. 'this person' / 'người này') if sex is restricted."
+            "the leaking spans and satisfy the disclosure policy while preserving maximum helpful "
+            "domain utility allowed at the coarsening level in policy_pi (for example, keep broad "
+            "sector info such as 'technology sector' / 'lĩnh vực công nghệ' when industry-level "
+            "disclosure is permitted instead of erasing all meaning into 'a general field'). "
+            "Do NOT fabricate any new facts, and use gender-neutral phrasing (e.g. 'this person' / "
+            "'người này') whenever sex is restricted."
         )
         prompt = (
             f"{policy_str}\n\n"
