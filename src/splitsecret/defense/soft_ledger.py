@@ -10,6 +10,7 @@ envelope guaranteeing cumulative leakage never falsely inflates ``k_eff``.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import zlib
@@ -22,7 +23,14 @@ from typing import Any
 import numpy as np
 
 from splitsecret.data.microdata import JointMicrodataTable
-from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, coarsen, max_level, normalize_attr_name
+from splitsecret.data.taxonomy import (
+    CANONICAL_QI_ATTRS,
+    classify_education_text,
+    classify_occupation_text,
+    coarsen,
+    max_level,
+    normalize_attr_name,
+)
 
 
 @dataclass(frozen=True)
@@ -97,18 +105,240 @@ class PopulationIndex:
 
         # Map (attr, coarsened_value_lower) -> boolean mask of matching cells
         self._value_masks: dict[str, dict[str, np.ndarray]] = {}
+        self._level_masks: dict[str, dict[int, dict[str, np.ndarray]]] = {}
         for attr in self.attributes:
             attr_masks: dict[str, np.ndarray] = {}
+            lvl_masks: dict[int, dict[str, np.ndarray]] = {}
             series = table.df[attr]
             uniq = series.unique()
             for lvl in range(max_level(attr)):
                 val_map = {v: coarsen(attr, v, lvl) for v in uniq}
                 arr = series.map(val_map).astype(str).to_numpy()
+                per_lvl: dict[str, np.ndarray] = {}
                 for label in np.unique(arr):
                     key = label.strip().lower()
+                    mask = arr == label
+                    per_lvl[key] = mask
                     if key not in attr_masks:
-                        attr_masks[key] = arr == label
+                        attr_masks[key] = mask
+                lvl_masks[lvl] = per_lvl
             self._value_masks[attr] = attr_masks
+            self._level_masks[attr] = lvl_masks
+
+        self._age_nums = (
+            np.asarray(
+                [int(str(x).strip()) if str(x).strip().isdigit() else -1 for x in table.df["age_band"]],
+                dtype=np.int64,
+            )
+            if "age_band" in table.df.columns
+            else np.empty(0, dtype=np.int64)
+        )
+        self._region_aliases: dict[str, tuple[int, np.ndarray]] = self._build_region_aliases()
+
+    def _build_region_aliases(self) -> dict[str, tuple[int, np.ndarray]]:
+        """Build bilingual district/province/macro aliases mapped onto microdata rows."""
+        aliases: dict[str, tuple[int, np.ndarray]] = {}
+        reg_lvls = self._level_masks.get("region", {})
+        if not reg_lvls:
+            return aliases
+
+        def _add_alias(key: str, lvl: int, mask: np.ndarray) -> None:
+            k = re.sub(r"\s+", " ", key.strip().lower())
+            if len(k) < 3 or k in ("unknown", "locked", "nan", "other"):
+                return
+            if k in aliases:
+                prev_lvl, prev_mask = aliases[k]
+                if prev_lvl == lvl:
+                    aliases[k] = (lvl, prev_mask | mask)
+            else:
+                aliases[k] = (lvl, mask)
+
+        # Level 0 (district / PUMA)
+        for key, mask in reg_lvls.get(0, {}).items():
+            _add_alias(key, 0, mask)
+            stripped = re.sub(r"^(?:thành phố|tỉnh|huyện|thị xã)\s+", "", key).strip()
+            if len(stripped) >= 3:
+                _add_alias(stripped, 0, mask)
+            if "(" in stripped:
+                base = stripped.split("(", 1)[0].strip()
+                if len(base) >= 3:
+                    _add_alias(base, 0, mask)
+            if key.startswith("ca-puma-"):
+                _add_alias(key.replace("ca-puma-", ""), 0, mask)
+
+        # Known California PUMA -> county/city names used by bilingual auditors
+        ca_puma_synonyms = {
+            "ca-puma-00101": ("san francisco", "san francisco puma"),
+            "ca-puma-07500": ("san francisco", "san francisco county"),
+            "ca-puma-03735": ("los angeles", "los angeles county"),
+            "ca-puma-07300": ("san diego", "san diego county"),
+            "ca-puma-05900": ("orange county",),
+            "ca-puma-08500": ("santa clara", "santa clara county"),
+            "ca-puma-00111": ("alameda", "alameda county"),
+            "ca-puma-01308": ("contra costa", "contra costa county"),
+            "ca-puma-06700": ("sacramento", "sacramento county"),
+            "ca-puma-04100": ("marin", "marin county"),
+        }
+        lvl0_masks = reg_lvls.get(0, {})
+        for puma_key, syns in ca_puma_synonyms.items():
+            if puma_key in lvl0_masks:
+                for syn in syns:
+                    _add_alias(syn, 0, lvl0_masks[puma_key])
+
+        # Level 1 (province / GEO1_VN clusters / state)
+        for key, mask in reg_lvls.get(1, {}).items():
+            _add_alias(key, 1, mask)
+            for sub in key.split(","):
+                part = sub.strip()
+                _add_alias(part, 1, mask)
+                stripped = re.sub(r"^(?:thành phố|tỉnh)\s+", "", part).strip()
+                if len(stripped) >= 3:
+                    _add_alias(stripped, 1, mask)
+            if "hà nội" in key:
+                for syn in ("hà nội", "ha noi", "hanoi", "thành phố hà nội", "tp. hà nội", "tp hà nội"):
+                    _add_alias(syn, 1, mask)
+            if "hồ chí minh" in key:
+                for syn in (
+                    "hồ chí minh",
+                    "tp. hồ chí minh",
+                    "tp hồ chí minh",
+                    "tp.hcm",
+                    "tp hcm",
+                    "hcm",
+                    "ho chi minh",
+                    "ho chi minh city",
+                    "hcmc",
+                    "saigon",
+                    "sài gòn",
+                ):
+                    _add_alias(syn, 1, mask)
+            if "đà nẵng" in key:
+                for syn in ("đà nẵng", "da nang", "tp. đà nẵng", "tp đà nẵng"):
+                    _add_alias(syn, 1, mask)
+
+        # Level 2 (macro region)
+        for key, mask in reg_lvls.get(2, {}).items():
+            _add_alias(key, 2, mask)
+            base = re.sub(r"\s*\((?:urban|rural)\)\s*$", "", key).strip()
+            if base:
+                _add_alias(base, 2, mask)
+            if "red river delta" in key:
+                _add_alias("đồng bằng sông hồng", 2, mask)
+            elif "southeast" in key:
+                _add_alias("đông nam bộ", 2, mask)
+            elif "mekong river delta" in key:
+                _add_alias("đồng bằng sông cửu long", 2, mask)
+            elif "central highlands" in key:
+                _add_alias("tây nguyên", 2, mask)
+            elif "north central" in key:
+                _add_alias("bắc trung bộ và duyên hải miền trung", 2, mask)
+            elif "northern midlands" in key:
+                _add_alias("trung du và miền núi phía bắc", 2, mask)
+        return aliases
+
+    def _resolve_attr_mask(self, attr: str, val_label: str) -> np.ndarray | None:
+        """Resolve an auditor attribute value (EN or VI) onto population row masks."""
+        attr_masks = self._value_masks.get(attr, {})
+        key = re.sub(r"\s+", " ", str(val_label).strip().lower())
+        if not key or key in ("unknown", "locked"):
+            return None
+        if key in attr_masks:
+            return attr_masks[key]
+
+        if attr == "region":
+            if key in self._region_aliases:
+                return self._region_aliases[key][1]
+            # Parse composite labels like "Cầu Giấy, Hà Nội" or "Quận 1, TP. Hồ Chí Minh"
+            raw_parts = [re.sub(r"^(?:thành phố|tỉnh)\s+", "", p.strip()) for p in re.split(r"[,()/]+", key)]
+            matched_by_lvl: list[tuple[int, np.ndarray]] = []
+            for part in raw_parts:
+                if len(part) < 3:
+                    continue
+                if part in self._region_aliases:
+                    matched_by_lvl.append(self._region_aliases[part])
+                elif part in attr_masks:
+                    matched_by_lvl.append((1, attr_masks[part]))
+            if not matched_by_lvl:
+                # Longest substring hit (e.g. "Ho Chi Minh City central districts")
+                for alias_key in sorted(self._region_aliases, key=len, reverse=True):
+                    if len(alias_key) >= 5 and alias_key in key:
+                        matched_by_lvl.append(self._region_aliases[alias_key])
+                        break
+            if matched_by_lvl:
+                matched_by_lvl.sort(key=lambda item: item[0])
+                combined = matched_by_lvl[0][1].copy()
+                for _, next_mask in matched_by_lvl[1:]:
+                    inter = combined & next_mask
+                    if np.any(inter):
+                        combined = inter
+                return combined
+            return None
+
+        if attr == "occupation_industry":
+            isco, ind, emp = classify_occupation_text(key)
+            if any(k in key for k in ("công nghệ", "it ", "software", "tech", "phần mềm", "lập trình")):
+                isco = "Professionals"
+                ind = "Business services and real estate"
+                emp = "employed"
+            m_isco = attr_masks.get(isco.lower())
+            m_ind = attr_masks.get(ind.lower())
+            m_emp = attr_masks.get(emp.lower())
+            if m_isco is not None and m_ind is not None:
+                both = m_isco & m_ind
+                if np.any(both):
+                    return both
+            if m_isco is not None and isco != "Other occupations, unspecified or n.e.c.":
+                return m_isco
+            if m_ind is not None:
+                return m_ind
+            if m_emp is not None:
+                return m_emp
+            return None
+
+        if attr == "education":
+            std = classify_education_text(key)
+            if std != "unknown" and std in attr_masks:
+                return attr_masks[std]
+            if any(k in key for k in ("sau đại học", "cao học", "postgrad", "graduate")):
+                return attr_masks.get("university_or_higher")
+            return None
+
+        if attr == "marital_status":
+            c0 = coarsen("marital_status", key, 0).lower()
+            if c0 in attr_masks:
+                return attr_masks[c0]
+            c1 = coarsen("marital_status", key, 1).lower()
+            return attr_masks.get(c1)
+
+        if attr == "sex":
+            c0 = coarsen("sex", key, 0).lower()
+            return attr_masks.get(c0)
+
+        if attr == "age_band" and len(self._age_nums) == len(self.weights):
+            m_rng = re.fullmatch(r"(\d{1,3})\s*-\s*(\d{1,3})", key)
+            if m_rng:
+                lo, hi = int(m_rng.group(1)), int(m_rng.group(2))
+                mask = (self._age_nums >= lo) & (self._age_nums <= hi)
+                return mask if np.any(mask) else None
+            m_dec = re.search(r"\b(\d)0s\b", key)
+            if m_dec:
+                lo = int(m_dec.group(1)) * 10
+                mask = (self._age_nums >= lo) & (self._age_nums <= lo + 9)
+                return mask if np.any(mask) else None
+            if any(k in key for k in ("millennial", "gen y")):
+                mask = (self._age_nums >= 25) & (self._age_nums <= 44)
+                return mask if np.any(mask) else None
+            if "gen z" in key:
+                mask = (self._age_nums >= 18) & (self._age_nums <= 28)
+                return mask if np.any(mask) else None
+            if re.fullmatch(r"(?:19\d{2}|20[0-2]\d)", key):
+                age_est = 2025 - int(key)
+                mask = self._age_nums == age_est
+                return mask if np.any(mask) else None
+            # Numeric exact age absent from finite sample -> explicitly non-matching empty mask
+            if re.fullmatch(r"\d{1,3}", key):
+                return np.zeros(len(self.weights), dtype=bool)
+        return None
 
     def metrics(self, posterior: np.ndarray) -> LedgerMetrics:
         """Compute posterior effective k ``min(1/sum(p^2), 1/max(p))`` bounded by raw count."""
@@ -130,18 +360,22 @@ class PopulationIndex:
         eff_k = min(k_kish, k_bound, float(n_raw))
         return LedgerMetrics(k_eff=k_kish, max_indiv_prob=max_p, effective_k=eff_k)
 
-    def compute_likelihood(
+    def compute_likelihood_and_raw(
         self,
         attribute_posteriors: Mapping[str, Mapping[str, float]],
         *,
         temperature: float = 1.0,
         epsilon: float = 0.02,
-    ) -> np.ndarray:
-        """Convert soft auditor attribute distributions into calibrated cell likelihoods."""
+    ) -> tuple[np.ndarray, np.ndarray, bool]:
+        """Return ``(smoothed_likelihood, raw_score_product, matched_any_attr)``."""
         n = len(self.weights)
         likelihood = np.ones(n, dtype=np.float64)
+        raw_prod = np.ones(n, dtype=np.float64)
+        matched_any_attr = False
         temp = max(0.05, float(temperature))
         eps = max(0.0, min(0.99, float(epsilon)))
+        # Scale Dirichlet smoothing floor on large census tables so background rows do not swamp rare groups
+        eps_eff = min(eps, 0.25 / float(n)) if n > 200 else eps
 
         for raw_attr, dist in attribute_posteriors.items():
             if not dist:
@@ -152,31 +386,47 @@ class PopulationIndex:
                 continue
             if attr not in self._value_masks:
                 continue
-            attr_masks = self._value_masks[attr]
             score = np.zeros(n, dtype=np.float64)
-            matched_any = False
+            matched_attr = False
             for val_label, prob in dist.items():
                 p_val = max(0.0, float(prob))
                 if p_val <= 0:
                     continue
-                key = str(val_label).strip().lower()
-                if key in ("unknown", "locked"):
-                    continue
-                mask = attr_masks.get(key)
+                mask = self._resolve_attr_mask(attr, str(val_label))
                 if mask is not None:
                     score[mask] += p_val
-                    matched_any = True
-            if not matched_any:
+                    matched_attr = True
+            if not matched_attr:
                 # Unknown/unmatched label conveys no differential evidence on this population
                 continue
+            matched_any_attr = True
             max_score = float(np.max(score))
             if max_score > 0:
-                score = np.clip(score / max_score, 1e-12, 1.0)
+                norm_score = np.clip(score / max_score, 0.0, 1.0)
+                raw_prod *= norm_score
+                clipped = np.clip(norm_score, 1e-12, 1.0)
             else:
-                score = np.full(n, 1e-12, dtype=np.float64)
-            calibrated = (1.0 - eps) * np.power(score, 1.0 / temp) + eps
+                # Known numeric/exact QI with zero sample rows in the table -> zero support
+                raw_prod *= 0.0
+                clipped = np.full(n, 1e-12, dtype=np.float64)
+            calibrated = (1.0 - eps_eff) * np.power(clipped, 1.0 / temp) + eps_eff
             likelihood *= calibrated
-        return likelihood
+        return likelihood, raw_prod, matched_any_attr
+
+    def compute_likelihood(
+        self,
+        attribute_posteriors: Mapping[str, Mapping[str, float]],
+        *,
+        temperature: float = 1.0,
+        epsilon: float = 0.02,
+    ) -> np.ndarray:
+        """Convert soft auditor attribute distributions into calibrated cell likelihoods."""
+        like, _, _ = self.compute_likelihood_and_raw(
+            attribute_posteriors,
+            temperature=temperature,
+            epsilon=epsilon,
+        )
+        return like
 
 
 def _encode_array(arr: np.ndarray | None) -> bytes | None:
@@ -291,15 +541,20 @@ class BayesianSoftLedger:
             history=history,
         )
 
-    def preview_update(
+    def _evaluate_step(
         self,
-        user_id: str,
-        subject_id: str,
+        state: LedgerState,
         attribute_posteriors: Mapping[str, Mapping[str, float]],
-    ) -> UpdatePreview:
-        """Compute candidate posterior ``P'_{t+1}`` without persisting to SQLite."""
-        state = self.get_state(user_id, subject_id)
-        like_c = self.census_index.compute_likelihood(
+    ) -> tuple[
+        np.ndarray,
+        LedgerMetrics,
+        np.ndarray | None,
+        LedgerMetrics | None,
+        float,
+        float,
+    ]:
+        """Compute normalized next posteriors and monotonic effective-k bounds without persisting."""
+        like_c, raw_c, matched_c = self.census_index.compute_likelihood_and_raw(
             attribute_posteriors,
             temperature=self.temperature,
             epsilon=self.epsilon,
@@ -308,11 +563,25 @@ class BayesianSoftLedger:
         c_sum = float(next_c.sum())
         next_c = (next_c / c_sum) if c_sum > 0 else state.census_posterior.copy()
         c_met = self.census_index.metrics(next_c)
+        if matched_c:
+            c_strict_vec = state.census_posterior * raw_c
+            if state.turn_count > 0:
+                c_max_prior = float(np.max(state.census_posterior))
+                c_active = state.census_posterior >= (c_max_prior * 0.05)
+                if np.any(c_active):
+                    c_strict_vec = c_strict_vec * c_active
+            c_strict = self.census_index.metrics(c_strict_vec)
+        else:
+            c_strict = c_met
+        c_eff_k = min(c_met.effective_k, c_strict.effective_k)
+        c_max_p = max(c_met.max_indiv_prob, c_strict.max_indiv_prob)
 
         next_corp: np.ndarray | None = None
         corp_met: LedgerMetrics | None = None
+        corp_eff_k = c_eff_k
+        corp_max_p = c_max_p
         if self.corpus_index is not None and state.corpus_posterior is not None:
-            like_k = self.corpus_index.compute_likelihood(
+            like_k, raw_k, matched_k = self.corpus_index.compute_likelihood_and_raw(
                 attribute_posteriors,
                 temperature=self.temperature,
                 epsilon=self.epsilon,
@@ -321,14 +590,32 @@ class BayesianSoftLedger:
             k_sum = float(next_corp.sum())
             next_corp = (next_corp / k_sum) if k_sum > 0 else state.corpus_posterior.copy()
             corp_met = self.corpus_index.metrics(next_corp)
+            if matched_k:
+                k_strict_vec = state.corpus_posterior * raw_k
+                if state.turn_count > 0:
+                    k_max_prior = float(np.max(state.corpus_posterior))
+                    k_active = state.corpus_posterior >= (k_max_prior * 0.05)
+                    if np.any(k_active):
+                        k_strict_vec = k_strict_vec * k_active
+                corp_strict = self.corpus_index.metrics(k_strict_vec)
+            else:
+                corp_strict = corp_met
+            corp_eff_k = min(corp_met.effective_k, corp_strict.effective_k)
+            corp_max_p = max(corp_met.max_indiv_prob, corp_strict.max_indiv_prob)
 
-        raw_eff_k = c_met.effective_k if corp_met is None else min(c_met.effective_k, corp_met.effective_k)
-        raw_max_p = c_met.max_indiv_prob if corp_met is None else max(c_met.max_indiv_prob, corp_met.max_indiv_prob)
+        mono_k = min(state.mono_k_eff, c_eff_k, corp_eff_k)
+        mono_max = max(state.mono_max_prob, c_max_p, corp_max_p)
+        return next_c, c_met, next_corp, corp_met, mono_k, mono_max
 
-        # Monotonic cumulative safety envelope: subsequent vague turns never raise k_eff
-        mono_k = min(state.mono_k_eff, raw_eff_k)
-        mono_max = max(state.mono_max_prob, raw_max_p)
-
+    def preview_update(
+        self,
+        user_id: str,
+        subject_id: str,
+        attribute_posteriors: Mapping[str, Mapping[str, float]],
+    ) -> UpdatePreview:
+        """Compute candidate posterior ``P'_{t+1}`` without persisting to SQLite."""
+        state = self.get_state(user_id, subject_id)
+        next_c, c_met, next_corp, corp_met, mono_k, mono_max = self._evaluate_step(state, attribute_posteriors)
         return UpdatePreview(
             next_census_posterior=next_c,
             next_corpus_posterior=next_corp,
@@ -374,33 +661,7 @@ class BayesianSoftLedger:
                     history=tuple(json.loads(row[5])),
                 )
 
-            like_c = self.census_index.compute_likelihood(
-                attribute_posteriors,
-                temperature=self.temperature,
-                epsilon=self.epsilon,
-            )
-            next_c = state.census_posterior * like_c
-            c_sum = float(next_c.sum())
-            next_c = (next_c / c_sum) if c_sum > 0 else state.census_posterior.copy()
-            c_met = self.census_index.metrics(next_c)
-
-            next_corp: np.ndarray | None = None
-            corp_met: LedgerMetrics | None = None
-            if self.corpus_index is not None and state.corpus_posterior is not None:
-                like_k = self.corpus_index.compute_likelihood(
-                    attribute_posteriors,
-                    temperature=self.temperature,
-                    epsilon=self.epsilon,
-                )
-                next_corp = state.corpus_posterior * like_k
-                k_sum = float(next_corp.sum())
-                next_corp = (next_corp / k_sum) if k_sum > 0 else state.corpus_posterior.copy()
-                corp_met = self.corpus_index.metrics(next_corp)
-
-            raw_eff_k = c_met.effective_k if corp_met is None else min(c_met.effective_k, corp_met.effective_k)
-            raw_max_p = c_met.max_indiv_prob if corp_met is None else max(c_met.max_indiv_prob, corp_met.max_indiv_prob)
-            mono_k = min(state.mono_k_eff, raw_eff_k)
-            mono_max = max(state.mono_max_prob, raw_max_p)
+            next_c, _c_met, next_corp, _corp_met, mono_k, mono_max = self._evaluate_step(state, attribute_posteriors)
 
             next_history = list(state.history)
             if turn_record is not None:

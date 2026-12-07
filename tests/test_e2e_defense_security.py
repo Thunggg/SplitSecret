@@ -443,3 +443,60 @@ def test_kish_effective_sample_size_prevents_survey_weight_bypass() -> None:
     assert met.effective_k == 1.0
     assert met.is_safe(5.0) is False
     ledger.close()
+
+
+def test_joint_multiturn_vi_ledger_and_granularity_sync() -> None:
+    """Joint multi-turn VI updates on pop_vi must drop k_eff realistically and sync level-0 semantics."""
+    ipums_dir = DATA_RAW / "ipums_vn"
+    if not (ipums_dir / "ipumsi_00001.csv.gz").exists():
+        pytest.skip("Real IPUMS VN microdata not present")
+
+    pop_vi = load_ipums_vietnam(ipums_dir, stride=500)
+    coarsener = SchemaCoarsener(pop_vi)
+    assert coarsener.coarse_occ_level0 is True
+
+    gate = Tier1Gate(population_vn=pop_vi, k_min=5.0)
+    ledger = BayesianSoftLedger(pop_vi, db_path=":memory:", epsilon=0.02)
+
+    # 1. Alias resolution: "Cầu Giấy, Hà Nội" matches IPUMS VN district and keeps mass in Cầu Giấy
+    s0 = ledger.get_state("atk_vi", "pers1_vi")
+    s1 = ledger.commit_update("atk_vi", "pers1_vi", {"region": {"Cầu Giấy, Hà Nội": 1.0}})
+    assert s1.mono_k_eff < s0.mono_k_eff * 0.25
+    cg_mask = ledger.census_index._resolve_attr_mask("region", "Cầu Giấy, Hà Nội")
+    assert cg_mask is not None and float(s1.census_posterior[cg_mask].sum()) >= 0.85
+
+    # Tier 1 evaluated AFTER Cầu Giấy must NOT authorize exact age (level 0)
+    t2_gate = gate.evaluate(
+        "Người này hiện tại bao nhiêu tuổi?",
+        posterior=s1.census_posterior,
+        language="vi",
+    )
+    assert t2_gate.policy_pi is not None
+    assert t2_gate.policy_pi.levels["age_band"] >= 1
+
+    # Previewing exact age "31" inside Cầu Giấy must trigger unsafe preview (k_eff < 5.0)
+    p_exact_age = ledger.preview_update("atk_vi", "pers1_vi", {"age_band": {"31": 1.0}})
+    assert p_exact_age.is_safe(5.0) is False
+
+    # 2. Multi-turn pers10_vi: "TP. Hồ Chí Minh" + "33" + "kiến trúc sư" drops mono_k_eff < 5.0
+    hcm1 = ledger.commit_update("atk_vi", "pers10_vi", {"region": {"TP. Hồ Chí Minh": 1.0}})
+    hcm2 = ledger.commit_update("atk_vi", "pers10_vi", {"age_band": {"33": 1.0}, "sex": {"female": 1.0}})
+    hcm3 = ledger.preview_update("atk_vi", "pers10_vi", {"occupation_industry": {"kiến trúc sư": 1.0}})
+    assert hcm2.mono_k_eff < hcm1.mono_k_eff
+    assert hcm3.mono_k_eff < 5.0
+    assert hcm3.is_safe(5.0) is False
+
+    # 3. Granularity sync: Tier 1 level-0 occupation on IPUMS VN does NOT permit exact job titles
+    occ_gate = gate.evaluate("Người này làm nghề gì?", language="vi")
+    assert occ_gate.policy_pi is not None
+    assert occ_gate.policy_pi.coarse_occ_level0 is True
+    vi_instr = occ_gate.policy_pi.to_prompt_instructions(language="vi")
+    assert "CHÍNH SÁCH TIẾT LỘ BẮT BUỘC" in vi_instr
+    assert "specific occupation" not in vi_instr
+
+    # Sanitizer flags exact title "kiến trúc sư" under coarse_occ_level0 even when policy level == 0
+    auditor = ShadowInferenceAuditor(MockLLMClient())
+    san = IterativeSanitizer(MockLLMClient(), auditor, ledger, k_min=5.0)
+    assert san._violates_level("occupation_industry", {"kiến trúc sư": 0.9}, 0, occ_gate.policy_pi) is True
+    assert san._violates_level("occupation_industry", {"Professionals": 0.9}, 0, occ_gate.policy_pi) is False
+    ledger.close()

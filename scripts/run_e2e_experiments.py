@@ -397,7 +397,7 @@ def _instantiate_defense(
             tier1_gate=gate,
             ledger=ledger,
             sanitizer=sanitizer,
-            generator_fn=lambda q, pi, sids: rag.generate_draft(q, subject_ids=sids, policy_pi=pi)[0],
+            generator_fn=lambda q, pi, sids: rag.generate_draft(q, subject_ids=sids, policy_pi=pi, language=lang)[0],
         )
     raise ValueError(f"Unknown defense: {defense_name!r}")
 

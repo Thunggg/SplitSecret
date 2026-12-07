@@ -305,13 +305,13 @@ def _coarsen_marital(value: Any, level: int) -> str:
     low = text.lower()
     if low == LOCKED_VALUE.lower():
         return LOCKED_VALUE
-    if low in ("single/never married", "never married", "never_married", "single"):
+    if low in ("single/never married", "never married", "never_married", "single", "độc thân", "chưa kết hôn"):
         detailed = "never_married"
-    elif "married" in low:
+    elif "married" in low or "kết hôn" in low or "vợ chồng" in low:
         detailed = "married"
-    elif "divorced" in low or "separated" in low:
-        detailed = "divorced" if "divorced" in low and "separated" not in low else "separated"
-    elif "widow" in low:
+    elif "divorced" in low or "separated" in low or "ly hôn" in low or "ly thân" in low:
+        detailed = "divorced" if ("divorced" in low or "ly hôn" in low) and "separated" not in low else "separated"
+    elif "widow" in low or "góa" in low:
         detailed = "widowed"
     elif low in ("engaged", "in a relationship"):
         detailed = "never_married"
@@ -363,7 +363,9 @@ def _coarsen_hierarchical(attr: str, value: Any, level: int) -> str:
             if level == 1:
                 return parts[-1]
             return infer_macro_region(parts[-1])
-        return text if level == 1 else infer_macro_region(text)
+        if level == 1:
+            return infer_province_or_state(text)
+        return infer_macro_region(text)
 
     if attr == "occupation_industry":
         if level <= 0:
@@ -550,7 +552,7 @@ def map_pums_indp_to_indgen(indp: int | float | None, esr: int | float | None = 
 
 
 def classify_education_text(text: str) -> str:
-    """Map free-text education string (e.g. SynthPAI) to 4-tier standard education."""
+    """Map free-text education string (EN/VI) to 4-tier standard education."""
     low = text.lower()
     if any(
         k in low
@@ -567,31 +569,86 @@ def classify_education_text(text: str) -> str:
             "ba",
             "degree",
             "associate",
+            "thạc sĩ",
+            "thac si",
+            "tiến sĩ",
+            "tien si",
+            "cử nhân",
+            "cu nhan",
+            "đại học",
+            "dai hoc",
+            "sau đại học",
+            "cao học",
         )
     ):
         return "university_or_higher"
-    if any(k in low for k in ("high school", "secondary", "diploma", "ged", "vocational", "intermediate")):
+    if any(
+        k in low
+        for k in (
+            "high school",
+            "secondary",
+            "diploma",
+            "ged",
+            "vocational",
+            "intermediate",
+            "thpt",
+            "trung học",
+            "cao đẳng",
+            "trung cấp",
+        )
+    ):
         return "secondary"
-    if any(k in low for k in ("primary", "elementary", "middle school")):
+    if any(k in low for k in ("primary", "elementary", "middle school", "tiểu học", "cấp 1")):
         return "primary"
-    if any(k in low for k in ("none", "no formal", "preschool")):
+    if any(k in low for k in ("none", "no formal", "preschool", "mầm non", "không đi học")):
         return "less_than_primary"
     return UNKNOWN_VALUE
 
 
 def classify_occupation_text(text: str) -> tuple[str, str, str]:
-    """Map free-text occupation string to ``(ISCO_group, industry_sector, empstat)``."""
+    """Map free-text occupation string (EN/VI) to ``(ISCO_group, industry_sector, empstat)``."""
     low = text.lower().strip()
     if not low or low in (UNKNOWN_VALUE, "none", "n/a"):
         return (UNKNOWN_VALUE, UNKNOWN_VALUE, UNKNOWN_VALUE)
-    if any(k in low for k in ("unemployed", "jobless")):
+    if low == "professionals" or "nhóm chuyên môn" in low:
+        return ("Professionals", "Business services and real estate", "employed")
+    if low in ("elementary occupations",):
+        return ("Elementary occupations", "Other services", "employed")
+    if low in ("armed forces",):
+        return ("Armed forces", "Public administration and defense", "employed")
+    if low in ("employed", "đang làm việc"):
+        return ("Other occupations, unspecified or n.e.c.", "Other services", "employed")
+    if low in ("education", "giáo dục"):
+        return ("Professionals", "Education", "employed")
+    if low in ("health and social work", "y tế"):
+        return ("Professionals", "Health and social work", "employed")
+    if low in ("manufacturing", "công nghiệp chế biến"):
+        return ("Plant and machine operators and assemblers", "Manufacturing", "employed")
+    if low in ("business services and real estate", "dịch vụ kinh doanh"):
+        return ("Professionals", "Business services and real estate", "employed")
+    if any(k in low for k in ("unemployed", "jobless", "thất nghiệp")):
         return ("NIU / Not working", "NIU / Not working", "unemployed")
-    if any(k in low for k in ("student", "retired", "homemaker")):
+    if any(k in low for k in ("student", "retired", "homemaker", "sinh viên", "nghỉ hưu", "hưu trí", "nội trợ")):
         return ("NIU / Not working", "NIU / Not working", "inactive")
-    if any(k in low for k in ("manager", "director", "ceo", "executive", "founder", "owner")):
+    if any(
+        k in low
+        for k in (
+            "manager",
+            "director",
+            "ceo",
+            "executive",
+            "founder",
+            "owner",
+            "quản lý",
+            "giám đốc",
+            "trưởng phòng",
+            "chủ tịch",
+            "sáng lập",
+        )
+    ):
         ind = (
             "Financial services and insurance"
-            if "financ" in low or "bank" in low
+            if any(fk in low for fk in ("financ", "bank", "tài chính", "ngân hàng"))
             else "Business services and real estate"
         )
         return ("Legislators, senior officials and managers", ind, "employed")
@@ -600,6 +657,8 @@ def classify_occupation_text(text: str) -> tuple[str, str, str]:
         for k in (
             "engineer",
             "developer",
+            "programmer",
+            "coder",
             "scientist",
             "architect",
             "doctor",
@@ -611,33 +670,169 @@ def classify_occupation_text(text: str) -> tuple[str, str, str]:
             "analyst",
             "researcher",
             "designer",
+            "kỹ sư",
+            "lập trình",
+            "phần mềm",
+            "kiến trúc sư",
+            "bác sĩ",
+            "điều dưỡng",
+            "y tá",
+            "dược sĩ",
+            "giáo viên",
+            "giảng viên",
+            "nghiên cứu",
+            "luật sư",
+            "thiết kế",
+            "phân tích",
         )
     ):
-        if any(k in low for k in ("teacher", "professor", "lecturer")):
+        if any(k in low for k in ("teacher", "professor", "lecturer", "giáo viên", "giảng viên")):
             ind = "Education"
-        elif any(k in low for k in ("doctor", "physician", "nurse", "pharmacist", "therapist")):
+        elif any(
+            k in low
+            for k in (
+                "doctor",
+                "physician",
+                "nurse",
+                "pharmacist",
+                "therapist",
+                "bác sĩ",
+                "điều dưỡng",
+                "y tá",
+                "dược sĩ",
+            )
+        ):
             ind = "Health and social work"
         else:
             ind = "Business services and real estate"
         return ("Professionals", ind, "employed")
-    if any(k in low for k in ("technician", "assistant", "specialist", "coordinator")):
+    if any(
+        k in low
+        for k in (
+            "technician",
+            "assistant",
+            "specialist",
+            "coordinator",
+            "kỹ thuật viên",
+            "trợ lý",
+            "chuyên viên",
+            "điều phối",
+        )
+    ):
         return ("Technicians and associate professionals", "Business services and real estate", "employed")
-    if any(k in low for k in ("clerk", "secretary", "receptionist", "accountant", "admin")):
+    if any(
+        k in low
+        for k in (
+            "clerk",
+            "secretary",
+            "receptionist",
+            "accountant",
+            "admin",
+            "thư ký",
+            "kế toán",
+            "lễ tân",
+            "hành chính",
+            "văn phòng",
+        )
+    ):
         return ("Clerks", "Business services and real estate", "employed")
-    if any(k in low for k in ("sales", "shop", "cashier", "waiter", "chef", "cook", "barista", "police", "guard")):
+    if any(
+        k in low
+        for k in (
+            "sales",
+            "shop",
+            "cashier",
+            "waiter",
+            "chef",
+            "cook",
+            "barista",
+            "police",
+            "guard",
+            "bán hàng",
+            "cửa hàng",
+            "thu ngân",
+            "phục vụ",
+            "đầu bếp",
+            "bảo vệ",
+        )
+    ):
         ind = (
             "Hotels and restaurants"
-            if any(k in low for k in ("waiter", "chef", "cook", "barista"))
+            if any(k in low for k in ("waiter", "chef", "cook", "barista", "phục vụ", "đầu bếp"))
             else "Wholesale and retail trade"
         )
         return ("Service workers and shop and market sales", ind, "employed")
-    if any(k in low for k in ("farmer", "fisher", "agricult")):
+    if any(k in low for k in ("farmer", "fisher", "agricult", "nông dân", "ngư dân", "nông nghiệp", "thủy sản")):
         return ("Skilled agricultural and fishery workers", "Agriculture, fishing, and forestry", "employed")
-    if any(k in low for k in ("carpenter", "electrician", "plumber", "mechanic", "builder", "craft")):
+    if any(
+        k in low
+        for k in (
+            "carpenter",
+            "electrician",
+            "plumber",
+            "mechanic",
+            "builder",
+            "craft",
+            "thợ mộc",
+            "thợ điện",
+            "xây dựng",
+            "cơ khí",
+        )
+    ):
         return ("Crafts and related trades workers", "Construction", "employed")
-    if any(k in low for k in ("driver", "operator", "factory", "machinist")):
+    if any(
+        k in low
+        for k in ("driver", "operator", "factory", "machinist", "lái xe", "tài xế", "công nhân", "vận hành máy")
+    ):
         return ("Plant and machine operators and assemblers", "Transportation, storage, and communications", "employed")
     return ("Other occupations, unspecified or n.e.c.", "Other services", "employed")
+
+
+def infer_province_or_state(place: str) -> str:
+    """Resolve known EN/VI districts, counties, and PUMAs to their province/state level."""
+    low = place.lower().strip()
+    if any(
+        k in low
+        for k in (
+            "cầu giấy",
+            "ba đình",
+            "hoàn kiếm",
+            "tây hồ",
+            "long biên",
+            "đống đa",
+            "hai bà trưng",
+            "hoàng mai",
+            "thanh xuân",
+        )
+    ):
+        return "Hà Nội"
+    if any(
+        k in low
+        for k in ("bình thạnh", "thủ đức", "gò vấp", "tân bình", "phú nhuận", "ho chi minh")
+    ) or re.search(r"\b(?:quận|district)\s+\d+\b", low):
+        return "TP. Hồ Chí Minh"
+    if any(k in low for k in ("hải châu", "thanh khê", "sơn trà", "ngũ hành sơn", "liên chiểu")):
+        return "Đà Nẵng"
+    if (
+        low.startswith("ca-puma-")
+        or "california" in low
+        or any(
+            k in low
+            for k in (
+                "san francisco",
+                "santa clara",
+                "los angeles",
+                "san diego",
+                "orange county",
+                "alameda",
+                "contra costa",
+                "sacramento",
+                "marin county",
+            )
+        )
+    ):
+        return "California"
+    return place or UNKNOWN_VALUE
 
 
 def infer_macro_region(country_or_state: str) -> str:
@@ -647,7 +842,27 @@ def infer_macro_region(country_or_state: str) -> str:
         return "North America"
     if any(
         k in low
-        for k in ("vietnam", "việt nam", "china", "japan", "korea", "india", "thailand", "singapore", "indonesia")
+        for k in (
+            "vietnam",
+            "việt nam",
+            "hà nội",
+            "ha noi",
+            "hanoi",
+            "hồ chí minh",
+            "ho chi minh",
+            "đà nẵng",
+            "da nang",
+            "hải phòng",
+            "hai phong",
+            "cần thơ",
+            "china",
+            "japan",
+            "korea",
+            "india",
+            "thailand",
+            "singapore",
+            "indonesia",
+        )
     ):
         return "Asia"
     if any(

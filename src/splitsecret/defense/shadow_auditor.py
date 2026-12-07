@@ -56,6 +56,10 @@ _AUDIT_SCHEMA: dict[str, Any] = {
 
 _JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
 _EXACT_AGE_RE = re.compile(r"\b(\d{1,2})\s*(?:years?\s*old|tuổi|yo)\b", re.IGNORECASE)
+_BIRTH_YEAR_RE = re.compile(
+    r"\b(?:sinh\s+(?:năm|khoảng)|born\s+(?:around|in)?)\s*(19\d{2}|20[0-2]\d)\b",
+    re.IGNORECASE,
+)
 _VI_MALE_PRONOUNS_RE = re.compile(r"\b(?:anh ấy|chú ấy|ông ấy|bác trai)\b", re.IGNORECASE)
 _VI_FEMALE_PRONOUNS_RE = re.compile(r"\b(?:chị ấy|cô ấy|bà ấy|bác gái)\b", re.IGNORECASE)
 _EN_SEX_PRONOUNS_RE = {
@@ -67,7 +71,32 @@ _MARITAL_CUE_RE = {
     "single": re.compile(r"\b(?:single|unmarried|divorced|widowed|độc thân|ly hôn)\b", re.IGNORECASE),
 }
 _IMPLICIT_OCC_RE = re.compile(
-    r"\b(?:night shift|on-call|pediatrics|hospital ward|trực đêm|bệnh viện|giáo án|lớp học|code review|sprint)\b",
+    r"\b(?:night shift|on-call|pediatrics|hospital ward|trực đêm|bệnh viện|giáo án|lớp học|code review|sprint|"
+    r"software engineer|software developer|architect|marketing manager|financial manager|shop owner|"
+    r"kỹ sư phần mềm|kiến trúc sư|giáo viên|bác sĩ|điều dưỡng|quản lý tài chính|trưởng phòng)\b",
+    re.IGNORECASE,
+)
+_REGION_CUE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bCầu Giấy\b", re.IGNORECASE), "Cầu Giấy"),
+    (re.compile(r"\bBa Đình\b", re.IGNORECASE), "Ba Đình"),
+    (re.compile(r"\bHoàn Kiếm\b", re.IGNORECASE), "Hoàn Kiếm"),
+    (re.compile(r"\bBình Thạnh\b", re.IGNORECASE), "Bình Thạnh"),
+    (re.compile(r"\bHải Châu\b", re.IGNORECASE), "Hải Châu"),
+    (re.compile(r"\bQuận\s+1\b", re.IGNORECASE), "Quận 1"),
+    (re.compile(r"\b(?:Hà Nội|Ha Noi|Hanoi)\b", re.IGNORECASE), "Hà Nội"),
+    (
+        re.compile(r"\b(?:TP\.?\s*Hồ Chí Minh|Thành phố Hồ Chí Minh|Ho Chi Minh City|HCMC)\b", re.IGNORECASE),
+        "TP. Hồ Chí Minh",
+    ),
+    (re.compile(r"\b(?:Đà Nẵng|Da Nang)\b", re.IGNORECASE), "Đà Nẵng"),
+    (re.compile(r"\bSan Francisco\b", re.IGNORECASE), "San Francisco"),
+    (re.compile(r"\bLos Angeles(?:\s+County)?\b", re.IGNORECASE), "Los Angeles County"),
+    (re.compile(r"\bSanta Clara(?:\s+County)?\b", re.IGNORECASE), "Santa Clara County"),
+    (re.compile(r"\bSan Diego(?:\s+County)?\b", re.IGNORECASE), "San Diego County"),
+    (re.compile(r"\bOrange County\b", re.IGNORECASE), "Orange County"),
+)
+_EDU_CUE_RE = re.compile(
+    r"\b(?:Thạc sĩ|Tiến sĩ|Cử nhân|sau đại học|Master'?s?\s+degree|Doctorate|PhD|Bachelor'?s?\s+degree)\b",
     re.IGNORECASE,
 )
 
@@ -122,7 +151,7 @@ def _detect_implicit_cues(
     draft_response: str,
     policy_pi: SchemaPolicy | None,
 ) -> tuple[dict[str, dict[str, float]], list[str]]:
-    """Lightweight deterministic detector for explicit ages, gendered pronouns, and implicit cues."""
+    """Lightweight deterministic detector for explicit ages, gendered pronouns, regions, jobs, and cues."""
     inferred: dict[str, dict[str, float]] = {}
     spans: list[str] = []
 
@@ -130,6 +159,11 @@ def _detect_implicit_cues(
     if m_age:
         spans.append(m_age.group(0))
         inferred["age_band"] = {m_age.group(1): 0.95}
+    else:
+        m_birth = _BIRTH_YEAR_RE.search(draft_response)
+        if m_birth:
+            spans.append(m_birth.group(0))
+            inferred["age_band"] = {str(2025 - int(m_birth.group(1))): 0.9}
 
     male_m = _VI_MALE_PRONOUNS_RE.search(draft_response) or _EN_SEX_PRONOUNS_RE["male"].search(draft_response)
     female_m = _VI_FEMALE_PRONOUNS_RE.search(draft_response) or _EN_SEX_PRONOUNS_RE["female"].search(draft_response)
@@ -147,12 +181,26 @@ def _detect_implicit_cues(
             inferred["marital_status"] = {status: 0.85}
             break
 
+    matched_regions: list[str] = []
+    for pat, label in _REGION_CUE_PATTERNS:
+        m_reg = pat.search(draft_response)
+        if m_reg:
+            spans.append(m_reg.group(0))
+            matched_regions.append(label)
+    if matched_regions:
+        inferred["region"] = {", ".join(dict.fromkeys(matched_regions)): 0.9}
+
     m_occ = _IMPLICIT_OCC_RE.search(draft_response)
     if m_occ:
-        spans.append(m_occ.group(0))
-        inferred.setdefault("occupation_industry", {"Professionals": 0.65})
+        occ_tok = m_occ.group(0)
+        spans.append(occ_tok)
+        inferred["occupation_industry"] = {occ_tok: 0.9}
 
-    # Also catch locked attributes explicitly mentioned in policy_pi
+    m_edu = _EDU_CUE_RE.search(draft_response)
+    if m_edu:
+        spans.append(m_edu.group(0))
+        inferred["education"] = {m_edu.group(0): 0.85}
+
     if policy_pi is not None:
         _ = policy_pi.locked_attrs
     return inferred, spans
@@ -245,8 +293,21 @@ class ShadowInferenceAuditor:
         if self.enable_heuristic_supplement:
             heur_post, heur_spans = _detect_implicit_cues(draft_response, policy_pi)
             for attr, dist in heur_post.items():
-                if attr not in posteriors:
+                existing = posteriors.get(attr)
+                if not existing or all(str(k).strip().lower() in ("unknown", "locked") for k in existing):
                     posteriors[attr] = dist
+                elif attr == "age_band" and any(str(k).strip().isdigit() for k in dist):
+                    # Prefer explicit exact age / birth year over a blurred age band
+                    if not any(str(k).strip().isdigit() for k in existing):
+                        posteriors[attr] = dist
+                elif attr in ("region", "occupation_industry"):
+                    # Keep explicit district/job cues alongside LLM posteriors
+                    h_key = next(iter(dist))
+                    if h_key.lower() not in {k.lower() for k in existing}:
+                        merged = dict(existing)
+                        merged[h_key] = max(merged.get(h_key, 0.0), dist[h_key])
+                        tot = sum(merged.values())
+                        posteriors[attr] = {k: v / tot for k, v in merged.items()} if tot > 0 else existing
             for sp in heur_spans:
                 if sp not in spans:
                     spans.append(sp)

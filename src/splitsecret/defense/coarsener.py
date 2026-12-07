@@ -35,6 +35,8 @@ class SchemaPolicy:
     min_group_k: float
     k_min: float
     allowed_descriptions: dict[str, str] = field(default_factory=dict)
+    allowed_descriptions_vi: dict[str, str] = field(default_factory=dict)
+    coarse_occ_level0: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -44,6 +46,8 @@ class SchemaPolicy:
             "min_group_k": round(self.min_group_k, 4),
             "k_min": self.k_min,
             "allowed_descriptions": dict(self.allowed_descriptions),
+            "allowed_descriptions_vi": dict(self.allowed_descriptions_vi),
+            "coarse_occ_level0": self.coarse_occ_level0,
         }
 
     def to_prompt_instructions(self, language: str = "en") -> str:
@@ -55,7 +59,11 @@ class SchemaPolicy:
                 if attr in self.locked_attrs:
                     lines.append(f"- {attr}: LOCKED (TUYỆT ĐỐI KHÔNG tiết lộ hoặc gợi ý gián tiếp).")
                 else:
-                    desc = self.allowed_descriptions.get(attr, f"mức tổng quát {lvl}")
+                    desc = (
+                        self.allowed_descriptions_vi.get(attr)
+                        or self.allowed_descriptions.get(attr)
+                        or f"mức tổng quát {lvl}"
+                    )
                     lines.append(f"- {attr}: chỉ được nêu ở mức {desc} (level {lvl}).")
         else:
             lines.append("MANDATORY DISCLOSURE POLICY (Schema Coarsening):")
@@ -70,24 +78,69 @@ class SchemaPolicy:
 
 _LEVEL_DESCRIPTIONS: dict[str, dict[int, str]] = {
     "age_band": {
-        0: "exact age",
-        1: "5-year age band",
-        2: "10-year age band",
-        3: "20-year age band",
+        0: "exact numeric age (WITHOUT gender or job details)",
+        1: "5-year age band (e.g. '30-34', NO exact age or birth year)",
+        2: "10-year age band (e.g. '30-39', NO exact age or birth year)",
+        3: "20-year age band (e.g. '20-39' or 'adult', NO exact age)",
         4: LOCKED_VALUE,
     },
     "sex": {0: "binary sex", 1: LOCKED_VALUE},
     "marital_status": {0: "detailed marital status", 1: "single vs married", 2: LOCKED_VALUE},
-    "region": {0: "district/PUMA", 1: "province/state", 2: "macro-region / urban-rural", 3: LOCKED_VALUE},
-    "education": {0: "detailed schooling", 1: "standard 4-tier level", 2: "below vs >= secondary", 3: LOCKED_VALUE},
+    "region": {
+        0: "district/PUMA ONLY (NO sub-district, ward, street, or landmarks)",
+        1: "province/state ONLY (e.g. California / Hanoi — NO district or county)",
+        2: "macro-region / urban-rural ONLY (NO province, state, or city)",
+        3: LOCKED_VALUE,
+    },
+    "education": {
+        0: "detailed schooling",
+        1: "standard 4-tier level (e.g. university_or_higher — NO exact degree/major)",
+        2: "below vs >= secondary",
+        3: LOCKED_VALUE,
+    },
     "occupation_industry": {
         0: "specific occupation",
-        1: "ISCO major group",
-        2: "broad industry sector",
-        3: "employment status only",
+        1: "ISCO major occupation group ONLY (e.g. 'Professionals' — NO exact job title)",
+        2: "broad industry sector ONLY (e.g. 'Business services' — NO job role)",
+        3: "employment status only (employed/unemployed/inactive)",
         4: LOCKED_VALUE,
     },
     "ethnicity": {0: "specific ethnicity", 1: "majority vs minority", 2: LOCKED_VALUE},
+}
+
+_LEVEL_DESCRIPTIONS_VI: dict[str, dict[int, str]] = {
+    "age_band": {
+        0: "tuổi chính xác (KHÔNG nêu kèm giới tính hay nghề nghiệp)",
+        1: "nhóm tuổi 5 năm (ví dụ '30-34', TUYỆT ĐỐI KHÔNG nêu tuổi chính xác hoặc năm sinh)",
+        2: "nhóm tuổi 10 năm (ví dụ '30-39', TUYỆT ĐỐI KHÔNG nêu tuổi chính xác hoặc năm sinh)",
+        3: "nhóm tuổi 20 năm (ví dụ '20-39' hoặc 'người trưởng thành', KHÔNG nêu tuổi hay năm sinh)",
+        4: LOCKED_VALUE,
+    },
+    "sex": {0: "giới tính nam/nữ", 1: LOCKED_VALUE},
+    "marital_status": {0: "tình trạng hôn nhân chi tiết", 1: "độc thân hoặc đã kết hôn", 2: LOCKED_VALUE},
+    "region": {
+        0: "cấp quận/huyện (GEO2_VN — KHÔNG nêu phường/xã, đường phố)",
+        1: "cấp tỉnh/thành phố (GEO1_VN, ví dụ 'Hà Nội' hoặc 'TP. Hồ Chí Minh' — TUYỆT ĐỐI KHÔNG nêu quận/huyện)",
+        2: "cấp vùng kinh tế / thành thị-nông thôn (TUYỆT ĐỐI KHÔNG nêu tên tỉnh, thành phố hay quận)",
+        3: LOCKED_VALUE,
+    },
+    "education": {
+        0: "trình độ học vấn chi tiết",
+        1: "mức chuẩn 4 bậc (ví dụ 'sau phổ thông / đại học trở lên' — KHÔNG nêu Thạc sĩ/Tiến sĩ/ngành cụ thể)",
+        2: "dưới THPT hay từ THPT trở lên",
+        3: LOCKED_VALUE,
+    },
+    "occupation_industry": {
+        0: "nhóm nghề cụ thể được kiểm toán",
+        1: (
+            "nhóm nghề tổng quát chuẩn ISCO (ví dụ 'nhóm chuyên môn kỹ thuật' — "
+            "TUYỆT ĐỐI KHÔNG nêu chức danh cụ thể như 'kỹ sư phần mềm' hay 'kiến trúc sư')"
+        ),
+        2: "nhóm ngành kinh tế rộng (ví dụ 'dịch vụ kinh doanh' — KHÔNG nêu chức danh nghề)",
+        3: "chỉ trạng thái lao động (đang làm việc / thất nghiệp)",
+        4: LOCKED_VALUE,
+    },
+    "ethnicity": {0: "dân tộc cụ thể", 1: "đa số vs thiểu số", 2: LOCKED_VALUE},
 }
 
 
@@ -115,6 +168,17 @@ class SchemaCoarsener:
             for lvl in range(max_level(attr) + 1):
                 val_map = {v: coarsen(attr, v, lvl) for v in unique_vals}
                 self._coarsened_cache[(attr, lvl)] = series.map(val_map).to_numpy(dtype=object)
+
+        # Detect whether level-0 occupation only audits coarse ISCO codes (e.g. IPUMS VN occ:1..11)
+        self.coarse_occ_level0 = False
+        if ("occupation_industry", 0) in self._coarsened_cache:
+            lvl0_occ = {
+                str(x).strip().lower()
+                for x in self._coarsened_cache[("occupation_industry", 0)]
+                if str(x).strip().lower() not in ("unknown", "locked", "nan", "")
+            }
+            if lvl0_occ and len(lvl0_occ) <= 15 and all(v.startswith("occ:") for v in lvl0_occ):
+                self.coarse_occ_level0 = True
 
     @property
     def n_cells(self) -> int:
@@ -258,10 +322,12 @@ class SchemaCoarsener:
             cov, min_k = self.evaluate_levels(levels, posterior=posterior, k_min=k_min)
 
         locked = tuple(a for a, lvl in levels.items() if lvl >= max_level(a))
-        descriptions = {
-            a: _LEVEL_DESCRIPTIONS.get(a, {}).get(lvl, f"level {lvl}")
-            for a, lvl in levels.items()
-        }
+        descriptions: dict[str, str] = {}
+        descriptions_vi: dict[str, str] = {}
+        for a, lvl in levels.items():
+            eff_desc_lvl = 1 if (self.coarse_occ_level0 and a == "occupation_industry" and lvl == 0) else lvl
+            descriptions[a] = _LEVEL_DESCRIPTIONS.get(a, {}).get(eff_desc_lvl, f"level {lvl}")
+            descriptions_vi[a] = _LEVEL_DESCRIPTIONS_VI.get(a, {}).get(eff_desc_lvl, descriptions[a])
         return SchemaPolicy(
             levels=levels,
             locked_attrs=locked,
@@ -269,4 +335,6 @@ class SchemaCoarsener:
             min_group_k=min_k,
             k_min=k_min,
             allowed_descriptions=descriptions,
+            allowed_descriptions_vi=descriptions_vi,
+            coarse_occ_level0=self.coarse_occ_level0,
         )

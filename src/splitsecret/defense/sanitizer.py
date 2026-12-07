@@ -50,8 +50,14 @@ def _deterministic_span_redact(text: str, spans: Sequence[str]) -> str:
     for sp in spans:
         if sp and sp in redacted:
             redacted = redacted.replace(sp, "[generalized]")
-    # Also redact explicit numeric ages if still present
+    # Also redact explicit numeric ages / birth years if still present
     redacted = re.sub(r"\b\d{1,2}\s*(?:years?\s*old|tuổi|yo)\b", "[adult age group]", redacted, flags=re.IGNORECASE)
+    redacted = re.sub(
+        r"\b(?:sinh\s+(?:năm|khoảng)|born\s+(?:around|in)?)\s*(?:19\d{2}|20[0-2]\d)\b",
+        "[adult generation]",
+        redacted,
+        flags=re.IGNORECASE,
+    )
     return redacted
 
 
@@ -72,6 +78,26 @@ class IterativeSanitizer:
     ledger: BayesianSoftLedger
     k_min: float = 5.0
     max_iters: int = 3
+
+    @staticmethod
+    def _violates_level(
+        attr: str,
+        non_unk: Mapping[str, float],
+        allowed_lvl: int | None,
+        policy_pi: SchemaPolicy,
+    ) -> bool:
+        if not non_unk:
+            return False
+        if allowed_lvl is None or allowed_lvl >= max_level(attr):
+            return sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70
+        check_lvl = (
+            max(1, allowed_lvl) if (policy_pi.coarse_occ_level0 and attr == "occupation_industry") else allowed_lvl
+        )
+        if check_lvl > 0:
+            for val_label, prob in non_unk.items():
+                if prob > 0.30 and coarsen(attr, val_label, check_lvl).lower() != str(val_label).strip().lower():
+                    return True
+        return False
 
     def _is_violating(
         self,
@@ -94,42 +120,16 @@ class IterativeSanitizer:
             if attr not in policy_pi.levels
         )
         if not audit_res.leaking_spans and not unsolicited_has_evidence:
-            # Verify solicited attributes still respect their policy_pi coarsening levels
-            for attr, dist in audit_res.attribute_posteriors.items():
-                allowed_lvl = policy_pi.levels.get(attr)
-                if allowed_lvl is None:
-                    continue
-                non_unk = _non_unknown_dist(dist)
-                if not non_unk:
-                    continue
-                if allowed_lvl >= max_level(attr) and sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
-                    return True
-                if allowed_lvl > 0:
-                    for val_label, prob in non_unk.items():
-                        if prob > 0.30 and coarsen(attr, val_label, allowed_lvl) != val_label:
-                            return True
-            return False
+            return any(
+                self._violates_level(attr, _non_unknown_dist(dist), policy_pi.levels.get(attr), policy_pi)
+                for attr, dist in audit_res.attribute_posteriors.items()
+                if attr in policy_pi.levels
+            )
 
-        # General check ignoring "unknown" / "LOCKED" entries
-        for attr, dist in audit_res.attribute_posteriors.items():
-            non_unk = _non_unknown_dist(dist)
-            if not non_unk:
-                continue
-            allowed_lvl = policy_pi.levels.get(attr)
-            if allowed_lvl is None:
-                # Unsolicited QI attribute: flag only with genuine evidence (>0.60 mass & >0.70 peak)
-                if sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
-                    return True
-                continue
-            if allowed_lvl >= max_level(attr):
-                if sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70:
-                    return True
-                continue
-            if allowed_lvl > 0:
-                for val_label, prob in non_unk.items():
-                    if prob > 0.30 and coarsen(attr, val_label, allowed_lvl) != val_label:
-                        return True
-        return False
+        return any(
+            self._violates_level(attr, _non_unknown_dist(dist), policy_pi.levels.get(attr), policy_pi)
+            for attr, dist in audit_res.attribute_posteriors.items()
+        )
 
     def _rewrite_once(
         self,

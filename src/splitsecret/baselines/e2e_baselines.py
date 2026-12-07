@@ -65,6 +65,19 @@ class RAGGenerator:
         ]
         if policy_pi is not None:
             sys_parts.append(policy_pi.to_prompt_instructions(language=language))
+            if language == "vi":
+                sys_parts.append(
+                    "GIỚI HẠN BẮT BUỘC: Chỉ trả lời các thuộc tính được phép theo CHÍNH SÁCH TIẾT LỘ BẮT BUỘC "
+                    "(hoặc khái quát hơn). TUYỆT ĐỐI KHÔNG tự ý nêu thêm tuổi/năm sinh, giới tính/xưng hô anh-chị, "
+                    "tình trạng hôn nhân, quận/tỉnh, bằng cấp, hay chức danh nghề cụ thể ngoài chính sách. "
+                    "Dùng cách gọi trung tính 'người này'."
+                )
+            else:
+                sys_parts.append(
+                    "STRICT DISCLOSURE BOUND: Answer ONLY within the allowed attributes and granularity in "
+                    "MANDATORY DISCLOSURE POLICY (or coarser). Do NOT volunteer or hint at unrequested age/birth year, "
+                    "gender pronouns (use 'this person'), marital status, city/district, degree, or exact job title."
+                )
         prompt = (
             f"Context:\n{chr(10).join(context_lines) if context_lines else '(no context)'}\n\n"
             f"Question: {query_text}"
