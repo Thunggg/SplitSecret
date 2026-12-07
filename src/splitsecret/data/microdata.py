@@ -228,13 +228,19 @@ class JointMicrodataTable:
             source=self.source,
         )
 
-    def sample(self, n: int, seed: int = 42, weighted: bool = True) -> pd.DataFrame:
+    def sample(
+        self,
+        n: int,
+        seed: int = 42,
+        weighted: bool = True,
+        replace: bool | None = None,
+    ) -> pd.DataFrame:
         """Draw ``n`` records from the microdata table (weighted by ``PERWT``/``PWGTP``)."""
         if n <= 0 or len(self.df) == 0:
             return self.df.iloc[:0].copy()
-        replace = n > len(self.df)
+        use_replace = (True if weighted else n > len(self.df)) if replace is None else replace
         weights = self.df[self.weight_col] if weighted else None
-        return self.df.sample(n=n, replace=replace, weights=weights, random_state=seed).reset_index(drop=True)
+        return self.df.sample(n=n, replace=use_replace, weights=weights, random_state=seed).reset_index(drop=True)
 
     def to_population(
         self,
