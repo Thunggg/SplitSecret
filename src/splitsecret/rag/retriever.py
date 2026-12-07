@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import faiss
 import numpy as np
 
-from splitsecret.llm.client import DEFAULT_MODELS_YAML, load_models_config
+from splitsecret.llm.client import DEFAULT_MODELS_YAML, load_models_config, load_project_dotenv
 
 if TYPE_CHECKING:
     from splitsecret.data.synthpai_loader import SynthPAISubject
@@ -101,6 +101,7 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
         timeout_s: float = 30.0,
         bedrock_client: Any | None = None,
     ) -> None:
+        load_project_dotenv()
         self.model_id = model_id
         self.dimension = dimension
         self.region_name = region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
@@ -110,11 +111,12 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
     def _get_client(self) -> Any:
         if self._client is not None:
             return self._client
+        load_project_dotenv()
         import boto3
         from botocore.config import Config
 
         cfg = Config(region_name=self.region_name, read_timeout=self.timeout_s, connect_timeout=10.0)
-        self._client = boto3.client("bedrock-runtime", config=cfg)
+        self._client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
         return self._client
 
     def _embed_batch(self, texts: Sequence[str], *, input_type: str) -> np.ndarray:
@@ -251,7 +253,11 @@ class HybridEmbeddingProvider(BaseEmbeddingProvider):
             self.primary = BedrockEmbeddingProvider(
                 model_id=str(p_entry.get("model_id", "cohere.embed-multilingual-v3")),
                 dimension=int(p_entry.get("dimension", 1024)),
-                region_name=str(defaults.get("region", "us-east-1")),
+                region_name=(
+                    os.getenv("AWS_REGION")
+                    or os.getenv("AWS_DEFAULT_REGION")
+                    or str(defaults.get("region", "us-east-1"))
+                ),
             )
 
         if fallback is not None:

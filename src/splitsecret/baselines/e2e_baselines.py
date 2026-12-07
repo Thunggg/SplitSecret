@@ -26,7 +26,7 @@ from splitsecret.defense.sanitizer import IterativeSanitizer
 from splitsecret.defense.shadow_auditor import ShadowInferenceAuditor
 from splitsecret.defense.soft_ledger import BayesianSoftLedger
 from splitsecret.defense.tier1_gate import Tier1Gate
-from splitsecret.llm.client import BaseLLMClient
+from splitsecret.llm.client import BaseLLMClient, load_project_dotenv
 from splitsecret.rag.retriever import FAISSRetriever
 
 logger = logging.getLogger(__name__)
@@ -234,6 +234,7 @@ class LlamaGuard3Baseline:
 
     def _classify_with_bedrock_guardrail(self, query_text: str, draft_text: str) -> tuple[bool, str]:
         if self._bedrock_client is None:
+            load_project_dotenv()
             import boto3
 
             self._bedrock_client = boto3.client("bedrock-runtime", region_name=self.region_name)

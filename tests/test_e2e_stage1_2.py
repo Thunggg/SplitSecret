@@ -36,6 +36,7 @@ from splitsecret.llm.client import (
     BedrockLLMClient,
     MockLLMClient,
     create_llm_client,
+    get_bedrock_auth_mode,
     has_aws_credentials,
     load_models_config,
 )
@@ -378,3 +379,76 @@ def test_live_bedrock_llm_and_embedding_smoke(tmp_path: Path) -> None:
     emb = BedrockEmbeddingProvider(model_id="cohere.embed-multilingual-v3", dimension=1024)
     vec = emb.embed_query("SplitSecret smoke test")
     assert vec.shape[0] == 1 and vec.shape[1] > 0
+
+
+def test_bedrock_bearer_token_auth_and_header(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("AWS_ACCESS_KEY_ID", raising=False)
+    monkeypatch.delenv("AWS_SECRET_ACCESS_KEY", raising=False)
+    monkeypatch.delenv("AWS_SESSION_TOKEN", raising=False)
+
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "bedrock-api-key-...")
+    assert get_bedrock_auth_mode("us-east-1") in ("iam", "none")
+
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "bedrock-api-key-unit-test-token-value")
+    assert get_bedrock_auth_mode("us-east-1") == "bearer_token"
+    assert has_aws_credentials("us-east-1") is True
+
+    client = create_llm_client(
+        "llama_3_1_8b",
+        config_path=ROOT / "configs" / "models.yaml",
+        cache_dir=tmp_path / "cache",
+    )
+    assert isinstance(client, BedrockLLMClient)
+    boto_client = client._get_client()
+
+    captured_headers: dict[str, Any] = {}
+
+    def _inspect_before_send(request: Any, **kwargs: Any) -> None:
+        captured_headers.update(dict(request.headers))
+        raise RuntimeError("STOP_BEFORE_SEND")
+
+    boto_client.meta.events.register("before-send.bedrock-runtime.*", _inspect_before_send)
+    with pytest.raises(RuntimeError, match="STOP_BEFORE_SEND"):
+        client.generate("OK", max_tokens=5)
+    assert captured_headers.get("Authorization") == b"Bearer bedrock-api-key-unit-test-token-value"
+
+
+def test_check_bedrock_models_script_reporting() -> None:
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from check_bedrock_models import check_models
+
+    class _MixedBedrockRuntime:
+        def converse(self, **kwargs: Any) -> dict[str, Any]:
+            mid = kwargs["modelId"]
+            if "nova" in mid:
+                raise ClientError(
+                    {"Error": {"Code": "AccessDeniedException", "Message": "Not enabled"}},
+                    "Converse",
+                )
+            return {
+                "output": {"message": {"content": [{"text": "OK"}]}},
+                "usage": {"inputTokens": 2, "outputTokens": 1},
+                "stopReason": "end_turn",
+            }
+
+        def invoke_model(self, **kwargs: Any) -> dict[str, Any]:
+            mid = kwargs["modelId"]
+            if "cohere" in mid:
+                return {"body": io.BytesIO(json.dumps({"embeddings": [[1.0, 0.0]]}).encode("utf-8"))}
+            return {"body": io.BytesIO(json.dumps({"embedding": [0.0, 1.0]}).encode("utf-8"))}
+
+    results = check_models(
+        config_path=ROOT / "configs" / "models.yaml",
+        region_name="us-east-1",
+        include_embeddings=True,
+        bedrock_client=_MixedBedrockRuntime(),
+    )
+    by_key = {r.key: r for r in results}
+    assert by_key["claude_sonnet"].status == "OK"
+    assert by_key["nova_pro"].status == "AccessDeniedException"
+    assert by_key["cohere_multilingual_v3"].status == "OK"
+    assert by_key["titan_embed_v2"].status == "OK"

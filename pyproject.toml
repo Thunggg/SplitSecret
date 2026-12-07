@@ -23,7 +23,7 @@ stats = ["scipy>=1.11"]
 # End-to-end extensions (outside the draft's experiments). Not needed for any test.
 gpu = ["torch>=2.2", "transformers>=4.44"]
 api = ["openai>=1.40", "anthropic>=0.34"]
-e2e = ["boto3>=1.35", "faiss-cpu>=1.8", "python-dotenv>=1.0"]
+e2e = ["boto3>=1.44.19", "botocore>=1.44.19", "faiss-cpu>=1.8", "python-dotenv>=1.0"]
 
 [project.scripts]
 splitsecret = "splitsecret.cli:main"

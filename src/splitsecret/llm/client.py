@@ -13,7 +13,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 
@@ -24,7 +24,27 @@ except ImportError:  # pragma: no cover - optional at runtime if env already set
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODELS_YAML = Path(__file__).resolve().parents[3] / "configs" / "models.yaml"
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_MODELS_YAML = PROJECT_ROOT / "configs" / "models.yaml"
+
+
+def load_project_dotenv() -> None:
+    """Load ``.env`` from project root (or cwd) without overriding existing environment variables."""
+    if load_dotenv is None:
+        return
+    env_file = PROJECT_ROOT / ".env"
+    try:
+        if env_file.exists():
+            load_dotenv(dotenv_path=env_file, override=False)
+        else:
+            load_dotenv(override=False)
+    except Exception:
+        pass
+
+
+def _is_valid_bearer_token(token: str | None) -> bool:
+    cleaned = (token or "").strip()
+    return bool(cleaned) and not cleaned.endswith("...")
 
 _RETRYABLE_ERROR_CODES = frozenset(
     {
@@ -78,8 +98,7 @@ class LLMResponse:
 
 def load_models_config(config_path: Path | None = None) -> dict[str, Any]:
     """Load ``configs/models.yaml`` and return raw YAML dictionary."""
-    if load_dotenv is not None:
-        load_dotenv(override=False)
+    load_project_dotenv()
     path = Path(config_path) if config_path is not None else DEFAULT_MODELS_YAML
     if not path.exists():
         raise FileNotFoundError(f"Models config not found: {path}")
@@ -121,21 +140,29 @@ def resolve_model_spec(
     return ModelSpec(key=key, backend=backend, model_id=key, display_name=key), defaults
 
 
-def has_aws_credentials(region_name: str | None = None) -> bool:
-    """Return True if boto3 can resolve valid AWS credentials from env/IAM/profile."""
-    if load_dotenv is not None:
-        load_dotenv(override=False)
+def get_bedrock_auth_mode(region_name: str | None = None) -> Literal["bearer_token", "iam", "none"]:
+    """Detect whether AWS Bedrock will authenticate via Bearer token, IAM, or neither."""
+    load_project_dotenv()
+    if _is_valid_bearer_token(os.getenv("AWS_BEARER_TOKEN_BEDROCK")):
+        return "bearer_token"
     try:
         import boto3
 
         session = boto3.Session(region_name=region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION"))
         creds = session.get_credentials()
         if creds is None:
-            return False
+            return "none"
         frozen = creds.get_frozen_credentials()
-        return bool(frozen.access_key and frozen.secret_key)
+        if frozen.access_key and frozen.secret_key:
+            return "iam"
     except Exception:
-        return False
+        pass
+    return "none"
+
+
+def has_aws_credentials(region_name: str | None = None) -> bool:
+    """Return True if ``AWS_BEARER_TOKEN_BEDROCK`` or AWS IAM credentials are available."""
+    return get_bedrock_auth_mode(region_name=region_name) != "none"
 
 
 def _compute_prompt_hash(payload: dict[str, Any]) -> str:
@@ -356,8 +383,7 @@ class BedrockLLMClient(BaseLLMClient):
             default_temperature=default_temperature,
             default_max_tokens=default_max_tokens,
         )
-        if load_dotenv is not None:
-            load_dotenv(override=False)
+        load_project_dotenv()
         self.region_name = region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
         self.timeout_s = float(timeout_s)
         self.max_retries = int(max_retries)
@@ -368,16 +394,19 @@ class BedrockLLMClient(BaseLLMClient):
     def _get_client(self) -> Any:
         if self._client is not None:
             return self._client
+        load_project_dotenv()
         import boto3
         from botocore.config import Config
 
+        # Never hardcode aws_access_key_id/aws_secret_access_key so botocore natively
+        # attaches Authorization: Bearer when AWS_BEARER_TOKEN_BEDROCK is set.
         cfg = Config(
             region_name=self.region_name,
             connect_timeout=min(10.0, self.timeout_s),
             read_timeout=self.timeout_s,
             retries={"max_attempts": 0},
         )
-        self._client = boto3.client("bedrock-runtime", config=cfg)
+        self._client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
         return self._client
 
     @staticmethod
@@ -627,9 +656,15 @@ def create_llm_client(
     if chosen_backend == "mock":
         return MockLLMClient(spec=spec, cache_dir=resolved_cache, use_cache=use_cache, trace_path=trace_path)
     if chosen_backend == "bedrock":
+        resolved_region = (
+            region_name
+            or os.getenv("AWS_REGION")
+            or os.getenv("AWS_DEFAULT_REGION")
+            or str(defaults.get("region", "us-east-1"))
+        )
         return BedrockLLMClient(
             spec=spec,
-            region_name=region_name or str(defaults.get("region", "us-east-1")),
+            region_name=resolved_region,
             timeout_s=float(defaults.get("timeout_s", 60.0)),
             max_retries=int(defaults.get("max_retries", 5)),
             cache_dir=resolved_cache,
