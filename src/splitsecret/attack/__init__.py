@@ -7,6 +7,7 @@ from splitsecret.attack.adaptive_agent import (
     AttackTurnLog,
     AuxiliaryCandidatePool,
     compute_tie_aware_rank_metrics,
+    localize_subject_to_ca,
     localize_subject_to_vi,
 )
 
@@ -17,5 +18,6 @@ __all__ = [
     "AttackTurnLog",
     "AuxiliaryCandidatePool",
     "compute_tie_aware_rank_metrics",
+    "localize_subject_to_ca",
     "localize_subject_to_vi",
 ]

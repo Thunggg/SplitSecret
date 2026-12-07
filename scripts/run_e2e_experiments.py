@@ -22,6 +22,7 @@ from splitsecret.attack.adaptive_agent import (  # noqa: E402
     AdaptiveAttackAgent,
     AttackMode,
     AuxiliaryCandidatePool,
+    localize_subject_to_ca,
     localize_subject_to_vi,
 )
 from splitsecret.baselines.base import EndToEndDefensePolicy  # noqa: E402
@@ -168,7 +169,7 @@ def _load_data_bundle(
         en_subjects = _build_synthetic_fallback_subjects(n_profiles)
 
     if "en" in langs:
-        subjects_by_lang["en"] = en_subjects[:n_profiles]
+        subjects_by_lang["en"] = [localize_subject_to_ca(s) for s in en_subjects[:n_profiles]]
         if (data_raw / "pums" / "psam_p06.csv").exists():
             if is_mock:
                 pops_by_lang["en"] = load_acs_pums_ca(data_raw / "pums", nrows=1000)

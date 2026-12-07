@@ -8,7 +8,6 @@ probability mass falls into equivalence classes satisfying ``k_group >= k_min``.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -176,8 +175,7 @@ class SchemaCoarsener:
             g_mass = float(group_prob_sums[g_id])
             mask = codes == g_id
             g_probs = probs[mask] / g_mass
-            g_weights = self._weights[mask]
-            k_g = self._effective_k(g_probs, g_weights)
+            k_g = self._effective_k(g_probs, self._weights[mask])
             min_group_k = min(min_group_k, k_g)
             if k_g >= k_min:
                 safe_mass += g_mass
@@ -187,18 +185,22 @@ class SchemaCoarsener:
         return (float(safe_mass), float(min_group_k))
 
     def _effective_k(self, probs: np.ndarray, weights: np.ndarray | None = None) -> float:
+        """Kish effective sample size / posterior effective k bounded by raw record count."""
         w = self._weights if weights is None else weights
         pos = (probs > 0) & (w > 0)
-        if not np.any(pos):
+        n_raw = int(np.sum(pos))
+        if n_raw == 0:
             return 0.0
         p_pos = probs[pos]
-        w_pos = w[pos]
-        p_indiv = p_pos / w_pos
-        max_p = float(np.max(p_indiv))
-        entropy = float(-np.sum(p_pos * np.log(p_indiv)))
-        k_eff = math.exp(entropy)
-        k_min_bound = (1.0 / max_p) if max_p > 0 else 0.0
-        return min(k_eff, k_min_bound)
+        p_sum = float(np.sum(p_pos))
+        if p_sum <= 0:
+            return 0.0
+        p_norm = p_pos / p_sum
+        sum_sq = float(np.sum(p_norm * p_norm))
+        max_p = float(np.max(p_norm))
+        k_kish = (1.0 / sum_sq) if sum_sq > 0 else 0.0
+        k_bound = (1.0 / max_p) if max_p > 0 else 0.0
+        return min(k_kish, k_bound, float(n_raw))
 
     def coarsen_for_posterior(
         self,

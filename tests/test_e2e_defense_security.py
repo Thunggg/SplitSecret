@@ -20,6 +20,7 @@ from splitsecret.defense import (
     ShadowInferenceAuditor,
     Tier1Gate,
     TwoTierDefensePipeline,
+    compute_kish_effective_n,
 )
 from splitsecret.llm.client import MockLLMClient, create_llm_client
 from splitsecret.metrics.utility import compute_rouge_l, compute_token_f1, score_llm_judge_utility
@@ -391,3 +392,54 @@ def test_utility_metrics_token_f1_rouge_l_and_llm_judge() -> None:
         judge_client=judge,
     )
     assert score == 4.0
+
+
+def test_kish_effective_sample_size_prevents_survey_weight_bypass() -> None:
+    # Single rare record with PERWT=15 / PWGTP=100 must yield n_eff = 1.0 < 5.0
+    assert compute_kish_effective_n(np.array([15.0])) == 1.0
+    assert compute_kish_effective_n(np.array([100.0])) == 1.0
+    assert compute_kish_effective_n(np.array([], dtype=np.float64)) == 0.0
+
+    rows: list[dict[str, Any]] = [
+        {
+            "age_band": "31",
+            "sex": "male",
+            "marital_status": make_hierarchy_token("never_married", "single"),
+            "region": make_hierarchy_token("CA-PUMA-00101", "California", "North America"),
+            "education": make_hierarchy_token("Master's degree", "university_or_higher", "secondary_or_higher"),
+            "occupation_industry": make_hierarchy_token("software engineer", "Professionals", "Business", "employed"),
+            "weight": 100.0,  # Large survey weight PWGTP=100 on ONE record!
+        }
+    ]
+    for _i in range(15):
+        rows.append(
+            {
+                "age_band": "45",
+                "sex": "female",
+                "marital_status": make_hierarchy_token("married", "married"),
+                "region": make_hierarchy_token("CA-PUMA-03735", "California", "North America"),
+                "education": make_hierarchy_token("Bachelor's degree", "university_or_higher", "secondary_or_higher"),
+                "occupation_industry": make_hierarchy_token("teacher", "Professionals", "Education", "employed"),
+                "weight": 15.0,
+            }
+        )
+    tbl = JointMicrodataTable(df=pd.DataFrame(rows), weight_col="weight", qi_columns=CANONICAL_QI_ATTRS)
+
+    # Tier 1 coarsener must NOT pass level 0 just because weight=100 >= 5.0
+    policy = SchemaCoarsener(tbl).coarsen_for_posterior(["age_band", "region"], k_min=5.0, min_coverage=0.95)
+    assert policy.levels["age_band"] >= 2 or policy.levels["region"] >= 1
+
+    # Tier 1 binary gate isolating the PWGTP=100 singleton must WITHHOLD
+    gate = Tier1Gate(population_en=tbl, k_min=5.0)
+    res = gate.evaluate("Is the subject male?", language="en")
+    assert res.action == "withhold"
+    assert res.k_yes is not None and res.k_yes < 5.0
+
+    # BayesianSoftLedger on a single concentrated individual (weight=100) must report effective_k = 1.0
+    ledger = BayesianSoftLedger(tbl, db_path=":memory:")
+    p_single = np.zeros(len(tbl), dtype=np.float64)
+    p_single[0] = 1.0
+    met = ledger.census_index.metrics(p_single)
+    assert met.effective_k == 1.0
+    assert met.is_safe(5.0) is False
+    ledger.close()

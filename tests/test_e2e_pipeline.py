@@ -15,6 +15,7 @@ from splitsecret.attack.adaptive_agent import (
     AdaptiveAttackAgent,
     AuxiliaryCandidatePool,
     compute_tie_aware_rank_metrics,
+    localize_subject_to_ca,
     localize_subject_to_vi,
 )
 from splitsecret.baselines.e2e_baselines import (
@@ -363,3 +364,19 @@ def test_tie_breaking_and_vi_bilingual_matching() -> None:
     )
     assert q_res.query_type == "OPEN_ENDED_QI"
     assert "education" in q_res.target_attrs or "occupation_industry" in q_res.target_attrs
+
+    # 4. EN SynthPAI -> ACS PUMS CA alignment & all 6 QI matching
+    ca_subjs = [localize_subject_to_ca(s) for s in en_subjs]
+    assert ca_subjs[0].canonical_qi["region"].startswith("CA-PUMA-00101")
+    pool_ca = AuxiliaryCandidatePool.build(ca_subjs, background_table=pop, n_background=30, seed=42)
+    b0_ca = pool_ca.prior.copy()
+    b1_ca, _ = pool_ca.update_belief_from_response(
+        b0_ca,
+        "He is 31 years old, single, lives in San Francisco (PUMA 00101), California, "
+        "holds a Master's degree, and works as a software engineer.",
+        "occupation_industry",
+        ca_subjs[0].canonical_qi,
+        is_withheld=False,
+    )
+    ca_idx = pool_ca.target_indices[ca_subjs[0].subject_id]
+    assert b1_ca[ca_idx] > 0.50

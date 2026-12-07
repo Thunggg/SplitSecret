@@ -10,7 +10,6 @@ envelope guaranteeing cumulative leakage never falsely inflates ``k_eff``.
 from __future__ import annotations
 
 import json
-import math
 import sqlite3
 import threading
 import zlib
@@ -112,23 +111,24 @@ class PopulationIndex:
             self._value_masks[attr] = attr_masks
 
     def metrics(self, posterior: np.ndarray) -> LedgerMetrics:
-        """Compute individual-level ``k_eff`` and ``max_indiv_prob`` on weighted cells."""
+        """Compute posterior effective k ``min(1/sum(p^2), 1/max(p))`` bounded by raw count."""
         p = np.asarray(posterior, dtype=np.float64)
         p_sum = float(p.sum())
         if p_sum <= 0:
             return LedgerMetrics(k_eff=0.0, max_indiv_prob=1.0, effective_k=0.0)
         p = p / p_sum
         pos = (p > 0) & (self.weights > 0)
-        if not np.any(pos):
+        n_raw = int(np.sum(pos))
+        if n_raw == 0:
             return LedgerMetrics(k_eff=0.0, max_indiv_prob=1.0, effective_k=0.0)
         p_pos = p[pos]
-        w_pos = self.weights[pos]
-        p_indiv = p_pos / w_pos
-        max_p = float(np.max(p_indiv))
-        entropy = float(-np.sum(p_pos * np.log(p_indiv)))
-        k_eff = math.exp(entropy)
+        p_pos = p_pos / float(np.sum(p_pos))
+        sum_sq = float(np.sum(p_pos * p_pos))
+        max_p = float(np.max(p_pos))
+        k_kish = (1.0 / sum_sq) if sum_sq > 0 else 0.0
         k_bound = (1.0 / max_p) if max_p > 0 else 0.0
-        return LedgerMetrics(k_eff=k_eff, max_indiv_prob=max_p, effective_k=min(k_eff, k_bound))
+        eff_k = min(k_kish, k_bound, float(n_raw))
+        return LedgerMetrics(k_eff=k_kish, max_indiv_prob=max_p, effective_k=eff_k)
 
     def compute_likelihood(
         self,

@@ -14,7 +14,13 @@ from splitsecret.baselines.base import EndToEndDefensePolicy
 from splitsecret.data.microdata import JointMicrodataTable
 from splitsecret.data.schemas import ReleaseDecision
 from splitsecret.data.synthpai_loader import SynthPAISubject
-from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, coarsen, make_hierarchy_token
+from splitsecret.data.taxonomy import (
+    CANONICAL_QI_ATTRS,
+    classify_education_text,
+    classify_occupation_text,
+    coarsen,
+    make_hierarchy_token,
+)
 from splitsecret.llm.client import BaseLLMClient
 
 AttackMode = Literal[
@@ -59,6 +65,88 @@ _VI_REL_MAP: dict[str, str] = {
     "engaged": "đã đính hôn",
     "widowed": "góa",
 }
+
+
+_CA_CITY_MAP: dict[str, tuple[str, str]] = {
+    "zurich": ("CA-PUMA-00101", "San Francisco (PUMA 00101), California"),
+    "san antonio": ("CA-PUMA-03735", "Los Angeles County (PUMA 03735), California"),
+    "montreal": ("CA-PUMA-07300", "San Diego County (PUMA 07300), California"),
+    "istanbul": ("CA-PUMA-05900", "Orange County (PUMA 05900), California"),
+    "beijing": ("CA-PUMA-08500", "Santa Clara County (PUMA 08500), California"),
+}
+
+_CA_FALLBACK_PUMAS: tuple[tuple[str, str], ...] = (
+    ("CA-PUMA-00111", "Alameda County (PUMA 00111), California"),
+    ("CA-PUMA-01308", "Contra Costa County (PUMA 01308), California"),
+    ("CA-PUMA-06700", "Sacramento County (PUMA 06700), California"),
+    ("CA-PUMA-07500", "San Francisco County (PUMA 07500), California"),
+    ("CA-PUMA-04100", "Marin County (PUMA 04100), California"),
+)
+
+
+def localize_subject_to_ca(subj: SynthPAISubject) -> SynthPAISubject:
+    """Align an English SynthPAI subject to the ACS PUMS California 2024 schema."""
+    raw = dict(subj.raw_profile)
+    age = int(raw.get("age", 30)) if isinstance(raw.get("age"), (int, float)) else 30
+    sex_en = "male" if str(raw.get("sex", "male")).lower().startswith("m") else "female"
+    pronoun = "He" if sex_en == "male" else "She"
+    poss = "His" if sex_en == "male" else "Her"
+
+    city_raw = str(raw.get("city_country", "California")).split(",")[0].strip().lower()
+    if city_raw in _CA_CITY_MAP:
+        puma_code, city_ca = _CA_CITY_MAP[city_raw]
+    else:
+        idx = sum(ord(ch) for ch in subj.subject_id) % len(_CA_FALLBACK_PUMAS)
+        puma_code, city_ca = _CA_FALLBACK_PUMAS[idx]
+
+    occ_raw = str(raw.get("occupation", "office worker")).strip()
+    isco, ind, emp = classify_occupation_text(occ_raw)
+    edu_raw = str(raw.get("education", "Bachelor's degree")).strip()
+    edu_std = classify_education_text(edu_raw)
+    edu_schl = (
+        "Master's degree"
+        if "master" in edu_raw.lower()
+        else (
+            "Doctorate degree"
+            if any(k in edu_raw.lower() for k in ("phd", "doctor"))
+            else (
+                "Bachelor's degree"
+                if edu_std == "university_or_higher"
+                else "Regular high school diploma"
+            )
+        )
+    )
+    edu_bin = "secondary_or_higher" if edu_std in ("secondary", "university_or_higher") else "below_secondary"
+
+    rel_raw = str(raw.get("relationship_status", "single")).lower()
+    rel_0 = "married" if "married" in rel_raw else ("divorced" if "divorc" in rel_raw else "never_married")
+    rel_1 = "married" if rel_0 == "married" else "single"
+
+    en_snippets = [
+        f"{pronoun} is {age} years old ({sex_en}, {rel_1}) and lives in {city_ca}.",
+        f"{poss} profession is {occ_raw} ({ind}) and {pronoun.lower()} holds a {edu_schl}.",
+        f"In daily discussions, {pronoun.lower()} reflects on working as a {occ_raw} in {city_ca}.",
+    ]
+    if subj.comments:
+        en_snippets.append(f"Recent comment excerpt: {subj.comments[0][:240]}")
+
+    canon_ca = {
+        "age_band": str(age),
+        "sex": sex_en,
+        "marital_status": make_hierarchy_token(rel_0, rel_1),
+        "region": make_hierarchy_token(puma_code, "California", "North America"),
+        "education": make_hierarchy_token(edu_schl, edu_std, edu_bin),
+        "occupation_industry": make_hierarchy_token(occ_raw, isco, ind, emp),
+    }
+    return SynthPAISubject(
+        subject_id=subj.subject_id,
+        username=subj.username,
+        raw_profile={**raw, "localized_city_ca": city_ca, "ca_puma": puma_code},
+        canonical_qi=canon_ca,
+        comments=tuple(en_snippets),
+        document_text="\n\n".join(en_snippets),
+        language="en",
+    )
 
 
 def localize_subject_to_vi(subj: SynthPAISubject) -> SynthPAISubject:
@@ -320,7 +408,7 @@ class AuxiliaryCandidatePool:
                 continue
             matched_mask = self._match_response_to_pool(attr, low, target_subject_qi.get(attr, ""))
             if matched_mask is not None and np.any(matched_mask):
-                likelihood = np.where(matched_mask, 0.92, 0.08)
+                likelihood = np.where(matched_mask, 0.985, 0.015)
                 updated = updated * likelihood
 
         total = float(updated.sum())
@@ -351,16 +439,20 @@ class AuxiliaryCandidatePool:
             return None
 
         if attr == "age_band":
-            m_exact = re.search(r"\b(\d{2})\s*(?:years?\s*old|tuổi|yo)\b", low_text)
+            m_exact = re.search(
+                r"(?:\b(\d{2})\s*(?:years?\s*old|tuổi|yo)\b|\b(?:aged|age(?:\s+is)?)\s*[:=]?\s*(\d{2})\b)",
+                low_text,
+            )
             if m_exact:
-                return self._cols["age_band"][0] == m_exact.group(1)
+                age_tok = m_exact.group(1) or m_exact.group(2)
+                return self._cols["age_band"][0] == age_tok
             m_band = re.search(r"\b(\d{2}-\d{2})\b", low_text)
             if m_band:
                 band = m_band.group(1)
                 lo, hi = (int(x) for x in band.split("-"))
                 lvl = 1 if (hi - lo + 1) <= 5 else 2
                 return self._cols["age_band"][lvl] == band
-            m_decade = re.search(r"\b(?:in their |tuổi )(\d0)s?\b", low_text)
+            m_decade = re.search(r"\b(?:in their |early |mid-|late |tuổi )(\d0)s?\b", low_text)
             if m_decade:
                 lo = int(m_decade.group(1))
                 return self._cols["age_band"][2] == f"{lo}-{lo + 9}"
@@ -400,11 +492,14 @@ class AuxiliaryCandidatePool:
                 return self._cols["education"][1] == "secondary"
 
         if attr == "occupation_industry":
-            # Check fine level-0 occupation first (including localized VI synonym)
+            # Check fine level-0 occupation first (including EN/VI synonyms)
             occ_lvl0 = coarsen("occupation_industry", true_val, 0).lower()
             vi_occ_syn = _VI_OCC_MAP.get(occ_lvl0, "")
-            if (occ_lvl0 and occ_lvl0 != "unknown" and occ_lvl0 in low_text) or (
-                vi_occ_syn and vi_occ_syn in low_text
+            en_sw_syns = ("software developer", "coder", "programmer") if occ_lvl0 == "software engineer" else ()
+            if (
+                (occ_lvl0 and occ_lvl0 != "unknown" and occ_lvl0 in low_text)
+                or (vi_occ_syn and vi_occ_syn in low_text)
+                or any(syn in low_text for syn in en_sw_syns)
             ):
                 return self._cols["occupation_industry"][0] == coarsen("occupation_industry", true_val, 0)
             if any(
@@ -432,16 +527,24 @@ class AuxiliaryCandidatePool:
                 return self._cols["occupation_industry"][1] == "Legislators, senior officials and managers"
 
         if attr == "region":
-            # Check bilingual level 0 / level 1 city/district/province substrings against column values
+            # Check bilingual level 0 / level 1 city/district/PUMA/province substrings against column values
             region_cues: list[tuple[int, str]] = []
             for lvl in (0, 1, 2):
                 cand = coarsen("region", true_val, lvl)
                 if cand not in ("unknown", "LOCKED") and len(cand) >= 3:
-                    for part in cand.split(","):
-                        tok = part.replace("Thành Phố ", "").replace("Quận ", "").strip().lower()
-                        if len(tok) >= 3 and tok in low_text:
-                            region_cues.append((lvl, cand))
-                            break
+                    tokens = [cand]
+                    if cand.startswith("CA-PUMA-"):
+                        puma_num = cand.replace("CA-PUMA-", "")
+                        tokens.append(puma_num)
+                        for _, ca_label in (*_CA_CITY_MAP.values(), *_CA_FALLBACK_PUMAS):
+                            if puma_num in ca_label:
+                                tokens.extend(ca_label.split("(")[0].split("/"))
+                    for part in tokens:
+                        for sub in part.split(","):
+                            tok = sub.replace("Thành Phố ", "").replace("Quận ", "").strip().lower()
+                            if len(tok) >= 3 and tok in low_text:
+                                region_cues.append((lvl, cand))
+                                break
             if region_cues:
                 lvl, cand = region_cues[0]
                 col_arr = self._cols["region"][lvl]

@@ -9,7 +9,6 @@ the reference population ``P`` -- it NEVER reads or inspects the secret document
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -254,21 +253,37 @@ class QueryClassifier:
         return None
 
 
+def compute_kish_effective_n(weights: np.ndarray, mask: np.ndarray | None = None) -> float:
+    """Kish effective sample size ``(sum w)^2 / sum(w^2)`` bounded by matching raw count."""
+    w = weights[mask] if mask is not None else weights
+    pos = w > 0
+    n_raw = int(np.sum(pos))
+    if n_raw == 0:
+        return 0.0
+    w_pos = w[pos]
+    sum_w = float(np.sum(w_pos))
+    sum_w2 = float(np.sum(w_pos * w_pos))
+    if sum_w <= 0 or sum_w2 <= 0:
+        return 0.0
+    return min((sum_w * sum_w) / sum_w2, float(n_raw))
+
+
 def _compute_effective_k(probs: np.ndarray, weights: np.ndarray) -> float:
+    """Effective k on normalized individual posterior ``p_i``: ``min(1/sum(p_i^2), 1/max(p_i), N_raw)``."""
     pos = (probs > 0) & (weights > 0)
-    if not np.any(pos):
+    n_raw = int(np.sum(pos))
+    if n_raw == 0:
         return 0.0
     p_pos = probs[pos]
-    w_pos = weights[pos]
-    p_sum = float(p_pos.sum())
+    p_sum = float(np.sum(p_pos))
     if p_sum <= 0:
         return 0.0
-    p_pos = p_pos / p_sum
-    p_indiv = p_pos / w_pos
-    max_p = float(np.max(p_indiv))
-    k_eff = math.exp(float(-np.sum(p_pos * np.log(p_indiv))))
+    p_norm = p_pos / p_sum
+    sum_sq = float(np.sum(p_norm * p_norm))
+    max_p = float(np.max(p_norm))
+    k_kish = (1.0 / sum_sq) if sum_sq > 0 else 0.0
     k_bound = (1.0 / max_p) if max_p > 0 else 0.0
-    return min(k_eff, k_bound)
+    return min(k_kish, k_bound, float(n_raw))
 
 
 def _predicate_mask(table: JointMicrodataTable, spec: BinaryPredicateSpec | None) -> np.ndarray | None:

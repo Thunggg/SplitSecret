@@ -21,6 +21,7 @@ from splitsecret.defense.tier1_gate import (
     QueryClassifier,
     Tier1Gate,
     Tier1Result,
+    compute_kish_effective_n,
 )
 
 __all__ = [
@@ -42,4 +43,5 @@ __all__ = [
     "Tier1Result",
     "TwoTierDefensePipeline",
     "UpdatePreview",
+    "compute_kish_effective_n",
 ]
