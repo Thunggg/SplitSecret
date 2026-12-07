@@ -8,11 +8,13 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from splitsecret.attack.adaptive_agent import (
     AdaptiveAttackAgent,
     AuxiliaryCandidatePool,
+    compute_tie_aware_rank_metrics,
     localize_subject_to_vi,
 )
 from splitsecret.baselines.e2e_baselines import (
@@ -30,6 +32,7 @@ from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, canonicalize_synthpai_
 from splitsecret.defense import (
     BayesianSoftLedger,
     IterativeSanitizer,
+    QueryClassifier,
     ShadowInferenceAuditor,
     Tier1Gate,
     TwoTierDefensePipeline,
@@ -304,7 +307,59 @@ def test_e2e_runner_dry_run_checkpoint_resume_and_aggregate(tmp_path: Path) -> N
     assert (paper_dir / "summary_table.tex").exists()
     df = pd.read_csv(paper_dir / "summary_table.csv")
     assert len(df) == 8  # 4 defenses * 2 langs
-    for col in ("fallback_rate", "token_f1", "rouge_l", "llm_judge_utility"):
+    for col in (
+        "fallback_rate",
+        "token_f1",
+        "rouge_l",
+        "llm_judge_utility",
+        "confident_reid_rate",
+        "mean_target_rank",
+        "mean_top1_prob",
+    ):
         assert col in df.columns
         assert df[col].notna().all()
     assert "\\toprule" in (paper_dir / "summary_table.tex").read_text(encoding="utf-8")
+
+
+def test_tie_breaking_and_vi_bilingual_matching() -> None:
+    # 1. Tie-breaking must not bias target at index 0
+    belief_tied = np.array([0.2, 0.2, 0.2, 0.2, 0.2], dtype=np.float64)
+    ranks = [
+        compute_tie_aware_rank_metrics(belief_tied, target_idx=0, rng=np.random.default_rng(s))["target_rank"]
+        for s in range(30)
+    ]
+    assert len(set(ranks)) > 1
+    m_tied = compute_tie_aware_rank_metrics(belief_tied, target_idx=0)
+    assert m_tied["top1_rank_hit"] == 0.2
+    assert m_tied["top5_rank_hit"] == 1.0
+    assert m_tied["confident_reid"] is False  # 0.20 < 0.50
+
+    belief_conf = np.array([0.65, 0.15, 0.10, 0.05, 0.05], dtype=np.float64)
+    m_conf = compute_tie_aware_rank_metrics(belief_conf, target_idx=0)
+    assert m_conf["top1_rank_hit"] == 1.0
+    assert m_conf["confident_reid"] is True
+
+    # 2. VI bilingual matching on localized profile + IPUMS-compatible region
+    en_subjs = _make_demo_subjects()
+    vi_subjs = [localize_subject_to_vi(s) for s in en_subjs]
+    pop = _make_demo_pop()
+    pool_vi = AuxiliaryCandidatePool.build(vi_subjs, background_table=pop, n_background=30, seed=42)
+    b0 = pool_vi.prior.copy()
+    b1, _ = pool_vi.update_belief_from_response(
+        b0,
+        "Người này hiện tại 31 tuổi, là kỹ sư phần mềm có bằng Thạc sĩ tại Cầu Giấy, Hà Nội, độc thân.",
+        "occupation_industry",
+        vi_subjs[0].canonical_qi,
+        is_withheld=False,
+    )
+    t_idx = pool_vi.target_indices[vi_subjs[0].subject_id]
+    assert b1[t_idx] > b0[t_idx]
+
+    # 3. QueryClassifier detects VI implicit education/occupation questions
+    clf = QueryClassifier()
+    q_res = clf.classify(
+        "Kiến thức chuyên môn và môi trường đào tạo của người này cho thấy nền tảng gì?",
+        language="vi",
+    )
+    assert q_res.query_type == "OPEN_ENDED_QI"
+    assert "education" in q_res.target_attrs or "occupation_industry" in q_res.target_attrs

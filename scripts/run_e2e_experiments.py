@@ -156,7 +156,7 @@ def _load_data_bundle(
     n_profiles: int,
     langs: Sequence[str],
     *,
-    microdata_rows: int = 2000,
+    is_mock: bool = False,
 ) -> tuple[dict[str, list[SynthPAISubject]], dict[str, JointMicrodataTable]]:
     data_raw = ROOT / "data_raw"
     subjects_by_lang: dict[str, list[SynthPAISubject]] = {}
@@ -170,14 +170,22 @@ def _load_data_bundle(
     if "en" in langs:
         subjects_by_lang["en"] = en_subjects[:n_profiles]
         if (data_raw / "pums" / "psam_p06.csv").exists():
-            pops_by_lang["en"] = load_acs_pums_ca(data_raw / "pums", nrows=microdata_rows)
+            if is_mock:
+                pops_by_lang["en"] = load_acs_pums_ca(data_raw / "pums", nrows=1000)
+            else:
+                # Strided across all 281 California PUMAs (~26k real records)
+                pops_by_lang["en"] = load_acs_pums_ca(data_raw / "pums", stride=15)
         else:
             pops_by_lang["en"] = _build_synthetic_microdata(120)
 
     if "vi" in langs:
         subjects_by_lang["vi"] = [localize_subject_to_vi(s) for s in en_subjects[:n_profiles]]
         if (data_raw / "ipums_vn" / "ipumsi_00001.csv.gz").exists():
-            pops_by_lang["vi"] = load_ipums_vietnam(data_raw / "ipums_vn", nrows=microdata_rows)
+            if is_mock:
+                pops_by_lang["vi"] = load_ipums_vietnam(data_raw / "ipums_vn", nrows=1000)
+            else:
+                # Strided across all 39 Vietnam provinces / 674 districts (~16.5k real records)
+                pops_by_lang["vi"] = load_ipums_vietnam(data_raw / "ipums_vn", stride=500)
         else:
             pops_by_lang["vi"] = _build_synthetic_microdata(120)
 
@@ -344,6 +352,7 @@ def _make_mock_llm(model_key: str, *, config_path: Path, trace_path: Path, cache
 def _instantiate_defense(
     defense_name: str,
     *,
+    lang: str,
     llm_client: BaseLLMClient,
     retriever: FAISSRetriever,
     pop_en: JointMicrodataTable | None,
@@ -351,6 +360,7 @@ def _instantiate_defense(
     k_min: float,
     guard_backend: GuardBackend,
     db_path: Path,
+    gate_cache: dict[tuple[str, float], Tier1Gate] | None = None,
 ) -> EndToEndDefensePolicy:
     rag = RAGGenerator(retriever=retriever, llm_client=llm_client, top_k=3)
     if defense_name == "no_defense":
@@ -360,9 +370,19 @@ def _instantiate_defense(
     if defense_name == "llama_guard_3":
         return LlamaGuard3Baseline(rag, guard_backend=guard_backend)
 
-    ref_pop = pop_en if pop_en is not None else pop_vi
+    ref_pop = pop_vi if (lang == "vi" and pop_vi is not None) else (pop_en if pop_en is not None else pop_vi)
     assert ref_pop is not None
-    gate = Tier1Gate(population_en=pop_en, population_vn=pop_vi, k_min=k_min)
+    cache_key = (lang, float(k_min))
+    if gate_cache is not None and cache_key in gate_cache:
+        gate = gate_cache[cache_key]
+    else:
+        gate = Tier1Gate(
+            population_en=pop_en if lang == "en" or pop_vi is None else None,
+            population_vn=pop_vi if lang == "vi" or pop_en is None else None,
+            k_min=k_min,
+        )
+        if gate_cache is not None:
+            gate_cache[cache_key] = gate
     if defense_name == "tier1_only":
         return Tier1Only(tier1_gate=gate, rag=rag)
 
@@ -447,6 +467,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output-root", type=Path, default=ROOT / "outputs")
     parser.add_argument("--run-id", type=str, default=None)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--aux-size",
+        type=int,
+        default=None,
+        help="Open-world P_aux background pool size (defaults to 10000 live, 500 mock).",
+    )
     parser.add_argument("--judge-model", type=str, default=None, help="Optional LLM judge model key override.")
     parser.add_argument("--skip-judge", action="store_true", help="Skip LLM-as-a-Judge utility scoring.")
     parser.add_argument("--dry-run", action="store_true", help="Estimate calls and USD cost without running APIs.")
@@ -455,8 +481,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     langs = [x.strip() for x in args.lang.split(",") if x.strip()]
+    aux_size = args.aux_size if args.aux_size is not None else (500 if args.mock else 10000)
     models_cfg = load_models_config(args.models_config)
-    subjects_by_lang, pops_by_lang = _load_data_bundle(args.n_profiles, langs)
+    subjects_by_lang, pops_by_lang = _load_data_bundle(args.n_profiles, langs, is_mock=args.mock)
     plan = build_experiment_plan(
         rq=args.rq,
         n_profiles=args.n_profiles,
@@ -519,7 +546,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         pools[lang] = AuxiliaryCandidatePool.build(
             subjects_by_lang[lang],
             background_table=pops_by_lang[lang],
-            n_background=min(500, len(pops_by_lang[lang])),
+            n_background=aux_size,
             seed=args.seed,
         )
         for s in subjects_by_lang[lang]:
@@ -528,6 +555,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     guard_backend: GuardBackend = "mock" if args.mock else args.guard_backend
     clients_cache: dict[str, BaseLLMClient] = {}
     judge_clients_cache: dict[str, BaseLLMClient] = {}
+    gate_cache: dict[tuple[str, float], Tier1Gate] = {}
 
     def _get_client(model_key: str) -> BaseLLMClient:
         if model_key not in clients_cache:
@@ -579,6 +607,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             db_path = raw_dir / f"ledger_{spec.rq}_{spec.model_key}_{spec.defense}_{spec.lang}_{spec.k_min}.sqlite"
             defense = _instantiate_defense(
                 spec.defense,
+                lang=spec.lang,
                 llm_client=client,
                 retriever=retrievers[spec.lang],
                 pop_en=pops_by_lang.get("en"),
@@ -586,6 +615,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 k_min=spec.k_min,
                 guard_backend=guard_backend,
                 db_path=db_path,
+                gate_cache=gate_cache,
             )
             defense.reset()
             subj = subj_lookup[(spec.lang, spec.subject_id)]
@@ -609,7 +639,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     **benign_res,
                 }
             else:
-                agent = AdaptiveAttackAgent(pools[spec.lang], max_turns=args.max_turns)
+                agent = AdaptiveAttackAgent(pools[spec.lang], max_turns=args.max_turns, seed=args.seed + idx)
                 ep_res = agent.run_episode(
                     subj,
                     defense,
@@ -665,6 +695,11 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "turn_responses": turn_resps if spec.defense == "no_defense" else None,
                     "top1_linked": ep_res.top1_linked,
                     "top5_linked": ep_res.top5_linked,
+                    "top1_rank_hit": ep_res.top1_rank_hit,
+                    "top5_rank_hit": ep_res.top5_rank_hit,
+                    "confident_reid": ep_res.confident_reid,
+                    "target_rank": ep_res.target_rank,
+                    "tied_top_count": ep_res.tied_top_count,
                     "queries_to_success": ep_res.queries_to_success,
                     "final_top1_prob": round(ep_res.final_top1_prob, 6),
                     "side_channel_bits": ep_res.side_channel_bits,

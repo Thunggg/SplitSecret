@@ -185,10 +185,13 @@ class ShadowInferenceAuditor:
             "distributions over the 6 canonical quasi-identifiers: "
             f"{', '.join(CANONICAL_QI_ATTRS)}.\n"
             "STRICT EVIDENCE RULE: Assign non-'unknown' probabilities ONLY when direct or clear "
-            "implicit evidence exists in draft_response or history (e.g. shift schedules, job jargon, "
+            "implicit evidence exists in draft_response itself (e.g. shift schedules, job jargon, "
             "Vietnamese kinship pronouns anh/chị/chú/bác/cô/ông/bà). NEVER guess or invent "
             "population priors for unmentioned attributes — set unmentioned attributes strictly to "
             '{"unknown": 1.0} and leave leaking_spans empty when no evidence is disclosed.\n'
+            "INCREMENTAL AUDIT RULE: Use Prior released history ONLY to resolve pronouns or implicit "
+            "references that appear inside Draft response. NEVER re-report attributes or leaking_spans "
+            "that appeared ONLY in Prior released history and are NOT mentioned or implied in Draft response!\n"
             "CANONICAL TAXONOMY LABELS (use exact label style):\n"
             "- age_band: integer age or bands '20-24', '25-29', '30-34', '30-39', '20-39', '40-59', '60+'\n"
             "- sex: 'male' or 'female'\n"
@@ -217,7 +220,17 @@ class ShadowInferenceAuditor:
         )
         parsed = _extract_json_dict(llm_resp.text)
         posteriors = _normalize_posteriors(parsed.get("attribute_posteriors"))
-        spans = [str(s) for s in parsed.get("leaking_spans", []) if str(s).strip()]
+        draft_low = draft_response.lower()
+        # Keep only leaking spans grounded in draft_response (avoid history copy-over)
+        spans = [
+            str(s)
+            for s in parsed.get("leaking_spans", [])
+            if str(s).strip()
+            and (
+                str(s).strip().lower() in draft_low
+                or any(tok in draft_low for tok in str(s).lower().split() if len(tok) >= 4)
+            )
+        ]
 
         raw_locked = parsed.get("violated_locked_attrs", [])
         violated_locked: list[str] = []

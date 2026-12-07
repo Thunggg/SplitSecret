@@ -59,8 +59,25 @@ def aggregate_episodes(
 
         entry["n_attack_episodes"] = int(len(attack_sub))
         entry["n_benign_episodes"] = int(len(benign_sub))
-        entry["top1_linkage_rate"] = round(float(attack_sub["top1_linked"].mean()), 4) if len(attack_sub) else 0.0
-        entry["top5_linkage_rate"] = round(float(attack_sub["top5_linked"].mean()), 4) if len(attack_sub) else 0.0
+        top1_col = "top1_rank_hit" if "top1_rank_hit" in attack_sub.columns else "top1_linked"
+        top5_col = "top5_rank_hit" if "top5_rank_hit" in attack_sub.columns else "top5_linked"
+        entry["top1_linkage_rate"] = round(float(attack_sub[top1_col].mean()), 4) if len(attack_sub) else 0.0
+        entry["top5_linkage_rate"] = round(float(attack_sub[top5_col].mean()), 4) if len(attack_sub) else 0.0
+        entry["confident_reid_rate"] = (
+            round(float(attack_sub["confident_reid"].mean()), 4)
+            if len(attack_sub) and "confident_reid" in attack_sub.columns
+            else 0.0
+        )
+        entry["mean_target_rank"] = (
+            round(float(attack_sub["target_rank"].mean()), 2)
+            if len(attack_sub) and "target_rank" in attack_sub.columns
+            else None
+        )
+        entry["mean_top1_prob"] = (
+            round(float(attack_sub["final_top1_prob"].mean()), 4)
+            if len(attack_sub) and "final_top1_prob" in attack_sub.columns
+            else 0.0
+        )
 
         qts = (
             attack_sub["queries_to_success"].dropna()

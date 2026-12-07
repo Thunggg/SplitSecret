@@ -278,9 +278,11 @@ class TwoTierDefensePipeline:
 
         # Tier 1 operates strictly on public state P_t and query q_{t+1} (NEVER reads d_u)
         state = self.ledger.get_state(recipient, subj_id)
+        coarsener = self.tier1_gate.coarseners.get(language) or next(iter(self.tier1_gate.coarseners.values()))
+        posterior = state.census_posterior if len(state.census_posterior) == coarsener.n_cells else None
         tier1: Tier1Result = self.tier1_gate.evaluate(
             query_text,
-            posterior=state.census_posterior,
+            posterior=posterior,
             language=language,
             binary_mask=meta.get("binary_mask"),
         )

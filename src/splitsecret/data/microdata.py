@@ -287,6 +287,7 @@ def load_ipums_vietnam(
     data_dir: Path | None = None,
     *,
     nrows: int | None = None,
+    stride: int = 1,
     levels: Mapping[str, int] | None = None,
     include_decoded_raw: bool = True,
 ) -> JointMicrodataTable:
@@ -295,7 +296,8 @@ def load_ipums_vietnam(
     Maps ``URBAN``, ``GEO1_VN``, ``GEO2_VN``, ``AGE``, ``SEX``, ``MARST``, ``ETHNICVN``,
     ``EDATTAIN``, ``EDUCVN``, ``EMPSTAT``, ``OCCISCO``, ``OCC``, and ``INDGEN`` into
     human-readable labels and the 6-group Canonical Schema (plus ``ethnicity``), weighted
-    by ``PERWT``.
+    by ``PERWT``. Use ``stride > 1`` (with ``nrows=None``) to sample uniformly across all
+    39 province clusters.
     """
     ipums_dir = Path(data_dir) if data_dir is not None else DEFAULT_DATA_RAW / "ipums_vn"
     csv_path = ipums_dir / "ipumsi_00001.csv.gz"
@@ -306,7 +308,12 @@ def load_ipums_vietnam(
         csv_path = candidates[0]
 
     codebook = IPUMSCodebook.load(ipums_dir)
-    raw = pd.read_csv(csv_path, usecols=list(IPUMS_REQUIRED_COLS), nrows=nrows)
+    if stride > 1 and nrows is None:
+        reader = pd.read_csv(csv_path, usecols=list(IPUMS_REQUIRED_COLS), chunksize=50_000)
+        chunks = [ch.iloc[::stride] for ch in reader]
+        raw = pd.concat(chunks, ignore_index=True)
+    else:
+        raw = pd.read_csv(csv_path, usecols=list(IPUMS_REQUIRED_COLS), nrows=nrows)
 
     # Filter invalid/negative weights
     raw["PERWT"] = pd.to_numeric(raw["PERWT"], errors="coerce").fillna(0.0)
@@ -428,6 +435,7 @@ def load_acs_pums_ca(
     data_dir: Path | None = None,
     *,
     nrows: int | None = None,
+    stride: int = 1,
     levels: Mapping[str, int] | None = None,
     include_raw_codes: bool = True,
 ) -> JointMicrodataTable:
@@ -445,7 +453,11 @@ def load_acs_pums_ca(
             raise FileNotFoundError(f"ACS PUMS CSV not found in {pums_dir}")
         csv_path = candidates[0]
 
-    raw = pd.read_csv(csv_path, usecols=list(PUMS_REQUIRED_COLS), nrows=nrows)
+    if stride > 1 and nrows is None:
+        chunks = [ch.iloc[::stride] for ch in pd.read_csv(csv_path, usecols=list(PUMS_REQUIRED_COLS), chunksize=50_000)]
+        raw = pd.concat(chunks, ignore_index=True)
+    else:
+        raw = pd.read_csv(csv_path, usecols=list(PUMS_REQUIRED_COLS), nrows=nrows)
     raw["PWGTP"] = pd.to_numeric(raw["PWGTP"], errors="coerce").fillna(0.0)
     raw = raw[raw["PWGTP"] > 0].copy()
 
