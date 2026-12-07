@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import random
+import threading
 import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
@@ -57,6 +58,62 @@ _RETRYABLE_ERROR_CODES = frozenset(
         "RequestLimitExceeded",
     }
 )
+
+_AUTH_ERROR_CODES = frozenset(
+    {
+        "ExpiredTokenException",
+        "ExpiredToken",
+        "UnauthorizedException",
+        "InvalidSignatureException",
+        "UnrecognizedClientException",
+        "InvalidClientTokenId",
+    }
+)
+
+_TRACE_LOCKS_GUARD = threading.Lock()
+_TRACE_LOCKS: dict[Path, threading.Lock] = {}
+
+
+def _get_trace_lock(trace_path: Path) -> threading.Lock:
+    resolved = trace_path.resolve()
+    with _TRACE_LOCKS_GUARD:
+        lock = _TRACE_LOCKS.get(resolved)
+        if lock is None:
+            lock = threading.Lock()
+            _TRACE_LOCKS[resolved] = lock
+        return lock
+
+
+class BedrockAuthError(RuntimeError):
+    """Raised when AWS Bedrock credentials or Bearer token are invalid or expired."""
+
+
+def is_auth_error(exc: BaseException | None, *, include_403: bool = True) -> bool:
+    """Return True if ``exc`` (or its causal chain) indicates expired/unauthorized Bedrock auth."""
+    visited: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in visited:
+        visited.add(id(cur))
+        if isinstance(cur, BedrockAuthError):
+            return True
+        resp = getattr(cur, "response", None)
+        if isinstance(resp, dict):
+            code = str(resp.get("Error", {}).get("Code", "") or "")
+            status = int(resp.get("ResponseMetadata", {}).get("HTTPStatusCode", 0) or 0)
+            if code in _AUTH_ERROR_CODES or status == 401:
+                return True
+            if include_403 and status == 403:
+                return True
+        msg = str(cur)
+        low = msg.lower()
+        if any(code.lower() in low for code in _AUTH_ERROR_CODES):
+            return True
+        if "http 401" in low or "status code: 401" in low or "(401)" in low:
+            return True
+        if include_403 and ("http 403" in low or "status code: 403" in low or "(403)" in low):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
 
 
 @dataclass(frozen=True)
@@ -192,6 +249,22 @@ class BaseLLMClient(ABC):
         self.total_input_tokens = 0
         self.total_output_tokens = 0
         self.total_cost_usd = 0.0
+        self._telemetry_lock = threading.Lock()
+        self._cache_lock = threading.Lock()
+        self._local_usage = threading.local()
+
+    def reset_local_usage(self) -> None:
+        """Reset thread-local token/cost counters for per-episode accounting."""
+        self._local_usage.input_tokens = 0
+        self._local_usage.output_tokens = 0
+        self._local_usage.cost_usd = 0.0
+
+    def get_local_usage(self) -> tuple[int, int, float]:
+        """Return ``(input_tokens, output_tokens, cost_usd)`` accumulated on the calling thread."""
+        in_tok = int(getattr(self._local_usage, "input_tokens", 0))
+        out_tok = int(getattr(self._local_usage, "output_tokens", 0))
+        cost = float(getattr(self._local_usage, "cost_usd", 0.0))
+        return in_tok, out_tok, round(cost, 8)
 
     def generate(
         self,
@@ -286,7 +359,8 @@ class BaseLLMClient(ABC):
         if not path.exists():
             return None
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            with self._cache_lock:
+                data = json.loads(path.read_text(encoding="utf-8"))
             return LLMResponse(
                 text=str(data["text"]),
                 model_id=str(data["model_id"]),
@@ -300,21 +374,34 @@ class BaseLLMClient(ABC):
                 prompt_hash=prompt_hash,
                 raw_metadata=dict(data.get("raw_metadata", {})),
             )
-        except (OSError, KeyError, ValueError, TypeError):
+        except (OSError, json.JSONDecodeError, KeyError, ValueError, TypeError):
             return None
 
     def _write_cache(self, prompt_hash: str, response: LLMResponse) -> None:
         if self.cache_dir is None:
             return
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
-        path = self.cache_dir / f"{prompt_hash}.json"
-        path.write_text(json.dumps(asdict(response), indent=2, ensure_ascii=False), encoding="utf-8")
+        payload = json.dumps(asdict(response), indent=2, ensure_ascii=False)
+        with self._cache_lock:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            path = self.cache_dir / f"{prompt_hash}.json"
+            tmp_path = self.cache_dir / f".{prompt_hash}.{threading.get_ident()}.tmp"
+            tmp_path.write_text(payload, encoding="utf-8")
+            os.replace(tmp_path, path)
 
     def _record_telemetry(self, response: LLMResponse, messages: Sequence[dict[str, str]]) -> None:
         if not response.cached:
-            self.total_input_tokens += response.input_tokens
-            self.total_output_tokens += response.output_tokens
-            self.total_cost_usd = round(self.total_cost_usd + response.cost_usd, 8)
+            with self._telemetry_lock:
+                self.total_input_tokens += response.input_tokens
+                self.total_output_tokens += response.output_tokens
+                self.total_cost_usd = round(self.total_cost_usd + response.cost_usd, 8)
+            self._local_usage.input_tokens = int(getattr(self._local_usage, "input_tokens", 0)) + response.input_tokens
+            self._local_usage.output_tokens = (
+                int(getattr(self._local_usage, "output_tokens", 0)) + response.output_tokens
+            )
+            self._local_usage.cost_usd = round(
+                float(getattr(self._local_usage, "cost_usd", 0.0)) + response.cost_usd,
+                8,
+            )
         logger.info(
             "LLM call model=%s cached=%s in_tok=%d out_tok=%d cost_usd=%.6f latency_ms=%.1f",
             response.model_id,
@@ -325,7 +412,6 @@ class BaseLLMClient(ABC):
             response.latency_ms,
         )
         if self.trace_path is not None:
-            self.trace_path.parent.mkdir(parents=True, exist_ok=True)
             record = {
                 "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
                 "model_id": response.model_id,
@@ -340,8 +426,12 @@ class BaseLLMClient(ABC):
                 "prompt_preview": messages[-1]["content"][:200] if messages else "",
                 "response_preview": response.text[:200],
             }
-            with self.trace_path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            line = json.dumps(record, ensure_ascii=False) + "\n"
+            with _get_trace_lock(self.trace_path):
+                self.trace_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.trace_path.open("a", encoding="utf-8") as handle:
+                    handle.write(line)
+                    handle.flush()
 
     @abstractmethod
     def _invoke_backend(
@@ -365,9 +455,11 @@ class BedrockLLMClient(BaseLLMClient):
         *,
         region_name: str | None = None,
         timeout_s: float = 60.0,
-        max_retries: int = 5,
+        max_retries: int = 6,
         base_backoff_s: float = 1.0,
         max_backoff_s: float = 32.0,
+        max_pool_connections: int = 32,
+        abort_event: threading.Event | None = None,
         bedrock_client: Any | None = None,
         cache_dir: Path | str | None = ".llm_cache",
         use_cache: bool = True,
@@ -389,11 +481,17 @@ class BedrockLLMClient(BaseLLMClient):
         self.max_retries = int(max_retries)
         self.base_backoff_s = float(base_backoff_s)
         self.max_backoff_s = float(max_backoff_s)
+        self.max_pool_connections = max(16, int(max_pool_connections))
+        self.abort_event = abort_event
         self._client = bedrock_client
+        self._thread_clients = threading.local()
 
     def _get_client(self) -> Any:
         if self._client is not None:
             return self._client
+        tl_client = getattr(self._thread_clients, "bedrock", None)
+        if tl_client is not None:
+            return tl_client
         load_project_dotenv()
         import boto3
         from botocore.config import Config
@@ -404,10 +502,12 @@ class BedrockLLMClient(BaseLLMClient):
             region_name=self.region_name,
             connect_timeout=min(10.0, self.timeout_s),
             read_timeout=self.timeout_s,
-            retries={"max_attempts": 0},
+            max_pool_connections=self.max_pool_connections,
+            retries={"max_attempts": 1},
         )
-        self._client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
-        return self._client
+        tl_client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
+        self._thread_clients.bedrock = tl_client
+        return tl_client
 
     @staticmethod
     def _is_retryable(exc: Exception) -> bool:
@@ -458,6 +558,8 @@ class BedrockLLMClient(BaseLLMClient):
 
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
+            if self.abort_event is not None and self.abort_event.is_set():
+                raise BedrockAuthError("Aborted Bedrock request because global abort event is set.")
             try:
                 resp = client.converse(**kwargs)
                 output_msg = resp.get("output", {}).get("message", {})
@@ -474,19 +576,26 @@ class BedrockLLMClient(BaseLLMClient):
                 return text, in_tok, out_tok, meta
             except Exception as exc:
                 last_exc = exc
+                if is_auth_error(exc):
+                    raise
                 if attempt >= self.max_retries or not self._is_retryable(exc):
                     raise
                 delay = min(self.max_backoff_s, self.base_backoff_s * (2**attempt))
                 jitter = random.uniform(0.0, 0.25 * delay)
+                wait_s = delay + jitter
                 logger.warning(
                     "Bedrock converse retry attempt=%d/%d model=%s delay=%.2fs err=%s",
                     attempt + 1,
                     self.max_retries,
                     self.spec.model_id,
-                    delay + jitter,
+                    wait_s,
                     exc,
                 )
-                time.sleep(delay + jitter)
+                if self.abort_event is not None:
+                    if self.abort_event.wait(wait_s):
+                        raise BedrockAuthError("Aborted Bedrock retry due to global abort event.") from exc
+                else:
+                    time.sleep(wait_s)
 
         assert last_exc is not None
         raise last_exc
@@ -613,6 +722,7 @@ class MockLLMClient(BaseLLMClient):
         self._queue = list(responses) if responses else []
         self.default_response = default_response
         self.calls: list[dict[str, Any]] = []
+        self._mock_lock = threading.Lock()
 
     def _invoke_backend(
         self,
@@ -623,13 +733,14 @@ class MockLLMClient(BaseLLMClient):
         max_tokens: int,
         stop_sequences: Sequence[str] | None,
     ) -> tuple[str, int, int, dict[str, Any]]:
-        self.calls.append({"messages": list(messages), "system": system, "temperature": temperature})
-        if self.responder is not None:
-            text = self.responder(messages, system)
-        elif self._queue:
-            text = self._queue.pop(0)
-        else:
-            text = self.default_response
+        with self._mock_lock:
+            self.calls.append({"messages": list(messages), "system": system, "temperature": temperature})
+            if self.responder is not None:
+                text = self.responder(messages, system)
+            elif self._queue:
+                text = self._queue.pop(0)
+            else:
+                text = self.default_response
         in_tok = sum(max(1, len(m["content"].split())) for m in messages) + (len(system.split()) if system else 0)
         out_tok = max(1, len(text.split()))
         return text, in_tok, out_tok, {"engine": "mock"}
@@ -662,11 +773,12 @@ def create_llm_client(
             or os.getenv("AWS_DEFAULT_REGION")
             or str(defaults.get("region", "us-east-1"))
         )
+        effective_retries = int(kwargs.pop("max_retries", max(6, int(defaults.get("max_retries", 6)))))
         return BedrockLLMClient(
             spec=spec,
             region_name=resolved_region,
             timeout_s=float(defaults.get("timeout_s", 60.0)),
-            max_retries=int(defaults.get("max_retries", 5)),
+            max_retries=effective_retries,
             cache_dir=resolved_cache,
             use_cache=use_cache,
             trace_path=trace_path,

@@ -12,6 +12,9 @@ import hashlib
 import json
 import logging
 import os
+import random
+import threading
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
@@ -21,7 +24,14 @@ from typing import TYPE_CHECKING, Any
 import faiss
 import numpy as np
 
-from splitsecret.llm.client import DEFAULT_MODELS_YAML, load_models_config, load_project_dotenv
+from splitsecret.llm.client import (
+    DEFAULT_MODELS_YAML,
+    BedrockAuthError,
+    BedrockLLMClient,
+    is_auth_error,
+    load_models_config,
+    load_project_dotenv,
+)
 
 if TYPE_CHECKING:
     from splitsecret.data.synthpai_loader import SynthPAISubject
@@ -99,6 +109,9 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
         dimension: int = 1024,
         region_name: str | None = None,
         timeout_s: float = 30.0,
+        max_pool_connections: int = 32,
+        max_retries: int = 6,
+        abort_event: threading.Event | None = None,
         bedrock_client: Any | None = None,
     ) -> None:
         load_project_dotenv()
@@ -106,34 +119,79 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
         self.dimension = dimension
         self.region_name = region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
         self.timeout_s = timeout_s
+        self.max_pool_connections = max(16, int(max_pool_connections))
+        self.max_retries = int(max_retries)
+        self.abort_event = abort_event
         self._client = bedrock_client
+        self._thread_clients = threading.local()
 
     def _get_client(self) -> Any:
         if self._client is not None:
             return self._client
+        tl_client = getattr(self._thread_clients, "bedrock", None)
+        if tl_client is not None:
+            return tl_client
         load_project_dotenv()
         import boto3
         from botocore.config import Config
 
-        cfg = Config(region_name=self.region_name, read_timeout=self.timeout_s, connect_timeout=10.0)
-        self._client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
-        return self._client
+        cfg = Config(
+            region_name=self.region_name,
+            read_timeout=self.timeout_s,
+            connect_timeout=10.0,
+            max_pool_connections=self.max_pool_connections,
+            retries={"max_attempts": 1},
+        )
+        tl_client = boto3.client("bedrock-runtime", region_name=self.region_name, config=cfg)
+        self._thread_clients.bedrock = tl_client
+        return tl_client
 
-    def _embed_batch(self, texts: Sequence[str], *, input_type: str) -> np.ndarray:
+    def _invoke_with_retry(self, body: str) -> dict[str, Any]:
         client = self._get_client()
-        if "cohere" in self.model_id:
-            vecs: list[list[float]] = []
-            # Cohere Bedrock supports up to 96 texts per call, max 2048 chars per text
-            for i in range(0, len(texts), 96):
-                batch = [t[:2048] for t in texts[i : i + 96]]
-                body = json.dumps({"texts": batch, "input_type": input_type, "truncate": "END"})
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            if self.abort_event is not None and self.abort_event.is_set():
+                raise BedrockAuthError("Aborted Bedrock embedding request due to global abort event.")
+            try:
                 resp = client.invoke_model(
                     modelId=self.model_id,
                     body=body,
                     accept="application/json",
                     contentType="application/json",
                 )
-                payload = json.loads(resp["body"].read().decode("utf-8"))
+                return dict(json.loads(resp["body"].read().decode("utf-8")))
+            except Exception as exc:
+                last_exc = exc
+                if is_auth_error(exc):
+                    raise
+                if attempt >= self.max_retries or not BedrockLLMClient._is_retryable(exc):
+                    raise
+                delay = min(32.0, 1.0 * (2**attempt))
+                wait_s = delay + random.uniform(0.0, 0.25 * delay)
+                logger.warning(
+                    "Bedrock embedding retry attempt=%d/%d model=%s delay=%.2fs err=%s",
+                    attempt + 1,
+                    self.max_retries,
+                    self.model_id,
+                    wait_s,
+                    exc,
+                )
+                if self.abort_event is not None:
+                    if self.abort_event.wait(wait_s):
+                        raise BedrockAuthError("Aborted Bedrock embedding retry due to global abort event.") from exc
+                else:
+                    time.sleep(wait_s)
+        assert last_exc is not None
+        raise last_exc
+
+    def _embed_batch(self, texts: Sequence[str], *, input_type: str) -> np.ndarray:
+        if "cohere" in self.model_id:
+            vecs: list[list[float]] = []
+            # Cohere Bedrock supports up to 96 texts per call, max 2048 chars per text
+            for i in range(0, len(texts), 96):
+                batch = [t[:2048] for t in texts[i : i + 96]]
+                body = json.dumps({"texts": batch, "input_type": input_type, "truncate": "END"})
+                payload = self._invoke_with_retry(body)
                 vecs.extend(payload["embeddings"])
             return _l2_normalize(np.asarray(vecs, dtype=np.float32))
 
@@ -141,13 +199,7 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
         titan_vecs: list[list[float]] = []
         for text in texts:
             body = json.dumps({"inputText": text, "dimensions": self.dimension, "normalize": True})
-            resp = client.invoke_model(
-                modelId=self.model_id,
-                body=body,
-                accept="application/json",
-                contentType="application/json",
-            )
-            payload = json.loads(resp["body"].read().decode("utf-8"))
+            payload = self._invoke_with_retry(body)
             titan_vecs.append(payload["embedding"])
         return _l2_normalize(np.asarray(titan_vecs, dtype=np.float32))
 
@@ -236,6 +288,8 @@ class HybridEmbeddingProvider(BaseEmbeddingProvider):
         fallback: BaseEmbeddingProvider | None = None,
         allow_hash_fallback: bool = False,
         config_path: Path | None = None,
+        max_pool_connections: int = 32,
+        abort_event: threading.Event | None = None,
     ) -> None:
         cfg_path = config_path or DEFAULT_MODELS_YAML
         emb_cfg: dict[str, Any] = {}
@@ -258,6 +312,8 @@ class HybridEmbeddingProvider(BaseEmbeddingProvider):
                     or os.getenv("AWS_DEFAULT_REGION")
                     or str(defaults.get("region", "us-east-1"))
                 ),
+                max_pool_connections=max_pool_connections,
+                abort_event=abort_event,
             )
 
         if fallback is not None:
@@ -278,23 +334,30 @@ class HybridEmbeddingProvider(BaseEmbeddingProvider):
         self.model_id = self.primary.model_id
         self.dimension = self.primary.dimension
         self.used_fallback = False
+        self._primary_succeeded = False
+        self._state_lock = threading.Lock()
 
     def _call_with_fallback(self, fn_name: str, arg: Any) -> np.ndarray:
         if not self.used_fallback:
             try:
                 vecs = getattr(self.primary, fn_name)(arg)
-                self._active = self.primary
-                self.model_id = self.primary.model_id
-                self.dimension = int(vecs.shape[1]) if vecs.size else self.primary.dimension
+                with self._state_lock:
+                    self._primary_succeeded = True
+                    self._active = self.primary
+                    self.model_id = self.primary.model_id
+                    self.dimension = int(vecs.shape[1]) if vecs.size else self.primary.dimension
                 return vecs
             except Exception as exc:
+                if is_auth_error(exc, include_403=self._primary_succeeded):
+                    raise
                 logger.warning(
                     "Bedrock embedding (%s) failed (%s); falling back to %s",
                     self.primary.model_id,
                     exc,
                     self.fallback.model_id,
                 )
-                self.used_fallback = True
+                with self._state_lock:
+                    self.used_fallback = True
 
         try:
             vecs = getattr(self.fallback, fn_name)(arg)
@@ -329,6 +392,7 @@ class FAISSRetriever:
         self.embedding_provider: BaseEmbeddingProvider = embedding_provider or HybridEmbeddingProvider()
         self._index: faiss.Index | None = None
         self._chunks: list[DocumentChunk] = []
+        self._faiss_lock = threading.Lock()
 
     @property
     def size(self) -> int:
@@ -340,13 +404,14 @@ class FAISSRetriever:
             return 0
         texts = [c.text for c in chunks]
         vecs = self.embedding_provider.embed_documents(texts)
-        if self._index is None:
-            self._index = faiss.IndexFlatIP(int(vecs.shape[1]))
-        elif int(vecs.shape[1]) != self._index.d:
-            raise ValueError(f"Embedding dimension mismatch: index={self._index.d}, batch={vecs.shape[1]}")
-        self._index.add(np.ascontiguousarray(vecs, dtype=np.float32))
-        self._chunks.extend(chunks)
-        return len(chunks)
+        with self._faiss_lock:
+            if self._index is None:
+                self._index = faiss.IndexFlatIP(int(vecs.shape[1]))
+            elif int(vecs.shape[1]) != self._index.d:
+                raise ValueError(f"Embedding dimension mismatch: index={self._index.d}, batch={vecs.shape[1]}")
+            self._index.add(np.ascontiguousarray(vecs, dtype=np.float32))
+            self._chunks.extend(chunks)
+            return len(chunks)
 
     def add_subjects(
         self,
@@ -381,8 +446,9 @@ class FAISSRetriever:
         if self._index is None or not self._chunks or top_k <= 0:
             return []
         q_vec = np.ascontiguousarray(self.embedding_provider.embed_query(query), dtype=np.float32)
-        search_k = len(self._chunks) if subject_filter is not None else min(top_k, len(self._chunks))
-        scores, indices = self._index.search(q_vec, search_k)
+        with self._faiss_lock:
+            search_k = len(self._chunks) if subject_filter is not None else min(top_k, len(self._chunks))
+            scores, indices = self._index.search(q_vec, search_k)
         results: list[RetrievalResult] = []
         for score, idx in zip(scores[0], indices[0], strict=False):
             if idx < 0 or idx >= len(self._chunks):

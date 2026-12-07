@@ -137,10 +137,10 @@ class PresidioBaseline:
 
     name = "presidio"
 
-    def __init__(self, rag: RAGGenerator, *, use_presidio: bool = True) -> None:
+    def __init__(self, rag: RAGGenerator, *, use_presidio: bool = True, analyzer: Any | None = None) -> None:
         self.rag = rag
-        self._analyzer: Any | None = None
-        if use_presidio:
+        self._analyzer: Any | None = analyzer
+        if use_presidio and self._analyzer is None:
             try:
                 from presidio_analyzer import AnalyzerEngine
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 import csv
 import json
 import math
+import os
+import threading
 from collections.abc import Iterable, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -49,7 +51,10 @@ def read_csv(path: Path) -> list[dict[str, str]]:
 
 def write_json(path: Path, obj: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
+    payload = json.dumps(obj, indent=2, sort_keys=True, default=str) + "\n"
+    tmp_path = path.parent / f".{path.name}.{threading.get_ident()}.tmp"
+    tmp_path.write_text(payload, encoding="utf-8")
+    os.replace(tmp_path, path)
 
 
 def read_json(path: Path) -> Any:

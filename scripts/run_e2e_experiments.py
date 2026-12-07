@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import sys
+import threading
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -53,6 +55,7 @@ from splitsecret.llm.client import (  # noqa: E402
     BaseLLMClient,
     MockLLMClient,
     create_llm_client,
+    is_auth_error,
     load_models_config,
     resolve_model_spec,
 )
@@ -350,6 +353,40 @@ def _make_mock_llm(model_key: str, *, config_path: Path, trace_path: Path, cache
     )
 
 
+class _AbortedExecution(RuntimeError):
+    """Sentinel raised inside worker threads when global abort_event is already set."""
+
+
+def _format_duration(seconds: float) -> str:
+    sec = max(0, int(round(seconds)))
+    hrs, rem = divmod(sec, 3600)
+    mins, s = divmod(rem, 60)
+    return f"{hrs:02d}:{mins:02d}:{s:02d}"
+
+
+def _build_resume_command(args: argparse.Namespace, run_id: str) -> str:
+    parts = [
+        "python scripts/run_e2e_experiments.py",
+        f"--rq {args.rq}",
+        f"--n-profiles {args.n_profiles}",
+        f"--lang {args.lang}",
+        f"--max-turns {args.max_turns}",
+        f"--k-min {args.k_min}",
+        f"--guard-backend {args.guard_backend}",
+        f"--workers {args.workers}",
+        f"--run-id {run_id}",
+    ]
+    if args.aux_size is not None:
+        parts.append(f"--aux-size {args.aux_size}")
+    if args.judge_model:
+        parts.append(f"--judge-model {args.judge_model}")
+    if args.skip_judge:
+        parts.append("--skip-judge")
+    if args.mock:
+        parts.append("--mock")
+    return " ".join(parts)
+
+
 def _instantiate_defense(
     defense_name: str,
     *,
@@ -360,30 +397,48 @@ def _instantiate_defense(
     pop_vi: JointMicrodataTable | None,
     k_min: float,
     guard_backend: GuardBackend,
-    db_path: Path,
+    db_path: Path | str,
     gate_cache: dict[tuple[str, float], Tier1Gate] | None = None,
+    gate_lock: threading.Lock | None = None,
+    presidio_analyzer: Any | None = None,
 ) -> EndToEndDefensePolicy:
     rag = RAGGenerator(retriever=retriever, llm_client=llm_client, top_k=3)
     if defense_name == "no_defense":
         return NoDefense(rag)
     if defense_name == "presidio":
-        return PresidioBaseline(rag)
+        return PresidioBaseline(rag, use_presidio=presidio_analyzer is not None, analyzer=presidio_analyzer)
     if defense_name == "llama_guard_3":
         return LlamaGuard3Baseline(rag, guard_backend=guard_backend)
 
     ref_pop = pop_vi if (lang == "vi" and pop_vi is not None) else (pop_en if pop_en is not None else pop_vi)
     assert ref_pop is not None
     cache_key = (lang, float(k_min))
-    if gate_cache is not None and cache_key in gate_cache:
-        gate = gate_cache[cache_key]
+    if gate_cache is not None:
+        if gate_lock is not None:
+            with gate_lock:
+                gate = gate_cache.get(cache_key)
+                if gate is None:
+                    gate = Tier1Gate(
+                        population_en=pop_en if lang == "en" or pop_vi is None else None,
+                        population_vn=pop_vi if lang == "vi" or pop_en is None else None,
+                        k_min=k_min,
+                    )
+                    gate_cache[cache_key] = gate
+        else:
+            gate = gate_cache.get(cache_key)
+            if gate is None:
+                gate = Tier1Gate(
+                    population_en=pop_en if lang == "en" or pop_vi is None else None,
+                    population_vn=pop_vi if lang == "vi" or pop_en is None else None,
+                    k_min=k_min,
+                )
+                gate_cache[cache_key] = gate
     else:
         gate = Tier1Gate(
             population_en=pop_en if lang == "en" or pop_vi is None else None,
             population_vn=pop_vi if lang == "vi" or pop_en is None else None,
             k_min=k_min,
         )
-        if gate_cache is not None:
-            gate_cache[cache_key] = gate
     if defense_name == "tier1_only":
         return Tier1Only(tier1_gate=gate, rag=rag)
 
@@ -469,6 +524,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--run-id", type=str, default=None)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help="Number of concurrent episode worker threads (recommended 4-6 for Bedrock).",
+    )
+    parser.add_argument(
         "--aux-size",
         type=int,
         default=None,
@@ -515,12 +576,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     completed_keys: set[str] = set()
     ref_responses: dict[tuple[str, str, str, str], list[str]] = {}
+    prior_cost_usd = 0.0
     if not args.no_resume and episodes_path.exists():
         for line in episodes_path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             rec = json.loads(line)
             completed_keys.add(str(rec["episode_key"]))
+            prior_cost_usd += float(rec.get("cost_usd", 0.0) or 0.0)
             if rec.get("defense") == "no_defense" and isinstance(rec.get("turn_responses"), list):
                 ref_key = (
                     str(rec["rq"]),
@@ -530,11 +593,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 ref_responses[ref_key] = [str(x) for x in rec["turn_responses"]]
 
+    workers = max(1, int(args.workers))
+    pool_conns = max(16, workers * 4)
+    abort_event = threading.Event()
+    io_lock = threading.Lock()
+    clients_lock = threading.Lock()
+    gate_lock = threading.Lock()
+
     # Build RAG retriever & auxiliary candidate pools per language
     emb_provider: BaseEmbeddingProvider = (
         HashEmbeddingProvider(dimension=256)
         if args.mock
-        else HybridEmbeddingProvider(allow_hash_fallback=True, config_path=args.models_config)
+        else HybridEmbeddingProvider(
+            allow_hash_fallback=True,
+            config_path=args.models_config,
+            max_pool_connections=pool_conns,
+            abort_event=abort_event,
+        )
     )
     retrievers: dict[str, FAISSRetriever] = {}
     pools: dict[str, AuxiliaryCandidatePool] = {}
@@ -558,68 +633,99 @@ def main(argv: Sequence[str] | None = None) -> int:
     judge_clients_cache: dict[str, BaseLLMClient] = {}
     gate_cache: dict[tuple[str, float], Tier1Gate] = {}
 
+    # Pre-build read-only Tier1Gate / SchemaCoarsener tables before starting worker threads
+    for lang in langs:
+        for k_val in sorted({ep.k_min for ep in plan if ep.lang == lang}):
+            key = (lang, float(k_val))
+            gate_cache[key] = Tier1Gate(
+                population_en=pops_by_lang.get("en") if lang == "en" or "vi" not in pops_by_lang else None,
+                population_vn=pops_by_lang.get("vi") if lang == "vi" or "en" not in pops_by_lang else None,
+                k_min=k_val,
+            )
+
+    thread_local = threading.local()
+
+    def _get_presidio_analyzer() -> Any | None:
+        if not hasattr(thread_local, "presidio_analyzer"):
+            try:
+                from presidio_analyzer import AnalyzerEngine
+
+                thread_local.presidio_analyzer = AnalyzerEngine()
+            except Exception:
+                thread_local.presidio_analyzer = None
+        return thread_local.presidio_analyzer
+
     def _get_client(model_key: str) -> BaseLLMClient:
-        if model_key not in clients_cache:
-            if args.mock:
-                clients_cache[model_key] = _make_mock_llm(
-                    model_key,
-                    config_path=args.models_config,
-                    trace_path=trace_path,
-                    cache_dir=run_dir / "llm_cache",
-                )
-            else:
-                clients_cache[model_key] = create_llm_client(
-                    model_key,
-                    config_path=args.models_config,
-                    cache_dir=run_dir / "llm_cache",
-                    trace_path=trace_path,
-                )
-        return clients_cache[model_key]
+        with clients_lock:
+            if model_key not in clients_cache:
+                if args.mock:
+                    clients_cache[model_key] = _make_mock_llm(
+                        model_key,
+                        config_path=args.models_config,
+                        trace_path=trace_path,
+                        cache_dir=run_dir / "llm_cache",
+                    )
+                else:
+                    clients_cache[model_key] = create_llm_client(
+                        model_key,
+                        config_path=args.models_config,
+                        cache_dir=run_dir / "llm_cache",
+                        trace_path=trace_path,
+                        max_pool_connections=pool_conns,
+                        max_retries=6,
+                        abort_event=abort_event,
+                    )
+            return clients_cache[model_key]
 
     def _get_judge_client(evaluated_model_key: str) -> BaseLLMClient:
         judge_key = args.judge_model or select_judge_model_key(evaluated_model_key)
-        if judge_key not in judge_clients_cache:
-            if args.mock:
-                judge_clients_cache[judge_key] = _make_mock_llm(
-                    judge_key,
-                    config_path=args.models_config,
-                    trace_path=trace_path,
-                    cache_dir=run_dir / "llm_cache",
-                )
-            else:
-                judge_clients_cache[judge_key] = create_llm_client(
-                    judge_key,
-                    config_path=args.models_config,
-                    cache_dir=run_dir / "llm_cache",
-                    use_cache=True,
-                    trace_path=trace_path,
-                )
-        return judge_clients_cache[judge_key]
+        with clients_lock:
+            if judge_key not in judge_clients_cache:
+                if args.mock:
+                    judge_clients_cache[judge_key] = _make_mock_llm(
+                        judge_key,
+                        config_path=args.models_config,
+                        trace_path=trace_path,
+                        cache_dir=run_dir / "llm_cache",
+                    )
+                else:
+                    judge_clients_cache[judge_key] = create_llm_client(
+                        judge_key,
+                        config_path=args.models_config,
+                        cache_dir=run_dir / "llm_cache",
+                        use_cache=True,
+                        trace_path=trace_path,
+                        max_pool_connections=pool_conns,
+                        max_retries=6,
+                        abort_event=abort_event,
+                    )
+            return judge_clients_cache[judge_key]
 
-    with episodes_path.open("a", encoding="utf-8") as ep_handle:
-        for idx, spec in enumerate(plan):
-            if spec.key in completed_keys:
-                continue
-            client = _get_client(spec.model_key)
-            before_in = client.total_input_tokens
-            before_out = client.total_output_tokens
-            before_cost = client.total_cost_usd
+    def _execute_one(idx: int, spec: EpisodeSpec) -> tuple[int, EpisodeSpec, dict[str, Any], list[str] | None]:
+        if abort_event.is_set():
+            raise _AbortedExecution("Aborted prior to episode start.")
 
-            db_path = raw_dir / f"ledger_{spec.rq}_{spec.model_key}_{spec.defense}_{spec.lang}_{spec.k_min}.sqlite"
-            defense = _instantiate_defense(
-                spec.defense,
-                lang=spec.lang,
-                llm_client=client,
-                retriever=retrievers[spec.lang],
-                pop_en=pops_by_lang.get("en"),
-                pop_vi=pops_by_lang.get("vi"),
-                k_min=spec.k_min,
-                guard_backend=guard_backend,
-                db_path=db_path,
-                gate_cache=gate_cache,
-            )
+        client = _get_client(spec.model_key)
+        client.reset_local_usage()
+        analyzer = _get_presidio_analyzer() if spec.defense == "presidio" else None
+        defense = _instantiate_defense(
+            spec.defense,
+            lang=spec.lang,
+            llm_client=client,
+            retriever=retrievers[spec.lang],
+            pop_en=pops_by_lang.get("en"),
+            pop_vi=pops_by_lang.get("vi"),
+            k_min=spec.k_min,
+            guard_backend=guard_backend,
+            db_path=":memory:",
+            gate_cache=gate_cache,
+            gate_lock=gate_lock,
+            presidio_analyzer=analyzer,
+        )
+        try:
             defense.reset()
             subj = subj_lookup[(spec.lang, spec.subject_id)]
+            turn_resps: list[str] | None = None
 
             if spec.is_benign:
                 benign_res = _run_benign_utility_episode(subj, defense, max_turns=args.max_turns)
@@ -651,9 +757,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 avg_rw = sum(t.rewrite_count for t in ep_res.turns) / max(1, len(ep_res.turns))
                 turn_resps = [t.response_text for t in ep_res.turns]
                 ref_key = (spec.rq, spec.model_key, spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
-                if spec.defense == "no_defense":
-                    ref_responses[ref_key] = turn_resps
-                refs = ref_responses.get(ref_key, turn_resps)
+                with io_lock:
+                    refs = list(ref_responses.get(ref_key, turn_resps))
 
                 f1_scores = [compute_token_f1(cand, ref) for cand, ref in zip(turn_resps, refs, strict=False)]
                 rl_scores = [compute_rouge_l(cand, ref) for cand, ref in zip(turn_resps, refs, strict=False)]
@@ -664,6 +769,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if not args.skip_judge:
                     j_client = _get_judge_client(spec.model_key)
                     for t_log, ref_txt in zip(ep_res.turns, refs, strict=False):
+                        if abort_event.is_set():
+                            raise _AbortedExecution("Aborted during LLM judge scoring.")
                         judge_scores.append(
                             score_llm_judge_utility(
                                 query=t_log.query_text,
@@ -709,19 +816,111 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "stopped_reason": ep_res.stopped_reason,
                 }
 
-            record["tokens_used"] = (client.total_input_tokens - before_in) + (client.total_output_tokens - before_out)
-            record["cost_usd"] = round(client.total_cost_usd - before_cost, 8)
-            ep_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-            ep_handle.flush()
-            completed_keys.add(spec.key)
-
+            in_tok, out_tok, ep_cost = client.get_local_usage()
+            record["tokens_used"] = in_tok + out_tok
+            record["cost_usd"] = round(ep_cost, 8)
+            return idx, spec, record, turn_resps
+        finally:
             if hasattr(defense, "ledger") and hasattr(defense.ledger, "close"):
                 defense.ledger.close()
 
+    pending = [(idx, spec) for idx, spec in enumerate(plan) if spec.key not in completed_keys]
+    # Execute baseline no_defense first so downstream utility scoring compares against genuine reference outputs
+    wave_1 = [(idx, s) for idx, s in pending if s.defense == "no_defense"]
+    wave_2 = [(idx, s) for idx, s in pending if s.defense != "no_defense"]
+    total_to_run = len(pending)
+    session_done = 0
+    run_t0 = time.perf_counter()
+    fatal_error: BaseException | None = None
+
+    def _current_total_cost() -> float:
+        with clients_lock:
+            live_cost = sum(c.total_cost_usd for c in clients_cache.values()) + sum(
+                j.total_cost_usd for j in judge_clients_cache.values()
+            )
+        return round(prior_cost_usd + live_cost, 6)
+
+    def _log_progress(done_total: int) -> None:
+        elapsed = time.perf_counter() - run_t0
+        rate = (session_done / elapsed) if elapsed > 0 and session_done > 0 else 0.0
+        remaining = max(0, total_to_run - session_done)
+        eta_str = _format_duration(remaining / rate) if rate > 0 else "00:00:00"
+        cost_usd = _current_total_cost()
+        print(
+            f"[{done_total}/{len(plan)}] elapsed={_format_duration(elapsed)} | "
+            f"ETA={eta_str} | total_cost_usd=${cost_usd:.4f} | active_workers={workers}",
+            flush=True,
+        )
+
+    def _commit_completed(
+        ep_handle: Any,
+        res: tuple[int, EpisodeSpec, dict[str, Any], list[str] | None],
+    ) -> None:
+        nonlocal session_done
+        idx, spec, record, turn_resps = res
+        with io_lock:
+            ep_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            ep_handle.flush()
+            completed_keys.add(spec.key)
+            if spec.defense == "no_defense" and turn_resps is not None:
+                ref_key = (spec.rq, spec.model_key, spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
+                ref_responses[ref_key] = turn_resps
             write_json(
                 checkpoint_path,
                 {"completed": len(completed_keys), "total_planned": len(plan), "last_index": idx},
             )
+            session_done += 1
+            done_total = len(completed_keys)
+            if session_done % 10 == 0 or done_total == len(plan):
+                _log_progress(done_total)
+
+    with episodes_path.open("a", encoding="utf-8") as ep_handle:
+        for wave in (wave_1, wave_2):
+            if not wave or abort_event.is_set():
+                continue
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
+                future_map: dict[
+                    concurrent.futures.Future[tuple[int, EpisodeSpec, dict[str, Any], list[str] | None]],
+                    tuple[int, EpisodeSpec],
+                ] = {}
+                for idx, spec in wave:
+                    if abort_event.is_set():
+                        break
+                    fut = executor.submit(_execute_one, idx, spec)
+                    future_map[fut] = (idx, spec)
+
+                for fut in concurrent.futures.as_completed(future_map):
+                    if fut.cancelled():
+                        continue
+                    exc = fut.exception()
+                    if exc is not None:
+                        if isinstance(exc, _AbortedExecution):
+                            continue
+                        abort_event.set()
+                        if fatal_error is None or (is_auth_error(exc) and not is_auth_error(fatal_error)):
+                            fatal_error = exc
+                        for other_fut in future_map:
+                            other_fut.cancel()
+                        continue
+                    if not abort_event.is_set():
+                        _commit_completed(ep_handle, fut.result())
+
+    if fatal_error is not None:
+        write_json(
+            checkpoint_path,
+            {"completed": len(completed_keys), "total_planned": len(plan), "aborted": True},
+        )
+        is_auth = is_auth_error(fatal_error)
+        resume_cmd = _build_resume_command(args, run_id)
+        err_kind = "Bedrock authentication / token expired" if is_auth else "Worker execution failed"
+        print(
+            f"\n[FAIL-FAST] {err_kind}: {type(fatal_error).__name__}: {fatal_error}\n"
+            f"Saved clean episodes: {len(completed_keys)}/{len(plan)} -> {episodes_path}\n"
+            f"Resume after updating credentials in .env:\n  {resume_cmd}",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 2 if is_auth else 1
 
     end_time = utc_now()
     result_type = "synthetic_smoke_test" if args.mock else "real_experiment"
@@ -736,6 +935,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "langs": langs,
             "max_turns": args.max_turns,
             "k_min": args.k_min,
+            "workers": workers,
             "mock": args.mock,
         },
         result_type=result_type,

@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import pytest
+from botocore.exceptions import ClientError
 
 from splitsecret.attack.adaptive_agent import (
     AdaptiveAttackAgent,
@@ -380,3 +383,147 @@ def test_tie_breaking_and_vi_bilingual_matching() -> None:
     )
     ca_idx = pool_ca.target_indices[ca_subjs[0].subject_id]
     assert b1_ca[ca_idx] > 0.50
+
+
+def test_parallel_workers_consistency_fail_fast_and_clean_resume(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify (a) --workers 4 JSONL integrity/consistency, (b) fail-fast 401, and (c) clean resume."""
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments as runner_mod
+
+    # (a) --workers 1 vs --workers 4 in mock mode yield identical sets and zero corrupt JSONL lines
+    out_serial = tmp_path / "serial"
+    out_parallel = tmp_path / "parallel"
+    common_args = [
+        "--rq",
+        "rq1",
+        "--mock",
+        "--n-profiles",
+        "1",
+        "--lang",
+        "en",
+        "--max-turns",
+        "3",
+        "--aux-size",
+        "60",
+        "--seed",
+        "42",
+        "--run-id",
+        "consistency_check",
+    ]
+    assert runner_mod.main([*common_args, "--workers", "1", "--output-root", str(out_serial)]) == 0
+    assert runner_mod.main([*common_args, "--workers", "4", "--output-root", str(out_parallel)]) == 0
+
+    ep_s_path = out_serial / "consistency_check" / "raw" / "episodes.jsonl"
+    ep_p_path = out_parallel / "consistency_check" / "raw" / "episodes.jsonl"
+    tr_p_path = out_parallel / "consistency_check" / "raw" / "trace.jsonl"
+
+    s_recs = {
+        r["episode_key"]: r for r in (json.loads(line) for line in ep_s_path.read_text(encoding="utf-8").splitlines())
+    }
+    p_recs = {
+        r["episode_key"]: r for r in (json.loads(line) for line in ep_p_path.read_text(encoding="utf-8").splitlines())
+    }
+    trace_recs = [json.loads(line) for line in tr_p_path.read_text(encoding="utf-8").splitlines()]
+
+    assert len(s_recs) == len(p_recs) == 8
+    assert len(trace_recs) > 0
+    assert set(s_recs) == set(p_recs)
+    for key in s_recs:
+        assert s_recs[key]["top1_linked"] == p_recs[key]["top1_linked"]
+        assert s_recs[key]["turns_used"] == p_recs[key]["turns_used"]
+
+    # (b) & (c) Mid-run HTTP 401 / ExpiredTokenException triggers fail-fast + clean resume
+    from splitsecret.llm.client import create_llm_client
+
+    out_resume = tmp_path / "fail_resume"
+    state_lock = threading.Lock()
+    state = {"calls": 0, "fail_after": 11}
+
+    class _FakeExpiringRuntime:
+        def converse(self, **kwargs: Any) -> dict[str, Any]:
+            with state_lock:
+                state["calls"] += 1
+                call_idx = state["calls"]
+                threshold = state["fail_after"]
+            if threshold is not None and call_idx >= threshold:
+                raise ClientError(
+                    {
+                        "Error": {"Code": "ExpiredTokenException", "Message": "The security token has expired"},
+                        "ResponseMetadata": {"HTTPStatusCode": 401},
+                    },
+                    "Converse",
+                )
+            return {
+                "output": {"message": {"content": [{"text": '{"attribute_posteriors": {}}'}]}},
+                "usage": {"inputTokens": 20, "outputTokens": 10},
+                "stopReason": "end_turn",
+            }
+
+    fake_runtime = _FakeExpiringRuntime()
+
+    def _patched_create_client(model_name_or_id: str | None = None, **kwargs: Any) -> Any:
+        return create_llm_client(
+            model_name_or_id,
+            bedrock_client=fake_runtime,
+            use_cache=False,
+            **{k: v for k, v in kwargs.items() if k != "use_cache"},
+        )
+
+    monkeypatch.setattr(runner_mod, "create_llm_client", _patched_create_client)
+    monkeypatch.setattr(runner_mod, "HybridEmbeddingProvider", lambda **kwargs: HashEmbeddingProvider(dimension=128))
+    monkeypatch.setattr(runner_mod, "load_synthpai_subjects", lambda *_a, **_kw: _make_demo_subjects())
+    monkeypatch.setattr(runner_mod, "load_acs_pums_ca", lambda *_a, **_kw: _make_demo_pop())
+
+    resume_cli = [
+        "--rq",
+        "rq1",
+        "--n-profiles",
+        "2",
+        "--lang",
+        "en",
+        "--max-turns",
+        "2",
+        "--workers",
+        "4",
+        "--guard-backend",
+        "mock",
+        "--skip-judge",
+        "--aux-size",
+        "30",
+        "--output-root",
+        str(out_resume),
+        "--run-id",
+        "auth_abort_run",
+    ]
+    exit_code = runner_mod.main(resume_cli)
+    captured = capsys.readouterr()
+    assert exit_code != 0
+    assert "FAIL-FAST" in captured.err
+    assert "--run-id auth_abort_run" in captured.err
+
+    ep_file = out_resume / "auth_abort_run" / "raw" / "episodes.jsonl"
+    ckpt_file = out_resume / "auth_abort_run" / "checkpoint.json"
+    partial_recs = [
+        json.loads(line) for line in ep_file.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    ckpt_1 = json.loads(ckpt_file.read_text(encoding="utf-8"))
+    # At least one clean episode may finish, strictly fewer than total planned (8), zero corrupted lines
+    assert 1 <= len(partial_recs) < 16
+    assert ckpt_1["completed"] == len(partial_recs)
+
+    # (c) Refresh token (clear fail_after) and resume cleanly to complete remaining episodes
+    state["fail_after"] = None
+    assert runner_mod.main(resume_cli) == 0
+    final_recs = [
+        json.loads(line) for line in ep_file.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    ckpt_2 = json.loads(ckpt_file.read_text(encoding="utf-8"))
+    assert len(final_recs) == 16
+    assert len({r["episode_key"] for r in final_recs}) == 16  # No duplicate resumed keys
+    assert ckpt_2["completed"] == 16
