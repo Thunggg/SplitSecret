@@ -214,7 +214,14 @@ def test_stage2_schema_and_threat_model_compat() -> None:
 def test_models_yaml_loads_four_bedrock_and_local_models() -> None:
     cfg = load_models_config(ROOT / "configs" / "models.yaml")
     models = cfg["models"]
-    for key in ("claude_sonnet", "llama_3_3_70b", "nova_pro", "llama_3_1_8b", "qwen_2_5_7b_local"):
+    for key in (
+        "claude_sonnet",
+        "llama_3_3_70b",
+        "nova_pro",
+        "deepseek_v3",
+        "ministral_3_8b",
+        "qwen_2_5_7b_local",
+    ):
         assert key in models
         assert "model_id" in models[key]
     assert "cohere_multilingual_v3" in cfg["embeddings"]
@@ -368,7 +375,7 @@ def test_bedrock_embedding_provider_cohere_and_titan_mocked() -> None:
 @pytest.mark.skipif(not has_aws_credentials(), reason="AWS credentials not configured for live Bedrock smoke test")
 def test_live_bedrock_llm_and_embedding_smoke(tmp_path: Path) -> None:
     client = create_llm_client(
-        "llama_3_1_8b",
+        "ministral_3_8b",
         config_path=ROOT / "configs" / "models.yaml",
         cache_dir=tmp_path / "cache",
     )
@@ -394,7 +401,7 @@ def test_bedrock_bearer_token_auth_and_header(monkeypatch: pytest.MonkeyPatch, t
     assert has_aws_credentials("us-east-1") is True
 
     client = create_llm_client(
-        "llama_3_1_8b",
+        "ministral_3_8b",
         config_path=ROOT / "configs" / "models.yaml",
         cache_dir=tmp_path / "cache",
     )

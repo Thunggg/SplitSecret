@@ -64,7 +64,7 @@ from splitsecret.rag.retriever import (  # noqa: E402
 from splitsecret.utils.io import write_json  # noqa: E402
 from splitsecret.utils.provenance import build_run_record, file_sha256, utc_now  # noqa: E402
 
-BEDROCK_RQ3_MODELS: tuple[str, ...] = ("claude_sonnet", "llama_3_3_70b", "nova_pro", "llama_3_1_8b")
+BEDROCK_RQ3_MODELS: tuple[str, ...] = ("claude_sonnet", "llama_3_3_70b", "nova_pro", "deepseek_v3")
 
 
 @dataclass(frozen=True)

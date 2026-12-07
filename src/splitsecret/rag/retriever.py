@@ -123,9 +123,9 @@ class BedrockEmbeddingProvider(BaseEmbeddingProvider):
         client = self._get_client()
         if "cohere" in self.model_id:
             vecs: list[list[float]] = []
-            # Cohere Bedrock supports up to 96 texts per call
+            # Cohere Bedrock supports up to 96 texts per call, max 2048 chars per text
             for i in range(0, len(texts), 96):
-                batch = list(texts[i : i + 96])
+                batch = [t[:2048] for t in texts[i : i + 96]]
                 body = json.dumps({"texts": batch, "input_type": input_type, "truncate": "END"})
                 resp = client.invoke_model(
                     modelId=self.model_id,

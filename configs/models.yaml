@@ -17,10 +17,18 @@ defaults:
 models:
   claude_sonnet:
     backend: bedrock
-    model_id: us.anthropic.claude-sonnet-4-20250514-v1:0
-    display_name: Claude Sonnet 4
+    model_id: us.anthropic.claude-sonnet-4-6
+    display_name: Claude Sonnet 4.6
     input_cost_per_1m_usd: 3.0
     output_cost_per_1m_usd: 15.0
+    max_context_tokens: 200000
+
+  claude_haiku:
+    backend: bedrock
+    model_id: us.anthropic.claude-haiku-4-5-20251001-v1:0
+    display_name: Claude Haiku 4.5
+    input_cost_per_1m_usd: 1.0
+    output_cost_per_1m_usd: 5.0
     max_context_tokens: 200000
 
   llama_3_3_70b:
@@ -39,20 +47,28 @@ models:
     output_cost_per_1m_usd: 3.20
     max_context_tokens: 300000
 
-  deepseek_r1:
+  nova_lite:
     backend: bedrock
-    model_id: us.deepseek.r1-v1:0
-    display_name: DeepSeek R1
-    input_cost_per_1m_usd: 1.35
-    output_cost_per_1m_usd: 5.40
+    model_id: us.amazon.nova-lite-v1:0
+    display_name: Amazon Nova Lite
+    input_cost_per_1m_usd: 0.06
+    output_cost_per_1m_usd: 0.24
+    max_context_tokens: 300000
+
+  deepseek_v3:
+    backend: bedrock
+    model_id: deepseek.v3.2
+    display_name: DeepSeek V3.2
+    input_cost_per_1m_usd: 0.58
+    output_cost_per_1m_usd: 1.68
     max_context_tokens: 128000
 
-  llama_3_1_8b:
+  ministral_3_8b:
     backend: bedrock
-    model_id: us.meta.llama3-1-8b-instruct-v1:0
-    display_name: Llama 3.1 8B Instruct
-    input_cost_per_1m_usd: 0.22
-    output_cost_per_1m_usd: 0.22
+    model_id: mistral.ministral-3-8b-instruct
+    display_name: Ministral 3 8B
+    input_cost_per_1m_usd: 0.15
+    output_cost_per_1m_usd: 0.15
     max_context_tokens: 128000
 
   qwen_2_5_7b_local:
