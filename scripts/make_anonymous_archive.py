@@ -10,7 +10,19 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDE_DIRS = {".git", "_backup", "outputs", "dist", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+EXCLUDE_DIRS = {
+    ".git",
+    "_backup",
+    "outputs",
+    "dist",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".venv",
+    "data_raw",
+    "models_cache",
+}
 PATTERNS = [
     re.compile(r"[A-Za-z]:\\\\Users\\\\"),
     re.compile(r"/home/[a-z]"),
