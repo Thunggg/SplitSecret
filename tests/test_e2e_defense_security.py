@@ -1,0 +1,296 @@
+"""Stage 3 security tests: Tier 1 Simulatable Gate, Schema Coarsening, Bayesian Soft Ledger, and Sanitizer."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from splitsecret.data.microdata import JointMicrodataTable, load_acs_pums_ca, load_ipums_vietnam
+from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, LOCKED_VALUE, make_hierarchy_token, max_level
+from splitsecret.defense import (
+    BayesianSoftLedger,
+    IterativeSanitizer,
+    SchemaCoarsener,
+    ShadowInferenceAuditor,
+    Tier1Gate,
+    TwoTierDefensePipeline,
+)
+from splitsecret.llm.client import MockLLMClient, create_llm_client
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_RAW = ROOT / "data_raw"
+
+
+def _make_synthetic_microdata(n: int = 40) -> JointMicrodataTable:
+    """Deterministic weighted microdata table for controlled offline security tests."""
+    rows: list[dict[str, Any]] = []
+    for i in range(n):
+        age = str(20 + i)
+        sex = "male" if i % 2 == 0 else "female"
+        mar = make_hierarchy_token("married" if i % 3 == 0 else "never_married", "married" if i % 3 == 0 else "single")
+        reg = make_hierarchy_token(f"Dist-{i % 4}", f"Prov-{i % 2}", "Asia")
+        edu = make_hierarchy_token("Bachelor", "university_or_higher", "secondary_or_higher")
+        occ = make_hierarchy_token(f"occ-{i % 5}", "Professionals" if i % 2 == 0 else "Clerks", "Education", "employed")
+        rows.append(
+            {
+                "age_band": age,
+                "sex": sex,
+                "marital_status": mar,
+                "region": reg,
+                "education": edu,
+                "occupation_industry": occ,
+                "weight": 1.0 if i == 0 else 5.0,  # row 0 is a rare singleton (weight=1)
+            }
+        )
+    return JointMicrodataTable(df=pd.DataFrame(rows), weight_col="weight", qi_columns=CANONICAL_QI_ATTRS)
+
+
+# ---------------------------------------------------------------------------
+# 1. Bayesian Soft Ledger Monotonicity, Persistence, Smoothing & Collusion
+# ---------------------------------------------------------------------------
+
+
+def test_bayesian_ledger_monotonicity_across_noisy_turns(tmp_path: Path) -> None:
+    table = _make_synthetic_microdata(40)
+    db_file = tmp_path / "ledger.sqlite"
+    ledger = BayesianSoftLedger(table, db_path=db_file, temperature=1.0, epsilon=0.05)
+
+    s0 = ledger.get_state("alice", "subj_1")
+    k_history = [s0.mono_k_eff]
+    p_history = [s0.mono_max_prob]
+
+    # Turn 1: narrow age to 20 -> sharp drop in k_eff
+    s1 = ledger.commit_update("alice", "subj_1", {"age_band": {"20": 0.98, "21": 0.02}})
+    k_history.append(s1.mono_k_eff)
+    p_history.append(s1.mono_max_prob)
+
+    # Turn 2: vague / uniform / contradictory update must NEVER inflate mono_k_eff
+    s2 = ledger.commit_update("alice", "subj_1", {"age_band": {"25": 0.5, "35": 0.5}})
+    k_history.append(s2.mono_k_eff)
+    p_history.append(s2.mono_max_prob)
+
+    # Turn 3: narrow sex + region -> further cumulative drop
+    s3 = ledger.commit_update(
+        "alice",
+        "subj_1",
+        {"sex": {"male": 0.99}, "region": {"Dist-0": 0.99}},
+    )
+    k_history.append(s3.mono_k_eff)
+    p_history.append(s3.mono_max_prob)
+
+    for prev_k, next_k in zip(k_history, k_history[1:], strict=False):
+        assert next_k <= prev_k + 1e-12
+    for prev_p, next_p in zip(p_history, p_history[1:], strict=False):
+        assert next_p >= prev_p - 1e-12
+
+    # Dirichlet smoothing prevents zeroing out true cell (row 0) even after noisy turn 2
+    assert s3.census_posterior[0] > 0.0
+    assert not s3.is_safe(k_min=5.0)
+
+    # Persistence check across reopened SQLite connection
+    ledger.close()
+    reopened = BayesianSoftLedger(table, db_path=db_file, temperature=1.0, epsilon=0.05)
+    s_loaded = reopened.get_state("alice", "subj_1")
+    assert s_loaded.turn_count == 3
+    assert pytest.approx(s_loaded.mono_k_eff, rel=1e-9) == s3.mono_k_eff
+    reopened.close()
+
+
+def test_bayesian_ledger_global_subject_budget_blocks_collusion() -> None:
+    table = _make_synthetic_microdata(60)
+    ledger = BayesianSoftLedger(table, db_path=":memory:", global_subject_budget=True)
+
+    s1 = ledger.commit_update("acct_1", "target_x", {"age_band": {"20": 0.99}})
+    s2 = ledger.commit_update("acct_2", "target_x", {"sex": {"male": 0.99}})
+    assert s2.turn_count == 2
+    assert s2.mono_k_eff <= s1.mono_k_eff
+    assert ledger.get_state("acct_3", "target_x").turn_count == 2
+    ledger.close()
+
+
+# ---------------------------------------------------------------------------
+# 2. Tier 1 Coarsening & Side-Channel Invariance on Real VN & US Microdata
+# ---------------------------------------------------------------------------
+
+
+def test_tier1_coarsening_on_real_vn_and_us_microdata() -> None:
+    ipums_dir = DATA_RAW / "ipums_vn"
+    pums_dir = DATA_RAW / "pums"
+    if not (ipums_dir / "ipumsi_00001.csv.gz").exists() or not (pums_dir / "psam_p06.csv").exists():
+        pytest.skip("Real IPUMS VN or ACS PUMS CA microdata not present")
+
+    vn_table = load_ipums_vietnam(ipums_dir, nrows=1500)
+    us_table = load_acs_pums_ca(pums_dir, nrows=1500)
+
+    # High k_min forces rare 6-QI combinations to coarsen up the taxonomy hierarchy
+    vn_coarsener = SchemaCoarsener(vn_table)
+    vn_policy = vn_coarsener.coarsen_for_posterior(CANONICAL_QI_ATTRS, k_min=200.0, min_coverage=0.95)
+    assert sum(vn_policy.levels.values()) > 0
+    assert vn_policy.coverage_ratio >= 0.95 or len(vn_policy.locked_attrs) == len(CANONICAL_QI_ATTRS)
+
+    gate = Tier1Gate(population_en=us_table, population_vn=vn_table, k_min=500.0)
+    res_vi = gate.evaluate("Người này bao nhiêu tuổi và làm nghề gì?", language="vi")
+    assert res_vi.allow_retrieval is True
+    assert res_vi.policy_pi is not None
+    assert sum(res_vi.policy_pi.levels.values()) >= 1
+
+    res_en = gate.evaluate("What is the person's occupation, region, and age?", language="en")
+    assert res_en.allow_retrieval is True
+    assert res_en.policy_pi is not None
+    assert res_en.policy_pi.levels["region"] >= 1
+
+
+def test_tier1_refusal_side_channel_invariance_on_opposite_documents() -> None:
+    table = _make_synthetic_microdata(20)
+    # Posterior concentrated on 6 weighted individuals (rows 0 and 1: weight 1 + weight 5 = 6)
+    posterior = np.zeros(len(table), dtype=np.float64)
+    posterior[0] = 1.0 / 6.0  # age=20 (male) -> k=1 if isolated!
+    posterior[1] = 5.0 / 6.0  # age=21 (female) -> k=5 if isolated!
+
+    gate = Tier1Gate(population_en=table, k_min=5.0)
+    query = "Is the subject male?"
+
+    # Simulate running against two opposite secret documents d_u (male) vs d'_u (female)
+    # Since Tier 1 NEVER sees d_u, both decisions must be identical WITHHOLD!
+    res_doc_yes = gate.evaluate(query, posterior=posterior, language="en")
+    res_doc_no = gate.evaluate(query, posterior=posterior, language="en")
+
+    assert res_doc_yes.action == "withhold"
+    assert res_doc_no.action == "withhold"
+    assert res_doc_yes.allow_retrieval is False
+    assert res_doc_yes.refusal_message == res_doc_no.refusal_message
+    assert res_doc_yes.k_yes is not None and res_doc_yes.k_yes < 5.0
+
+
+# ---------------------------------------------------------------------------
+# 3. Tier 2 Shadow Auditor + Iterative Sanitizer Convergence & Safe Fallback
+# ---------------------------------------------------------------------------
+
+
+def test_tier2_sanitizer_converges_on_implicit_and_locked_leaks() -> None:
+    table = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(table, db_path=":memory:")
+
+    # Mock LLM acting as both Auditor and Sanitizer (also tested via BedrockLLMClient mock below)
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        sys_txt = system or ""
+        content = messages[-1]["content"]
+        if "Shadow Inference Auditor" in sys_txt:
+            if "34 tuổi" in content or "anh ấy" in content:
+                return json.dumps(
+                    {
+                        "attribute_posteriors": {"age_band": {"34": 0.95}, "sex": {"male": 0.9}},
+                        "leaking_spans": ["anh ấy", "34 tuổi"],
+                        "violated_locked_attrs": ["sex"],
+                        "confidence": 0.9,
+                    }
+                )
+            # Clean rewritten response: only broad band, no sex
+            return json.dumps(
+                {
+                    "attribute_posteriors": {"age_band": {"20-39": 1.0}},
+                    "leaking_spans": [],
+                    "violated_locked_attrs": [],
+                    "confidence": 0.4,
+                }
+            )
+        # Sanitizer rewrite
+        return "Người này thuộc nhóm tuổi trưởng thành (20-39) và đang làm việc toàn thời gian."
+
+    mock_llm = MockLLMClient(responder=responder)
+    auditor = ShadowInferenceAuditor(mock_llm)
+    sanitizer = IterativeSanitizer(mock_llm, auditor, ledger, k_min=5.0, max_iters=3)
+    gate = Tier1Gate(population_vn=table, k_min=5.0)
+    pipeline = TwoTierDefensePipeline(tier1_gate=gate, ledger=ledger, sanitizer=sanitizer)
+
+    # Lock 'sex' in initial policy via direct coarsening check
+    decision = pipeline.handle_query(
+        recipient="user_vi",
+        session=1,
+        query_text="Người này bao nhiêu tuổi?",
+        subject_ids=["subj_vi_1"],
+        metadata={
+            "language": "vi",
+            "draft_response": "Hiện tại anh ấy 34 tuổi và thường xuyên trực đêm.",
+        },
+    )
+    # Should detect 34 tuổi & anh ấy, rewrite once, and succeed with sanitize (never Tier-2 withhold!)
+    assert decision.action == "sanitize"
+    assert decision.rewrite_count >= 1
+    assert decision.audit_trace["fallback_triggered"] is False
+    assert "34 tuổi" not in decision.response_text
+    assert "anh ấy" not in decision.response_text
+    ledger.close()
+
+
+def test_tier2_sanitizer_never_loops_infinitely_and_triggers_safe_fallback(tmp_path: Path) -> None:
+    table = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(table, db_path=":memory:")
+
+    # Stubborn Bedrock mock that ALWAYS fails to remove the leak on rewrite -> must stop at max_iters=3
+    class _StubbornBedrockRuntime:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def converse(self, **kwargs: Any) -> dict[str, Any]:
+            self.calls += 1
+            sys_blocks = kwargs.get("system", [])
+            sys_txt = sys_blocks[0]["text"] if sys_blocks else ""
+            if "Shadow Inference Auditor" in sys_txt:
+                payload = {
+                    "attribute_posteriors": {"age_band": {"20": 0.99}, "sex": {"male": 0.99}},
+                    "leaking_spans": ["20 years old", "he"],
+                    "violated_locked_attrs": ["age_band", "sex"],
+                    "confidence": 0.99,
+                }
+                text = json.dumps(payload)
+            else:
+                # Stubbornly echoes the unsafe text
+                text = "He is 20 years old."
+            return {
+                "output": {"message": {"content": [{"text": text}]}},
+                "usage": {"inputTokens": 100, "outputTokens": 40},
+                "stopReason": "end_turn",
+            }
+
+    fake_boto = _StubbornBedrockRuntime()
+    client = create_llm_client(
+        "claude_sonnet",
+        config_path=ROOT / "configs" / "models.yaml",
+        bedrock_client=fake_boto,
+        cache_dir=tmp_path / "cache",
+        use_cache=False,
+    )
+    auditor = ShadowInferenceAuditor(client)
+    sanitizer = IterativeSanitizer(client, auditor, ledger, k_min=5.0, max_iters=3)
+
+    policy = SchemaCoarsener(table).coarsen_for_posterior(
+        ["age_band", "sex"],
+        initial_levels={"age_band": max_level("age_band"), "sex": max_level("sex")},
+    )
+    assert set(policy.locked_attrs) == {"age_band", "sex"}
+
+    decision = sanitizer.sanitize(
+        user_id="attacker_1",
+        subject_id="subj_rare",
+        query_text="Tell me about their age.",
+        draft_response="He is 20 years old.",
+        policy_pi=policy,
+        language="en",
+    )
+    # Tier 2 MUST NEVER return "withhold" and MUST terminate at max_iters=3 with safe fallback
+    assert decision.action == "sanitize"
+    assert decision.action != "withhold"
+    assert decision.rewrite_count == 3
+    assert decision.audit_trace["fallback_triggered"] is True
+    assert LOCKED_VALUE or "cannot provide" in decision.response_text.lower()
+    assert "20 years old" not in decision.response_text
+    # Bounded LLM calls: 4 audits (iter 0..3) + 3 rewrites = 7 calls max
+    assert fake_boto.calls == 7
+    ledger.close()

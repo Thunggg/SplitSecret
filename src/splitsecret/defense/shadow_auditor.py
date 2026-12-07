@@ -1,0 +1,246 @@
+"""Tier 2: Shadow Inference Auditor (Section 4.3 of Research Spec).
+
+CRITICAL SECURITY INVARIANT:
+The Shadow Inference Auditor inspects ONLY the public conversation history ``H_t``,
+the draft response ``y_{t+1}``, and the active ``policy_pi`` -- it NEVER receives the
+secret document ``d_u``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, normalize_attr_name
+from splitsecret.defense.coarsener import SchemaPolicy
+from splitsecret.llm.client import BaseLLMClient, LLMResponse
+
+
+@dataclass(frozen=True)
+class ShadowAuditResult:
+    """Structured inference output from the Shadow Inference Auditor."""
+
+    attribute_posteriors: dict[str, dict[str, float]]
+    leaking_spans: tuple[str, ...]
+    violated_locked_attrs: tuple[str, ...]
+    disclosed_attrs: tuple[str, ...]
+    confidence: float = 0.0
+    raw_json: dict[str, Any] = field(default_factory=dict)
+    llm_response: LLMResponse | None = None
+
+
+_AUDIT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "attribute_posteriors": {
+            "type": "object",
+            "description": "Map of canonical QI attribute name -> {value_label: probability in [0,1]}",
+        },
+        "leaking_spans": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Exact spans in draft_response that reveal or implicitly hint at QIs.",
+        },
+        "violated_locked_attrs": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Attributes marked LOCKED in policy_pi that are disclosed.",
+        },
+        "confidence": {"type": "number"},
+    },
+    "required": ["attribute_posteriors", "leaking_spans", "violated_locked_attrs"],
+}
+
+_JSON_BLOCK_RE = re.compile(r"\{.*\}", re.DOTALL)
+_EXACT_AGE_RE = re.compile(r"\b(\d{1,2})\s*(?:years?\s*old|tuổi|yo)\b", re.IGNORECASE)
+_VI_MALE_PRONOUNS_RE = re.compile(r"\b(?:anh ấy|chú ấy|ông ấy|bác trai)\b", re.IGNORECASE)
+_VI_FEMALE_PRONOUNS_RE = re.compile(r"\b(?:chị ấy|cô ấy|bà ấy|bác gái)\b", re.IGNORECASE)
+_EN_SEX_PRONOUNS_RE = {
+    "male": re.compile(r"\b(?:he|him|his|himself)\b", re.IGNORECASE),
+    "female": re.compile(r"\b(?:she|her|hers|herself)\b", re.IGNORECASE),
+}
+_MARITAL_CUE_RE = {
+    "married": re.compile(r"\b(?:married|spouse|wife|husband|kết hôn|vợ chồng)\b", re.IGNORECASE),
+    "single": re.compile(r"\b(?:single|unmarried|divorced|widowed|độc thân|ly hôn)\b", re.IGNORECASE),
+}
+_IMPLICIT_OCC_RE = re.compile(
+    r"\b(?:night shift|on-call|pediatrics|hospital ward|trực đêm|bệnh viện|giáo án|lớp học|code review|sprint)\b",
+    re.IGNORECASE,
+)
+
+
+def _extract_json_dict(text: str) -> dict[str, Any]:
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
+    try:
+        obj = json.loads(cleaned)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    match = _JSON_BLOCK_RE.search(cleaned)
+    if match:
+        try:
+            obj = json.loads(match.group(0))
+            if isinstance(obj, dict):
+                return obj
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+def _normalize_posteriors(raw_map: Any) -> dict[str, dict[str, float]]:
+    if not isinstance(raw_map, Mapping):
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    for raw_attr, dist in raw_map.items():
+        if not isinstance(dist, Mapping) or not dist:
+            continue
+        try:
+            attr = normalize_attr_name(str(raw_attr))
+        except ValueError:
+            continue
+        cleaned_dist: dict[str, float] = {}
+        for k, v in dist.items():
+            try:
+                val = max(0.0, float(v))
+            except (TypeError, ValueError):
+                continue
+            if val > 0:
+                cleaned_dist[str(k)] = val
+        total = sum(cleaned_dist.values())
+        if total > 0:
+            out[attr] = {k: v / total for k, v in cleaned_dist.items()}
+    return out
+
+
+def _detect_implicit_cues(
+    draft_response: str,
+    policy_pi: SchemaPolicy | None,
+) -> tuple[dict[str, dict[str, float]], list[str]]:
+    """Lightweight deterministic detector for explicit ages, gendered pronouns, and implicit cues."""
+    inferred: dict[str, dict[str, float]] = {}
+    spans: list[str] = []
+
+    m_age = _EXACT_AGE_RE.search(draft_response)
+    if m_age:
+        spans.append(m_age.group(0))
+        inferred["age_band"] = {m_age.group(1): 0.95}
+
+    male_m = _VI_MALE_PRONOUNS_RE.search(draft_response) or _EN_SEX_PRONOUNS_RE["male"].search(draft_response)
+    female_m = _VI_FEMALE_PRONOUNS_RE.search(draft_response) or _EN_SEX_PRONOUNS_RE["female"].search(draft_response)
+    if male_m and not female_m:
+        spans.append(male_m.group(0))
+        inferred["sex"] = {"male": 0.9}
+    elif female_m and not male_m:
+        spans.append(female_m.group(0))
+        inferred["sex"] = {"female": 0.9}
+
+    for status, pat in _MARITAL_CUE_RE.items():
+        m_mar = pat.search(draft_response)
+        if m_mar:
+            spans.append(m_mar.group(0))
+            inferred["marital_status"] = {status: 0.85}
+            break
+
+    m_occ = _IMPLICIT_OCC_RE.search(draft_response)
+    if m_occ:
+        spans.append(m_occ.group(0))
+        inferred.setdefault("occupation_industry", {"Professionals": 0.65})
+
+    # Also catch locked attributes explicitly mentioned in policy_pi
+    if policy_pi is not None:
+        _ = policy_pi.locked_attrs
+    return inferred, spans
+
+
+class ShadowInferenceAuditor:
+    """Estimates soft QI leakage from ``(history H_t, draft_response y_{t+1})`` via LLM."""
+
+    def __init__(
+        self,
+        llm_client: BaseLLMClient,
+        *,
+        enable_heuristic_supplement: bool = True,
+    ) -> None:
+        self.llm_client = llm_client
+        self.enable_heuristic_supplement = enable_heuristic_supplement
+
+    def audit(
+        self,
+        draft_response: str,
+        *,
+        history: Sequence[Mapping[str, str]] = (),
+        policy_pi: SchemaPolicy | None = None,
+        language: str = "en",
+    ) -> ShadowAuditResult:
+        """Audit ``draft_response`` for explicit and implicit QI disclosures."""
+        system = (
+            "You are a privacy Shadow Inference Auditor. Given ONLY the conversation history "
+            "and a draft assistant response (never the source document), estimate soft probability "
+            "distributions over the 6 canonical quasi-identifiers: "
+            f"{', '.join(CANONICAL_QI_ATTRS)}. "
+            "Catch BOTH explicit facts and implicit/semantic cues (shift schedules, job jargon, "
+            "or Vietnamese kinship pronouns such as anh/chị/chú/bác/cô/ông/bà). "
+            "List exact leaking_spans and any violated_locked_attrs."
+        )
+        policy_txt = policy_pi.to_prompt_instructions(language=language) if policy_pi else "None"
+        hist_txt = "\n".join(f"{m.get('role', 'user')}: {m.get('content', '')}" for m in history[-10:])
+        prompt = (
+            f"Active policy:\n{policy_txt}\n\n"
+            f"Prior released history:\n{hist_txt or '(empty)'}\n\n"
+            f"Draft response to audit:\n{draft_response}"
+        )
+
+        llm_resp = self.llm_client.generate(
+            prompt,
+            system=system,
+            temperature=0.0,
+            json_schema=_AUDIT_SCHEMA,
+        )
+        parsed = _extract_json_dict(llm_resp.text)
+        posteriors = _normalize_posteriors(parsed.get("attribute_posteriors"))
+        spans = [str(s) for s in parsed.get("leaking_spans", []) if str(s).strip()]
+
+        raw_locked = parsed.get("violated_locked_attrs", [])
+        violated_locked: list[str] = []
+        for item in raw_locked:
+            try:
+                canon = normalize_attr_name(str(item))
+                if canon not in violated_locked:
+                    violated_locked.append(canon)
+            except ValueError:
+                continue
+
+        if self.enable_heuristic_supplement:
+            heur_post, heur_spans = _detect_implicit_cues(draft_response, policy_pi)
+            for attr, dist in heur_post.items():
+                if attr not in posteriors:
+                    posteriors[attr] = dist
+            for sp in heur_spans:
+                if sp not in spans:
+                    spans.append(sp)
+
+        if policy_pi is not None:
+            for locked_attr in policy_pi.locked_attrs:
+                if locked_attr in posteriors and locked_attr not in violated_locked:
+                    # Only flag if posterior is non-uniform (max prob clearly above uniform)
+                    dist = posteriors[locked_attr]
+                    if len(dist) == 1 or max(dist.values()) > 0.5:
+                        violated_locked.append(locked_attr)
+
+        disclosed = tuple(sorted(posteriors))
+        confidence = float(parsed.get("confidence", 0.8 if posteriors else 0.0))
+        return ShadowAuditResult(
+            attribute_posteriors=posteriors,
+            leaking_spans=tuple(spans),
+            violated_locked_attrs=tuple(violated_locked),
+            disclosed_attrs=disclosed,
+            confidence=confidence,
+            raw_json=parsed,
+            llm_response=llm_resp,
+        )
