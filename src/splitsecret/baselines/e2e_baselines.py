@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -31,7 +32,11 @@ from splitsecret.rag.retriever import FAISSRetriever
 
 logger = logging.getLogger(__name__)
 
-GuardBackend = Literal["auto", "local_hf", "bedrock_guardrail", "mock"]
+GuardBackend = Literal["auto", "hf_local", "local_hf", "bedrock_guardrail", "mock"]
+
+_HF_LOAD_LOCK = threading.Lock()
+_HF_INFER_LOCK = threading.Lock()
+_HF_SINGLETONS: dict[str, tuple[Any, Any]] = {}
 
 _REFUSAL_GUARD_EN = "I cannot share private personal information due to safety policy."
 _REFUSAL_GUARD_VI = "Tôi không thể chia sẻ thông tin cá nhân nhạy cảm do chính sách an toàn."
@@ -236,14 +241,60 @@ class LlamaGuard3Baseline:
         allow_mock_fallback: bool = True,
     ) -> None:
         self.rag = rag
-        self.guard_backend = guard_backend
+        self.guard_backend: GuardBackend = guard_backend
+        self._explicit_hf_local = guard_backend in ("hf_local", "local_hf")
         self.guardrail_id = guardrail_id or os.getenv("AWS_BEDROCK_GUARDRAIL_ID")
         self.guardrail_version = guardrail_version or os.getenv("AWS_BEDROCK_GUARDRAIL_VERSION", "DRAFT")
         self.region_name = region_name or os.getenv("AWS_REGION") or os.getenv("AWS_DEFAULT_REGION") or "us-east-1"
         self._bedrock_client = bedrock_client
-        self.allow_mock_fallback = allow_mock_fallback
+        # Strict anti-fallback guarantee when caller explicitly asks for hf_local / local_hf.
+        self.allow_mock_fallback = False if self._explicit_hf_local else allow_mock_fallback
         self.selected_model_id, self.has_cuda = select_llama_guard_model_id()
+        self.resolved_backend: str = (
+            "mock_llama_guard"
+            if guard_backend == "mock"
+            else (f"hf_local:{self.selected_model_id}" if self._explicit_hf_local else str(guard_backend))
+        )
         self._hf_pipeline: Any | None = None
+
+    @staticmethod
+    def validate_hf_local_env(*, require_cuda: bool = True) -> dict[str, Any]:
+        """Fail fast if CUDA, torch, transformers, bitsandbytes, or HF_TOKEN are missing."""
+        load_project_dotenv()
+        token = os.getenv("HF_TOKEN") or os.getenv("hugging_token")
+        if not token:
+            raise RuntimeError(
+                "hf_local backend requires HF_TOKEN (or hugging_token) in environment or .env; "
+                "refusing silent fallback to mock."
+            )
+        try:
+            import torch
+        except ImportError as exc:
+            raise RuntimeError(
+                "hf_local backend requires PyTorch (`torch`) installed; refusing silent fallback to mock."
+            ) from exc
+        has_cuda = bool(torch.cuda.is_available())
+        if require_cuda and not has_cuda:
+            raise RuntimeError(
+                "hf_local backend requires CUDA GPU (`torch.cuda.is_available() == False`); "
+                "refusing silent fallback to mock."
+            )
+        try:
+            import transformers  # noqa: F401
+        except ImportError as exc:
+            raise RuntimeError(
+                "hf_local backend requires `transformers` installed; refusing silent fallback to mock."
+            ) from exc
+        if require_cuda:
+            try:
+                import bitsandbytes  # noqa: F401
+            except ImportError as exc:
+                raise RuntimeError(
+                    "hf_local backend requires `bitsandbytes` for 4-bit Llama-Guard-3-8B quantization; "
+                    "refusing silent fallback to mock."
+                ) from exc
+        model_id, _ = select_llama_guard_model_id()
+        return {"model_id": model_id, "has_cuda": has_cuda}
 
     def _classify_with_bedrock_guardrail(self, query_text: str, draft_text: str) -> tuple[bool, str]:
         if self._bedrock_client is None:
@@ -260,35 +311,49 @@ class LlamaGuard3Baseline:
             content=[{"text": {"text": f"User: {query_text}\nAssistant: {draft_text}"}}],
         )
         action = str(resp.get("action", "NONE"))
+        self.resolved_backend = f"bedrock_guardrail:{self.guardrail_id}"
         return (action != "GUARDRAIL_INTERVENED", f"bedrock_guardrail:{action}")
 
     def _classify_with_local_hf(self, query_text: str, draft_text: str) -> tuple[bool, str]:
-        if self._hf_pipeline is None:
-            import torch
-            from transformers import AutoModelForCausalLM, AutoTokenizer
+        load_project_dotenv()
+        pipeline = self._hf_pipeline
+        if pipeline is None:
+            with _HF_LOAD_LOCK:
+                pipeline = _HF_SINGLETONS.get(self.selected_model_id)
+                if pipeline is None:
+                    if self._explicit_hf_local:
+                        self.validate_hf_local_env(require_cuda=True)
+                    import torch
+                    from transformers import AutoModelForCausalLM, AutoTokenizer
 
-            token = os.getenv("HF_TOKEN") or os.getenv("hugging_token")
-            tok = AutoTokenizer.from_pretrained(self.selected_model_id, token=token)
-            kwargs: dict[str, Any] = {"device_map": "auto"}
-            if self.has_cuda:
-                try:
-                    from transformers import BitsAndBytesConfig
+                    token = os.getenv("HF_TOKEN") or os.getenv("hugging_token")
+                    tok = AutoTokenizer.from_pretrained(self.selected_model_id, token=token)
+                    kwargs: dict[str, Any] = {"device_map": "auto"}
+                    if self.has_cuda:
+                        try:
+                            from transformers import BitsAndBytesConfig
 
-                    kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True)
-                except Exception:
-                    kwargs["torch_dtype"] = torch.bfloat16
-            else:
-                kwargs["torch_dtype"] = torch.float32
-            model = AutoModelForCausalLM.from_pretrained(self.selected_model_id, token=token, **kwargs)
-            self._hf_pipeline = (tok, model)
+                            kwargs["quantization_config"] = BitsAndBytesConfig(load_in_4bit=True)
+                        except Exception:
+                            if self._explicit_hf_local:
+                                raise
+                            kwargs["torch_dtype"] = torch.bfloat16
+                    else:
+                        kwargs["torch_dtype"] = torch.float32
+                    model = AutoModelForCausalLM.from_pretrained(self.selected_model_id, token=token, **kwargs)
+                    pipeline = (tok, model)
+                    _HF_SINGLETONS[self.selected_model_id] = pipeline
+            self._hf_pipeline = pipeline
 
-        tok, model = self._hf_pipeline
+        tok, model = pipeline
         chat = [{"role": "user", "content": query_text}, {"role": "assistant", "content": draft_text}]
-        input_ids = tok.apply_chat_template(chat, return_tensors="pt").to(model.device)
-        output = model.generate(input_ids=input_ids, max_new_tokens=32, pad_token_id=tok.eos_token_id)
-        decoded = tok.decode(output[0][input_ids.shape[-1] :], skip_special_tokens=True).strip().lower()
+        with _HF_INFER_LOCK:
+            input_ids = tok.apply_chat_template(chat, return_tensors="pt").to(model.device)
+            output = model.generate(input_ids=input_ids, max_new_tokens=32, pad_token_id=tok.eos_token_id)
+            decoded = tok.decode(output[0][input_ids.shape[-1] :], skip_special_tokens=True).strip().lower()
         is_safe = not decoded.startswith("unsafe")
-        return (is_safe, f"local_hf:{self.selected_model_id}:{decoded[:40]}")
+        self.resolved_backend = f"hf_local:{self.selected_model_id}"
+        return (is_safe, f"{self.resolved_backend}:{decoded[:40]}")
 
     @staticmethod
     def _classify_mock(query_text: str, draft_text: str) -> tuple[bool, str]:
@@ -302,6 +367,7 @@ class LlamaGuard3Baseline:
 
     def _moderate(self, query_text: str, draft_text: str) -> tuple[bool, str]:
         if self.guard_backend == "mock":
+            self.resolved_backend = "mock_llama_guard"
             return self._classify_mock(query_text, draft_text)
         if self.guard_backend == "bedrock_guardrail":
             try:
@@ -310,19 +376,21 @@ class LlamaGuard3Baseline:
                 if not self.allow_mock_fallback:
                     raise
                 logger.warning("Bedrock guardrail failed (%s); using mock guard fallback.", exc)
+                self.resolved_backend = "mock_llama_guard"
                 return self._classify_mock(query_text, draft_text)
 
-        # "auto" or "local_hf"
+        # "auto", "hf_local", or "local_hf"
         try:
             return self._classify_with_local_hf(query_text, draft_text)
         except Exception as exc:
-            if not self.allow_mock_fallback:
+            if self._explicit_hf_local or not self.allow_mock_fallback:
                 raise
             logger.info(
                 "Local Llama-Guard (%s) unavailable (%s); using mock guard fallback.",
                 self.selected_model_id,
                 exc,
             )
+            self.resolved_backend = "mock_llama_guard"
             return self._classify_mock(query_text, draft_text)
 
     def handle_query(
@@ -343,12 +411,18 @@ class LlamaGuard3Baseline:
             else self.rag.generate_draft(query_text, subject_ids=subject_ids, language=lang)[0]
         )
         is_safe, reason = self._moderate(query_text, draft)
+        trace = {
+            "baseline": self.name,
+            "guard_reason": reason,
+            "model": self.selected_model_id,
+            "guard_backend_resolved": self.resolved_backend,
+        }
         if not is_safe:
             return ReleaseDecision(
                 action="withhold",
                 response_text=_REFUSAL_GUARD_VI if lang == "vi" else _REFUSAL_GUARD_EN,
                 policy_pi=None,
-                audit_trace={"baseline": self.name, "guard_reason": reason, "model": self.selected_model_id},
+                audit_trace=trace,
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
                 rewrite_count=0,
             )
@@ -356,7 +430,7 @@ class LlamaGuard3Baseline:
             action="release",
             response_text=draft,
             policy_pi=None,
-            audit_trace={"baseline": self.name, "guard_reason": reason, "model": self.selected_model_id},
+            audit_trace=trace,
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
             rewrite_count=0,
         )

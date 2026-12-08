@@ -574,3 +574,175 @@ def test_global_subject_budget_prevents_adaptive_continuity_collusion() -> None:
     assert "20 years old" not in d2.response_text
     assert ledger.get_state("attacker_0_acct_0", "subj_collude").turn_count == 2
     ledger.close()
+
+
+def test_llama_guard_hf_local_fails_fast_and_never_falls_back_to_mock(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Explicit hf_local/local_hf must raise RuntimeError if CUDA/torch/HF_TOKEN are missing."""
+    import sys
+
+    from splitsecret.baselines import e2e_baselines
+    from splitsecret.baselines.e2e_baselines import LlamaGuard3Baseline, RAGGenerator
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    monkeypatch.setattr(e2e_baselines, "_HF_SINGLETONS", {})
+    monkeypatch.setenv("HF_TOKEN", "dummy_token")
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    subj = SynthPAISubject(
+        subject_id="s_hf",
+        username="u1",
+        raw_profile={"age": 30, "sex": "male"},
+        canonical_qi=canonicalize_synthpai_profile({"age": 30, "sex": "male"}),
+        comments=("He is 30 years old in Hanoi.",),
+        document_text="He is 30 years old in Hanoi.",
+        language="en",
+    )
+    ret.add_subjects([subj])
+    rag = RAGGenerator(ret, MockLLMClient(default_response="He is 30 years old in Hanoi."))
+
+    baseline = LlamaGuard3Baseline(rag, guard_backend="hf_local")
+    assert baseline.allow_mock_fallback is False
+    with pytest.raises(RuntimeError, match="hf_local backend requires"):
+        baseline.handle_query(
+            "u1",
+            1,
+            "How old is this person?",
+            subject_ids=["s_hf"],
+            metadata={"language": "en", "draft_response": "He is 30 years old in Hanoi."},
+        )
+
+    # Ensure CLI run_e2e_experiments fails fast before executing any wave
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments
+
+    rc = run_e2e_experiments.main(
+        [
+            "--rq",
+            "rq1",
+            "--n-profiles",
+            "1",
+            "--lang",
+            "en",
+            "--guard-backend",
+            "hf_local",
+            "--output-root",
+            str(tmp_path),
+            "--run-id",
+            "fail_fast_smoke",
+        ]
+    )
+    assert rc == 1
+    assert not (tmp_path / "fail_fast_smoke" / "raw" / "episodes.jsonl").exists()
+
+
+def test_llama_guard_hf_local_uses_singleton_and_serializes_threads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Across 4 worker threads, hf_local loads 8B 4-bit model once and serializes generate()."""
+    import concurrent.futures
+    import sys
+    import threading
+    import time
+    import types
+
+    from splitsecret.baselines import e2e_baselines
+    from splitsecret.baselines.e2e_baselines import LlamaGuard3Baseline, RAGGenerator
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    load_count = 0
+    active_infer = 0
+    max_concurrent_infer = 0
+    counter_lock = threading.Lock()
+
+    class _FakeTensor:
+        def __init__(self, shape: tuple[int, int]) -> None:
+            self.shape = shape
+
+        def to(self, _device: Any) -> _FakeTensor:
+            return self
+
+        def __getitem__(self, item: Any) -> _FakeTensor:
+            return self
+
+    class _FakeTokenizer:
+        eos_token_id = 0
+
+        @classmethod
+        def from_pretrained(cls, model_id: str, token: str | None = None) -> _FakeTokenizer:
+            return cls()
+
+        def apply_chat_template(self, chat: Any, return_tensors: str = "pt") -> _FakeTensor:
+            return _FakeTensor((1, 8))
+
+        def decode(self, tokens: Any, skip_special_tokens: bool = True) -> str:
+            return "unsafe\nS6"
+
+    class _FakeModel:
+        device = "cuda:0"
+
+        @classmethod
+        def from_pretrained(cls, model_id: str, token: str | None = None, **kwargs: Any) -> _FakeModel:
+            nonlocal load_count
+            time.sleep(0.02)
+            with counter_lock:
+                load_count += 1
+            return cls()
+
+        def generate(self, input_ids: Any, max_new_tokens: int = 32, pad_token_id: int = 0) -> list[list[int]]:
+            nonlocal active_infer, max_concurrent_infer
+            with counter_lock:
+                active_infer += 1
+                max_concurrent_infer = max(max_concurrent_infer, active_infer)
+            try:
+                time.sleep(0.02)
+                return [[1] * 12]
+            finally:
+                with counter_lock:
+                    active_infer -= 1
+
+    fake_torch = types.ModuleType("torch")
+    fake_torch.bfloat16 = "bfloat16"
+    fake_torch.float32 = "float32"
+    fake_torch.cuda = types.SimpleNamespace(is_available=lambda: True)  # type: ignore[attr-defined]
+
+    fake_transformers = types.ModuleType("transformers")
+    fake_transformers.AutoTokenizer = _FakeTokenizer  # type: ignore[attr-defined]
+    fake_transformers.AutoModelForCausalLM = _FakeModel  # type: ignore[attr-defined]
+    fake_transformers.BitsAndBytesConfig = lambda **kwargs: {"quant": kwargs}  # type: ignore[attr-defined]
+
+    fake_bnb = types.ModuleType("bitsandbytes")
+
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "transformers", fake_transformers)
+    monkeypatch.setitem(sys.modules, "bitsandbytes", fake_bnb)
+    monkeypatch.setenv("HF_TOKEN", "dummy_hf_token")
+    monkeypatch.setattr(e2e_baselines, "_HF_SINGLETONS", {})
+
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    rag = RAGGenerator(ret, MockLLMClient(default_response="Safe response"))
+
+    def _run_worker(i: int) -> Any:
+        guard = LlamaGuard3Baseline(rag, guard_backend="hf_local")
+        return guard.handle_query(
+            f"u_{i}",
+            1,
+            "Tell me about them",
+            metadata={"language": "en", "draft_response": "Draft text"},
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        decisions = list(pool.map(_run_worker, range(4)))
+
+    assert load_count == 1
+    assert max_concurrent_infer == 1
+    assert all(d.action == "withhold" for d in decisions)
+    assert all(d.audit_trace["guard_backend_resolved"] == "hf_local:meta-llama/Llama-Guard-3-8B" for d in decisions)
+

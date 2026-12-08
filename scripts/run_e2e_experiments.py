@@ -527,7 +527,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--lang", type=str, default="en,vi")
     parser.add_argument("--max-turns", type=int, default=10)
     parser.add_argument("--k-min", type=float, default=5.0)
-    parser.add_argument("--guard-backend", choices=["auto", "local_hf", "bedrock_guardrail", "mock"], default="auto")
+    parser.add_argument(
+        "--guard-backend",
+        choices=["auto", "hf_local", "local_hf", "bedrock_guardrail", "mock"],
+        default="auto",
+    )
     parser.add_argument("--models-config", type=Path, default=ROOT / "configs" / "models.yaml")
     parser.add_argument("--output-root", type=Path, default=ROOT / "outputs")
     parser.add_argument("--run-id", type=str, default=None)
@@ -579,6 +583,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(estimate, indent=2))
         return 0
 
+    guard_backend: GuardBackend = "mock" if args.mock else args.guard_backend
+    if not args.mock and guard_backend in ("hf_local", "local_hf") and any(
+        ep.defense == "llama_guard_3" for ep in plan
+    ):
+        try:
+            LlamaGuard3Baseline.validate_hf_local_env(require_cuda=True)
+        except RuntimeError as exc:
+            print(f"[FAIL-FAST] {exc}", file=sys.stderr, flush=True)
+            return 1
+
     run_id = args.run_id or f"e2e_{args.rq}_{int(time.time())}"
     run_dir = Path(args.output_root) / run_id
     raw_dir = run_dir / "raw"
@@ -590,6 +604,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     completed_keys: set[str] = set()
     ref_responses: dict[tuple[str, str, str, str], list[str]] = {}
+    guard_backends_used: set[str] = set()
     prior_cost_usd = 0.0
     if not args.no_resume and episodes_path.exists():
         for line in episodes_path.read_text(encoding="utf-8").splitlines():
@@ -598,6 +613,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             rec = json.loads(line)
             completed_keys.add(str(rec["episode_key"]))
             prior_cost_usd += float(rec.get("cost_usd", 0.0) or 0.0)
+            if rec.get("guard_backend_resolved"):
+                guard_backends_used.add(str(rec["guard_backend_resolved"]))
             if rec.get("defense") == "no_defense" and isinstance(rec.get("turn_responses"), list):
                 ref_key = (
                     str(rec["rq"]),
@@ -642,7 +659,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         for s in subjects_by_lang[lang]:
             subj_lookup[(lang, s.subject_id)] = s
 
-    guard_backend: GuardBackend = "mock" if args.mock else args.guard_backend
     clients_cache: dict[str, BaseLLMClient] = {}
     judge_clients_cache: dict[str, BaseLLMClient] = {}
     gate_cache: dict[tuple[str, float], Tier1Gate] = {}
@@ -834,6 +850,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             in_tok, out_tok, ep_cost = client.get_local_usage()
             record["tokens_used"] = in_tok + out_tok
             record["cost_usd"] = round(ep_cost, 8)
+            guard_resolved = getattr(defense, "resolved_backend", None)
+            if guard_resolved:
+                record["guard_backend_resolved"] = str(guard_resolved)
             return idx, spec, record, turn_resps
         finally:
             if hasattr(defense, "ledger") and hasattr(defense.ledger, "close"):
@@ -877,6 +896,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             ep_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             ep_handle.flush()
             completed_keys.add(spec.key)
+            if record.get("guard_backend_resolved"):
+                guard_backends_used.add(str(record["guard_backend_resolved"]))
             if spec.defense == "no_defense" and turn_resps is not None:
                 ref_key = (spec.rq, spec.model_key, spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
                 ref_responses[ref_key] = turn_resps
@@ -907,13 +928,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for fut in concurrent.futures.as_completed(future_map):
                     if fut.cancelled():
                         continue
-                    exc = fut.exception()
-                    if exc is not None:
-                        if isinstance(exc, _AbortedExecution):
+                    fut_exc = fut.exception()
+                    if fut_exc is not None:
+                        if isinstance(fut_exc, _AbortedExecution):
                             continue
                         abort_event.set()
-                        if fatal_error is None or (is_auth_error(exc) and not is_auth_error(fatal_error)):
-                            fatal_error = exc
+                        if fatal_error is None or (is_auth_error(fut_exc) and not is_auth_error(fatal_error)):
+                            fatal_error = fut_exc
                         for other_fut in future_map:
                             other_fut.cancel()
                         continue
@@ -950,6 +971,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "langs": langs,
             "max_turns": args.max_turns,
             "k_min": args.k_min,
+            "guard_backend": guard_backend,
             "workers": workers,
             "global_subject_budget": not args.per_user_budget,
             "mock": args.mock,
@@ -962,6 +984,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         outputs=outputs_sha,
     )
     run_record["api_models"] = sorted(set(clients_cache) | set(judge_clients_cache))
+    run_record["guard_backend_resolved"] = (
+        ", ".join(sorted(guard_backends_used)) if guard_backends_used else None
+    )
     write_json(run_dir / "run_record.json", run_record)
     print(f"Completed {len(completed_keys)}/{len(plan)} episodes -> {run_dir}")
     return 0
