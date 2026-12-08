@@ -384,6 +384,8 @@ def _build_resume_command(args: argparse.Namespace, run_id: str) -> str:
         parts.append("--skip-judge")
     if args.mock:
         parts.append("--mock")
+    if args.per_user_budget:
+        parts.append("--per-user-budget")
     return " ".join(parts)
 
 
@@ -401,6 +403,7 @@ def _instantiate_defense(
     gate_cache: dict[tuple[str, float], Tier1Gate] | None = None,
     gate_lock: threading.Lock | None = None,
     presidio_analyzer: Any | None = None,
+    global_subject_budget: bool = True,
 ) -> EndToEndDefensePolicy:
     rag = RAGGenerator(retriever=retriever, llm_client=llm_client, top_k=3)
     if defense_name == "no_defense":
@@ -442,7 +445,13 @@ def _instantiate_defense(
     if defense_name == "tier1_only":
         return Tier1Only(tier1_gate=gate, rag=rag)
 
-    ledger = BayesianSoftLedger(ref_pop, db_path=db_path, temperature=1.0, epsilon=0.02)
+    ledger = BayesianSoftLedger(
+        ref_pop,
+        db_path=db_path,
+        temperature=1.0,
+        epsilon=0.02,
+        global_subject_budget=global_subject_budget,
+    )
     auditor = ShadowInferenceAuditor(llm_client)
     sanitizer = IterativeSanitizer(llm_client, auditor, ledger, k_min=k_min, max_iters=3)
     if defense_name == "tier2_only":
@@ -539,6 +548,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--skip-judge", action="store_true", help="Skip LLM-as-a-Judge utility scoring.")
     parser.add_argument("--dry-run", action="store_true", help="Estimate calls and USD cost without running APIs.")
     parser.add_argument("--mock", action="store_true", help="Run full pipeline offline using MockLLMClient.")
+    parser.add_argument(
+        "--per-user-budget",
+        action="store_true",
+        help="Disable cross-account global_subject_budget (revert to per-(user_id, subject_id) budget).",
+    )
     parser.add_argument("--no-resume", action="store_true", help="Ignore prior episodes.jsonl checkpoint.")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -721,6 +735,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             gate_cache=gate_cache,
             gate_lock=gate_lock,
             presidio_analyzer=analyzer,
+            global_subject_budget=not args.per_user_budget,
         )
         try:
             defense.reset()
@@ -936,6 +951,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "max_turns": args.max_turns,
             "k_min": args.k_min,
             "workers": workers,
+            "global_subject_budget": not args.per_user_budget,
             "mock": args.mock,
         },
         result_type=result_type,

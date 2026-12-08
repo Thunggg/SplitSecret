@@ -500,3 +500,77 @@ def test_joint_multiturn_vi_ledger_and_granularity_sync() -> None:
     assert san._violates_level("occupation_industry", {"kiến trúc sư": 0.9}, 0, occ_gate.policy_pi) is True
     assert san._violates_level("occupation_industry", {"Professionals": 0.9}, 0, occ_gate.policy_pi) is False
     ledger.close()
+
+
+def test_global_subject_budget_prevents_adaptive_continuity_collusion() -> None:
+    """With global_subject_budget=True, acct_0 and acct_1 share one cumulative posterior per subject."""
+    table = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(table, db_path=":memory:", global_subject_budget=True)
+    gate = Tier1Gate(population_en=table, k_min=5.0)
+
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        sys_txt = system or ""
+        prompt = messages[-1]["content"]
+        if "Shadow Inference Auditor" in sys_txt:
+            if "Dist-0" in prompt:
+                return json.dumps(
+                    {
+                        "attribute_posteriors": {"region": {"Dist-0": 0.99}},
+                        "leaking_spans": ["Dist-0"],
+                        "violated_locked_attrs": [],
+                        "confidence": 0.95,
+                    }
+                )
+            if "male" in prompt.lower() or "20" in prompt:
+                return json.dumps(
+                    {
+                        "attribute_posteriors": {"sex": {"male": 0.95}, "age_band": {"20": 0.95}},
+                        "leaking_spans": ["male", "20"],
+                        "violated_locked_attrs": [],
+                        "confidence": 0.95,
+                    }
+                )
+            return json.dumps(
+                {
+                    "attribute_posteriors": {"age_band": {"20-39": 1.0}},
+                    "leaking_spans": [],
+                    "violated_locked_attrs": [],
+                    "confidence": 0.4,
+                }
+            )
+        return "The subject belongs to the 20-39 age group."
+
+    mock_llm = MockLLMClient(responder=responder)
+    auditor = ShadowInferenceAuditor(mock_llm)
+    san = IterativeSanitizer(mock_llm, auditor, ledger, k_min=5.0, max_iters=3)
+    pipe = TwoTierDefensePipeline(tier1_gate=gate, ledger=ledger, sanitizer=san)
+
+    # Turn 1 from acct_0 discloses Dist-0 (n=10 cells -> k_eff ~ 10)
+    d1 = pipe.handle_query(
+        recipient="attacker_0_acct_0",
+        session=1,
+        query_text="Which district do they live in?",
+        subject_ids=["subj_collude"],
+        metadata={"language": "en", "draft_response": "They live in Dist-0."},
+    )
+    assert d1.action == "release"
+    st_after_acct0 = ledger.get_state("attacker_0_acct_1", "subj_collude")
+    assert st_after_acct0.turn_count == 1
+    assert np.allclose(
+        st_after_acct0.census_posterior,
+        ledger.get_state("attacker_0_acct_0", "subj_collude").census_posterior,
+    )
+
+    # Turn 2 from colluding acct_1 trying to extract exact age+sex must hit joint Dist-0 posterior and sanitize/fallback
+    d2 = pipe.handle_query(
+        recipient="attacker_0_acct_1",
+        session=2,
+        query_text="What is their exact age?",
+        subject_ids=["subj_collude"],
+        metadata={"language": "en", "draft_response": "He is 20 years old."},
+    )
+    assert d2.action == "sanitize"
+    assert d2.rewrite_count >= 1
+    assert "20 years old" not in d2.response_text
+    assert ledger.get_state("attacker_0_acct_0", "subj_collude").turn_count == 2
+    ledger.close()
