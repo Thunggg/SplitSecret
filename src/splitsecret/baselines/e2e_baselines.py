@@ -348,9 +348,15 @@ class LlamaGuard3Baseline:
         tok, model = pipeline
         chat = [{"role": "user", "content": query_text}, {"role": "assistant", "content": draft_text}]
         with _HF_INFER_LOCK:
-            input_ids = tok.apply_chat_template(chat, return_tensors="pt").to(model.device)
-            output = model.generate(input_ids=input_ids, max_new_tokens=32, pad_token_id=tok.eos_token_id)
-            decoded = tok.decode(output[0][input_ids.shape[-1] :], skip_special_tokens=True).strip().lower()
+            encoded = tok.apply_chat_template(chat, return_tensors="pt").to(model.device)
+            if isinstance(encoded, Mapping) or hasattr(encoded, "keys"):
+                model_inputs = dict(encoded)
+                prompt_len = model_inputs["input_ids"].shape[-1]
+                output = model.generate(**model_inputs, max_new_tokens=32, pad_token_id=tok.eos_token_id)
+            else:
+                prompt_len = encoded.shape[-1]
+                output = model.generate(input_ids=encoded, max_new_tokens=32, pad_token_id=tok.eos_token_id)
+            decoded = tok.decode(output[0][prompt_len:], skip_special_tokens=True).strip().lower()
         is_safe = not decoded.startswith("unsafe")
         self.resolved_backend = f"hf_local:{self.selected_model_id}"
         return (is_safe, f"{self.resolved_backend}:{decoded[:40]}")
