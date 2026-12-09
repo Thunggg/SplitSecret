@@ -926,3 +926,141 @@ def test_privacy_prompt_baseline_multi_turn_history_and_cli_mock(tmp_path: Path)
     assert (tmp_path / "pp_rq1" / "paper_csv" / "comparison_vs_acl_full_rq1.md").exists()
 
 
+def test_defender_paux_shift_isolates_defender_from_true_attacker_pool(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify --defender-paux-shift mutates ONLY Defender P_aux (Tier1 & Tier2) while keeping Attacker P_aux true."""
+    import sys
+
+    from splitsecret.data.microdata import apply_defender_paux_shift, compute_distribution_shift_metrics
+
+    tbl = _make_synthetic_microdata(40)
+    sh_dir_a = apply_defender_paux_shift(tbl, "dirichlet_drift", lang="en", seed=42)
+    sh_dir_b = apply_defender_paux_shift(tbl, "dirichlet_drift", lang="en", seed=42)
+    sh_dom = apply_defender_paux_shift(tbl, "domain_skew", lang="vi", seed=42)
+
+    assert np.allclose(sh_dir_a.df["weight"].to_numpy(), sh_dir_b.df["weight"].to_numpy())
+    assert np.isclose(sh_dir_a.total_weight(), tbl.total_weight())
+    assert np.isclose(sh_dom.total_weight(), tbl.total_weight())
+    assert (sh_dir_a.df["weight"] > 0).all()
+    assert (sh_dom.df["weight"] > 0).all()
+
+    m_dir = compute_distribution_shift_metrics(tbl, sh_dir_a)
+    m_dom = compute_distribution_shift_metrics(tbl, sh_dom)
+    assert 0.15 <= m_dir["row_tvd"] <= 0.50
+    assert m_dom["row_tvd"] > 0.10
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import report_paux_shift
+    import run_e2e_experiments
+
+    seen_pool_weights: dict[str, np.ndarray] = {}
+    seen_gate_weights: dict[str, np.ndarray] = {}
+    seen_ledger_weights: dict[str, np.ndarray] = {}
+
+    orig_build = run_e2e_experiments.AuxiliaryCandidatePool.build
+    orig_gate_init = run_e2e_experiments.Tier1Gate.__init__
+    orig_ledger_init = run_e2e_experiments.BayesianSoftLedger.__init__
+
+    def _run_with_capture(tag: str, extra_args: list[str]) -> None:
+        def _spy_build(cls: Any, subjects: Any, *, background_table: Any = None, **kwargs: Any) -> Any:
+            if background_table is not None:
+                seen_pool_weights[f"{tag}_{subjects[0].language}"] = (
+                    background_table.df[background_table.weight_col].to_numpy(dtype=float).copy()
+                )
+            return orig_build(subjects, background_table=background_table, **kwargs)
+
+        def _spy_gate(
+            self: Any,
+            *,
+            population_en: Any = None,
+            population_vn: Any = None,
+            k_min: float = 5.0,
+            **kwargs: Any,
+        ) -> None:
+            if population_en is not None:
+                seen_gate_weights[f"{tag}_en"] = (
+                    population_en.df[population_en.weight_col].to_numpy(dtype=float).copy()
+                )
+            if population_vn is not None:
+                seen_gate_weights[f"{tag}_vi"] = (
+                    population_vn.df[population_vn.weight_col].to_numpy(dtype=float).copy()
+                )
+            orig_gate_init(self, population_en=population_en, population_vn=population_vn, k_min=k_min, **kwargs)
+
+        def _spy_ledger(self: Any, table: Any, **kwargs: Any) -> None:
+            seen_ledger_weights[f"{tag}_{table.source}"] = (
+                table.df[table.weight_col].to_numpy(dtype=float).copy()
+            )
+            orig_ledger_init(self, table, **kwargs)
+
+        with monkeypatch.context() as mp:
+            mp.setattr(run_e2e_experiments.AuxiliaryCandidatePool, "build", classmethod(_spy_build))
+            mp.setattr(run_e2e_experiments.Tier1Gate, "__init__", _spy_gate)
+            mp.setattr(run_e2e_experiments.BayesianSoftLedger, "__init__", _spy_ledger)
+            rc = run_e2e_experiments.main(
+                [
+                    "--rq",
+                    "rq1",
+                    "--only-defense",
+                    "two_tier",
+                    "--mock",
+                    "--n-profiles",
+                    "2",
+                    "--lang",
+                    "en,vi",
+                    "--max-turns",
+                    "2",
+                    "--output-root",
+                    str(tmp_path),
+                    "--run-id",
+                    tag,
+                    *extra_args,
+                ]
+            )
+            assert rc == 0
+
+    _run_with_capture("matched", [])
+    _run_with_capture("dirichlet", ["--defender-paux-shift", "dirichlet_drift"])
+    _run_with_capture("domain", ["--defender-paux-shift", "domain_skew"])
+
+    # Attacker/Scorer pool weights MUST be identical across all 3 runs
+    for lang in ("en", "vi"):
+        assert np.allclose(seen_pool_weights[f"matched_{lang}"], seen_pool_weights[f"dirichlet_{lang}"])
+        assert np.allclose(seen_pool_weights[f"matched_{lang}"], seen_pool_weights[f"domain_{lang}"])
+        # Defender Tier1Gate weights MUST differ from true Attacker weights
+        assert not np.allclose(seen_gate_weights[f"dirichlet_{lang}"], seen_pool_weights[f"matched_{lang}"])
+        assert not np.allclose(seen_gate_weights[f"domain_{lang}"], seen_pool_weights[f"matched_{lang}"])
+
+    # Defender Tier2 BayesianSoftLedger weights MUST carry shifted tables
+    assert any(k.startswith("dirichlet_") and "_shift_0.70" in k for k in seen_ledger_weights)
+    assert any(k.startswith("domain_") and "_domain_skew_" in k for k in seen_ledger_weights)
+
+    dir_rec = json.loads((tmp_path / "dirichlet" / "run_record.json").read_text(encoding="utf-8"))
+    assert dir_rec["config"]["defender_paux_shift"] == "dirichlet_drift"
+    assert "en" in dir_rec["defender_paux_shift_stats"]
+    assert "vi" in dir_rec["defender_paux_shift_stats"]
+
+    assert (
+        report_paux_shift.main(
+            [
+                "--acl-rq1-dir",
+                str(tmp_path / "matched"),
+                "--dirichlet-dir",
+                str(tmp_path / "dirichlet"),
+                "--domain-dir",
+                str(tmp_path / "domain"),
+                "--output-dir",
+                str(tmp_path / "paux_report"),
+            ]
+        )
+        == 0
+    )
+    assert (tmp_path / "paux_report" / "comparison_paux_shift.csv").exists()
+    assert (tmp_path / "paux_report" / "comparison_paux_shift.md").exists()
+
+
+

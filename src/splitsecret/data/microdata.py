@@ -573,3 +573,132 @@ def inject_distribution_shift(
         qi_columns=table.qi_columns,
         source=f"{table.source}_shift_{noise_level:.2f}",
     )
+
+
+def apply_defender_paux_shift(
+    table: JointMicrodataTable,
+    mode: str,
+    *,
+    lang: str = "en",
+    seed: int = 42,
+    noise_level: float = 0.70,
+    domain_factor: float = 5.0,
+) -> JointMicrodataTable:
+    """Create a shifted defender auxiliary table while keeping positive support intact.
+
+    Supported ``mode`` values:
+    - ``"none"``: return an unmodified copy of ``table``.
+    - ``"dirichlet_drift"``: blend weights with Dirichlet noise (default ``noise_level=0.70``).
+    - ``"domain_skew"``: upweight Urban (VI) or upper-half PUMA (EN) strata by ``domain_factor``.
+    """
+    if mode == "none":
+        return JointMicrodataTable(
+            df=table.df.copy(),
+            weight_col=table.weight_col,
+            qi_columns=table.qi_columns,
+            source=table.source,
+        )
+    if mode == "dirichlet_drift":
+        return inject_distribution_shift(table, noise_level=noise_level, seed=seed)
+    if mode == "domain_skew":
+        new_df = table.df.copy()
+        w = new_df[table.weight_col].to_numpy(dtype=np.float64)
+        if lang == "vi" and "urban_label" in new_df.columns:
+            mask = new_df["urban_label"].astype(str).str.lower() == "urban"
+        elif lang == "en" and "puma" in new_df.columns:
+            med_puma = float(new_df["puma"].median())
+            mask = new_df["puma"].to_numpy(dtype=np.float64) >= med_puma
+        elif "region" in new_df.columns:
+            # Deterministic fallback for synthetic microdata tables without raw columns
+            reg_vals = new_df["region"].astype(str)
+            mask = reg_vals.map(lambda s: sum(ord(ch) for ch in s) % 2 == 0).to_numpy()
+        else:
+            mask = np.arange(len(new_df)) % 2 == 0
+        if not np.any(mask) or np.all(mask):
+            mask = np.arange(len(new_df)) % 2 == 0
+        w_new = np.where(mask, w * float(domain_factor), w)
+        w_sum = float(w.sum())
+        w_new_sum = float(w_new.sum())
+        if w_sum > 0 and w_new_sum > 0:
+            w_new = w_new * (w_sum / w_new_sum)
+        new_df[table.weight_col] = w_new
+        return JointMicrodataTable(
+            df=new_df,
+            weight_col=table.weight_col,
+            qi_columns=table.qi_columns,
+            source=f"{table.source}_domain_skew_{domain_factor:.1f}x",
+        )
+    raise ValueError(f"Unknown defender p_aux shift mode: {mode!r}")
+
+
+def compute_distribution_shift_metrics(
+    true_table: JointMicrodataTable,
+    def_table: JointMicrodataTable,
+    *,
+    cell_level: int = 1,
+) -> dict[str, float]:
+    """Compute TVD, JS divergence, and k_eff / mass over-estimation rates between aligned tables."""
+    wt = true_table.df[true_table.weight_col].to_numpy(dtype=np.float64)
+    wd = def_table.df[def_table.weight_col].to_numpy(dtype=np.float64)
+    if len(wt) == 0 or len(wt) != len(wd) or wt.sum() <= 0 or wd.sum() <= 0:
+        return {
+            "row_tvd": 0.0,
+            "js_divergence": 0.0,
+            "cell_tvd": 0.0,
+            "cell_keff_over_rate": 0.0,
+            "cell_mass_over_rate": 0.0,
+        }
+
+    pt = wt / float(wt.sum())
+    pd_arr = wd / float(wd.sum())
+    row_tvd = 0.5 * float(np.abs(pt - pd_arr).sum())
+    mid = 0.5 * (pt + pd_arr)
+    mt = pt > 0
+    md = pd_arr > 0
+    js = 0.5 * float(np.sum(pt[mt] * np.log2(pt[mt] / mid[mt]))) + 0.5 * float(
+        np.sum(pd_arr[md] * np.log2(pd_arr[md] / mid[md]))
+    )
+
+    cols = [c for c in ("age_band", "region", "occupation_industry") if c in true_table.df.columns]
+    if not cols:
+        return {
+            "row_tvd": round(row_tvd, 4),
+            "js_divergence": round(js, 4),
+            "cell_tvd": round(row_tvd, 4),
+            "cell_keff_over_rate": 0.0,
+            "cell_mass_over_rate": 0.0,
+        }
+
+    work = true_table.df[cols].copy()
+    for c in cols:
+        work[c] = work[c].map(lambda v, col=c: coarsen(col, v, cell_level))
+    work["_wt"] = wt
+    work["_wd"] = wd
+    tot_t = float(wt.sum())
+    tot_d = float(wd.sum())
+    cell_tvd = 0.0
+    over_keff = 0
+    over_mass = 0
+    n_cells = 0
+    for _, grp in work.groupby(cols, dropna=False, sort=False):
+        a = grp["_wt"].to_numpy(dtype=np.float64)
+        b = grp["_wd"].to_numpy(dtype=np.float64)
+        sa, sb = float(a.sum()), float(b.sum())
+        cell_tvd += 0.5 * abs(sa / tot_t - sb / tot_d)
+        sq_a = float(np.square(a).sum())
+        sq_b = float(np.square(b).sum())
+        kt = min(float(len(a)), (sa * sa) / sq_a) if sq_a > 0 else 0.0
+        kd = min(float(len(b)), (sb * sb) / sq_b) if sq_b > 0 else 0.0
+        if kd > kt * 1.01:
+            over_keff += 1
+        if (sb / tot_d) > (sa / tot_t) * 1.05:
+            over_mass += 1
+        n_cells += 1
+
+    return {
+        "row_tvd": round(row_tvd, 4),
+        "js_divergence": round(js, 4),
+        "cell_tvd": round(cell_tvd, 4),
+        "cell_keff_over_rate": round(over_keff / max(1, n_cells), 4),
+        "cell_mass_over_rate": round(over_mass / max(1, n_cells), 4),
+    }

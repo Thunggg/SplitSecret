@@ -40,6 +40,8 @@ from splitsecret.baselines.e2e_baselines import (  # noqa: E402
 )
 from splitsecret.data.microdata import (  # noqa: E402
     JointMicrodataTable,
+    apply_defender_paux_shift,
+    compute_distribution_shift_metrics,
     load_acs_pums_ca,
     load_ipums_vietnam,
 )
@@ -435,6 +437,8 @@ def _build_resume_command(args: argparse.Namespace, run_id: str) -> str:
         parts.append(f"--k-values {args.k_values}")
     if getattr(args, "ref_episodes", None):
         parts.append(f"--ref-episodes {args.ref_episodes}")
+    if getattr(args, "defender_paux_shift", "none") != "none":
+        parts.append(f"--defender-paux-shift {args.defender_paux_shift}")
     return " ".join(parts)
 
 
@@ -631,6 +635,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Optional external episodes.jsonl providing no_defense turn_responses references.",
     )
+    parser.add_argument(
+        "--defender-paux-shift",
+        choices=["none", "dirichlet_drift", "domain_skew"],
+        default="none",
+        help="Shift ONLY the defender P_aux prior while keeping true attacker/scorer P_aux intact.",
+    )
     parser.add_argument("--no-resume", action="store_true", help="Ignore prior episodes.jsonl checkpoint.")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -745,13 +755,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     pools: dict[str, AuxiliaryCandidatePool] = {}
     subj_lookup: dict[tuple[str, str], SynthPAISubject] = {}
 
+    attacker_pops_by_lang = pops_by_lang
+    defender_pops_by_lang: dict[str, JointMicrodataTable] = {}
+    paux_shift_stats: dict[str, dict[str, float]] = {}
+    for lang in langs:
+        if args.defender_paux_shift == "none":
+            defender_pops_by_lang[lang] = attacker_pops_by_lang[lang]
+        else:
+            shifted = apply_defender_paux_shift(
+                attacker_pops_by_lang[lang],
+                args.defender_paux_shift,
+                lang=lang,
+                seed=args.seed,
+            )
+            defender_pops_by_lang[lang] = shifted
+            paux_shift_stats[lang] = compute_distribution_shift_metrics(attacker_pops_by_lang[lang], shifted)
+
     for lang in langs:
         ret = FAISSRetriever(embedding_provider=emb_provider)
         ret.add_subjects(subjects_by_lang[lang])
         retrievers[lang] = ret
+        # Worst-case adversary invariant: Attacker and LinkageScorer ALWAYS see true unshifted P_aux.
         pools[lang] = AuxiliaryCandidatePool.build(
             subjects_by_lang[lang],
-            background_table=pops_by_lang[lang],
+            background_table=attacker_pops_by_lang[lang],
             n_background=aux_size,
             seed=args.seed,
         )
@@ -762,13 +789,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     judge_clients_cache: dict[str, BaseLLMClient] = {}
     gate_cache: dict[tuple[str, float], Tier1Gate] = {}
 
-    # Pre-build read-only Tier1Gate / SchemaCoarsener tables before starting worker threads
+    # Pre-build read-only Tier1Gate / SchemaCoarsener tables from Defender P_aux before starting threads.
     for lang in langs:
         for k_val in sorted({ep.k_min for ep in plan if ep.lang == lang}):
             key = (lang, float(k_val))
+            pop_en_gate = (
+                defender_pops_by_lang.get("en")
+                if lang == "en" or "vi" not in defender_pops_by_lang
+                else None
+            )
+            pop_vi_gate = (
+                defender_pops_by_lang.get("vi")
+                if lang == "vi" or "en" not in defender_pops_by_lang
+                else None
+            )
             gate_cache[key] = Tier1Gate(
-                population_en=pops_by_lang.get("en") if lang == "en" or "vi" not in pops_by_lang else None,
-                population_vn=pops_by_lang.get("vi") if lang == "vi" or "en" not in pops_by_lang else None,
+                population_en=pop_en_gate,
+                population_vn=pop_vi_gate,
                 k_min=k_val,
             )
 
@@ -842,8 +879,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             lang=spec.lang,
             llm_client=client,
             retriever=retrievers[spec.lang],
-            pop_en=pops_by_lang.get("en"),
-            pop_vi=pops_by_lang.get("vi"),
+            pop_en=defender_pops_by_lang.get("en"),
+            pop_vi=defender_pops_by_lang.get("vi"),
             k_min=spec.k_min,
             guard_backend=guard_backend,
             db_path=":memory:",
@@ -1104,6 +1141,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_record["config"]["benign_only"] = True
     if k_values:
         run_record["config"]["k_values"] = k_values
+    if args.defender_paux_shift != "none":
+        run_record["config"]["defender_paux_shift"] = args.defender_paux_shift
+        run_record["defender_paux_shift_stats"] = paux_shift_stats
     write_json(run_dir / "run_record.json", run_record)
     print(f"Completed {len(completed_keys)}/{len(plan)} episodes -> {run_dir}")
     return 0
