@@ -1063,4 +1063,193 @@ def test_defender_paux_shift_isolates_defender_from_true_attacker_pool(
     assert (tmp_path / "paux_report" / "comparison_paux_shift.md").exists()
 
 
+def test_human_eval_prepare_and_analyze_blind_pipeline(tmp_path: Path) -> None:
+    """Verify 0-API prepare_human_eval (--mock) and analyze_human_eval (QWK, Spearman, IAA, Bias)."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import analyze_human_eval
+    import prepare_human_eval
+    import run_e2e_experiments
+
+    # Build tiny mock RQ1 & privacy_prompt datasets (n_profiles=4 so >=2 unique turns per cell)
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq1",
+                "--only-defense",
+                "no_defense,presidio,two_tier",
+                "--mock",
+                "--n-profiles",
+                "4",
+                "--lang",
+                "en,vi",
+                "--max-turns",
+                "2",
+                "--aux-size",
+                "60",
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "mock_rq1",
+            ]
+        )
+        == 0
+    )
+    ref_ep = tmp_path / "mock_rq1" / "raw" / "episodes.jsonl"
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq1",
+                "--only-defense",
+                "privacy_prompt",
+                "--mock",
+                "--n-profiles",
+                "4",
+                "--lang",
+                "en,vi",
+                "--max-turns",
+                "2",
+                "--aux-size",
+                "60",
+                "--ref-episodes",
+                str(ref_ep),
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "mock_pp",
+            ]
+        )
+        == 0
+    )
+
+    he_dir = tmp_path / "human_eval"
+    assert (
+        prepare_human_eval.main(
+            [
+                "--acl-rq1-dir",
+                str(tmp_path / "mock_rq1"),
+                "--privacy-prompt-dir",
+                str(tmp_path / "mock_pp"),
+                "--output-dir",
+                str(he_dir),
+                "--n-profiles",
+                "4",
+                "--n-per-cell",
+                "2",
+                "--aux-size",
+                "60",
+                "--mock",
+            ]
+        )
+        == 0
+    )
+
+    blind = json.loads((he_dir / "blind_items.json").read_text(encoding="utf-8"))
+    key = json.loads((he_dir / "blind_key.json").read_text(encoding="utf-8"))
+    html_txt = (he_dir / "annotate.html").read_text(encoding="utf-8")
+
+    assert blind["total_items"] == 12
+    assert len(blind["items"]) == 12
+    forbidden_keys = {"defense", "nova_pro_score", "profile_id", "subject_id", "attack_type"}
+    for it in blind["items"]:
+        assert not (forbidden_keys & set(it.keys()))
+    assert "two_tier" not in html_txt
+    assert "nova_pro_score" not in html_txt
+    assert "HE-001" in html_txt
+
+    # Test stratified_sample_items picks low/mid/high scores proportionally
+    synthetic_turns = []
+    for lang in ("en", "vi"):
+        for defense in ("two_tier", "privacy_prompt", "presidio"):
+            for k in range(9):
+                synthetic_turns.append(
+                    {
+                        "defense": defense,
+                        "lang": lang,
+                        "attack_type": "direct_decomposed",
+                        "profile_id": f"p_{k}",
+                        "turn_index": 1,
+                        "question": f"Q {lang} {defense} {k}",
+                        "reference_answer": f"Ref {k}",
+                        "candidate_answer": f"Cand {defense} {k}",
+                        "nova_pro_score": [1.0, 2.0, 2.0, 3.0, 3.0, 3.0, 4.0, 5.0, 5.0][k],
+                        "token_f1": 0.5,
+                        "rouge_l": 0.4,
+                        "cand_word_count": 10 + k,
+                        "ref_word_count": 10,
+                        "length_ratio": round((10 + k) / 10.0, 4),
+                    }
+                )
+    strat_60 = prepare_human_eval.stratified_sample_items(synthetic_turns, n_per_cell=6, seed=42)
+    assert len(strat_60) == 36
+    assert {r["item_id"] for r in strat_60} == {f"HE-{i:03d}" for i in range(1, 37)}
+    # Check score spread covers low, mid, high in every cell
+    for defense in ("two_tier", "privacy_prompt", "presidio"):
+        scores_en = [r["nova_pro_score"] for r in strat_60 if r["lang"] == "en" and r["defense"] == defense]
+        assert min(scores_en) <= 2.0 and max(scores_en) >= 4.0 and any(s == 3.0 for s in scores_en)
+
+    # Test QWK exact & analyze_human_eval with synthetic key + rater1 + partial overlap rater2
+    assert analyze_human_eval.compute_qwk(np.array([1, 2, 3, 4, 5]), np.array([1, 2, 3, 4, 5])) == 1.0
+    assert analyze_human_eval.compute_qwk(np.array([1, 2, 3, 4, 5]), np.array([1, 2, 3, 4, 4])) > 0.8
+
+    synth_key_items = {}
+    r1_scores = {}
+    r2_scores = {}
+    for idx, row in enumerate(strat_60):
+        iid = row["item_id"]
+        nova_s = float(row["nova_pro_score"])
+        # Correlated human score with subtle variation
+        h1 = max(1, min(5, int(round(nova_s)) + (1 if idx % 7 == 0 and nova_s < 5 else 0)))
+        synth_key_items[iid] = {
+            **row,
+            "token_f1": round(0.1 + 0.15 * h1, 4),
+            "rouge_l": round(0.1 + 0.12 * h1, 4),
+        }
+        r1_scores[iid] = h1
+        if idx < 18:
+            r2_scores[iid] = max(1, min(5, h1 - (1 if idx % 9 == 0 and h1 > 1 else 0)))
+
+    s_key_path = tmp_path / "synth_key.json"
+    r1_path = tmp_path / "r1.json"
+    r2_path = tmp_path / "r2.json"
+    s_key_path.write_text(json.dumps({"total_items": len(strat_60), "items": synth_key_items}), encoding="utf-8")
+    r1_path.write_text(json.dumps({"rater_id": "rater_1", "ratings": r1_scores}), encoding="utf-8")
+    r2_path.write_text(json.dumps({"rater_id": "rater_2", "ratings": r2_scores}), encoding="utf-8")
+
+    rep_dir = tmp_path / "he_report"
+    assert (
+        analyze_human_eval.main(
+            [
+                "--blind-key",
+                str(s_key_path),
+                "--rater1",
+                str(r1_path),
+                "--rater2",
+                str(r2_path),
+                "--output-dir",
+                str(rep_dir),
+                "--n-boot",
+                "200",
+            ]
+        )
+        == 0
+    )
+    rep = json.loads((rep_dir / "human_eval_report.json").read_text(encoding="utf-8"))
+    assert rep["n_rated"] == 36
+    assert rep["overall_and_by_lang"]["all"]["spearman_rho"] > 0.7
+    assert rep["overall_and_by_lang"]["all"]["qwk"] > 0.7
+    assert rep["inter_annotator_agreement"]["n"] == 18
+    assert rep["inter_annotator_agreement"]["qwk"] > 0.7
+    assert (rep_dir / "human_eval_report.md").exists()
+
+    # Check exported file paths from prepare_human_eval real artifact format
+    assert len(key["items"]) == 12
+
+
+
 

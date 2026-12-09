@@ -1,0 +1,436 @@
+"""Analyze human validation ratings against Nova-Pro Judge & lexical metrics (Mục 16).
+
+Reads ``blind_key.json`` + ``--rater1`` (and optional ``--rater2`` overlap ratings),
+computes correlation (Spearman rho, Kendall tau, Pearson r), Quadratic Weighted Kappa
+(QWK), Exact / Within-1 Agreement, MAE, Defense Bias, Verbosity Bias, and Lexical
+Metric vs Human comparisons with 95% Bootstrap CIs (B=2000, seed=42), and writes:
+- ``human_eval_report.json``
+- ``human_eval_report.md``
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from scipy.stats import kendalltau, pearsonr, spearmanr, wilcoxon
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_ratings_file(path: Path) -> tuple[str, dict[str, float]]:
+    """Parse ``human_ratings.json`` into ``(rater_id, {item_id: score})``."""
+    if not path.exists():
+        raise FileNotFoundError(f"Missing ratings file: {path}")
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    rater_id = path.stem
+    ratings_dict: dict[str, float] = {}
+
+    if isinstance(raw, dict) and "ratings" in raw and isinstance(raw["ratings"], dict):
+        rater_id = str(raw.get("rater_id") or path.stem)
+        items_map = raw["ratings"]
+    elif isinstance(raw, dict):
+        items_map = raw
+    elif isinstance(raw, list):
+        items_map = {str(x["item_id"]): x["score"] for x in raw if "item_id" in x and "score" in x}
+    else:
+        raise ValueError(f"Unsupported ratings schema in {path}")
+
+    for item_id, val in items_map.items():
+        if val is None:
+            continue
+        score = float(val)
+        if not 1.0 <= score <= 5.0:
+            raise ValueError(f"Invalid score {score} for {item_id}; expected in [1, 5].")
+        ratings_dict[str(item_id)] = score
+    return rater_id, ratings_dict
+
+
+def compute_qwk(y_true: np.ndarray, y_pred: np.ndarray, *, min_rating: int = 1, max_rating: int = 5) -> float:
+    """Compute Quadratic Weighted Cohen's Kappa over integer ordinal levels 1..5."""
+    a = np.clip(np.rint(y_true).astype(int), min_rating, max_rating)
+    b = np.clip(np.rint(y_pred).astype(int), min_rating, max_rating)
+    n_cat = max_rating - min_rating + 1
+    if len(a) == 0:
+        return 0.0
+
+    hist_a = np.bincount(a - min_rating, minlength=n_cat).astype(float)
+    hist_b = np.bincount(b - min_rating, minlength=n_cat).astype(float)
+    total = float(len(a))
+
+    obs = np.zeros((n_cat, n_cat), dtype=float)
+    for va, vb in zip(a - min_rating, b - min_rating, strict=False):
+        obs[va, vb] += 1.0
+    exp = np.outer(hist_a, hist_b) / total
+
+    idx = np.arange(n_cat, dtype=float)
+    weights = np.square(idx[:, None] - idx[None, :]) / float((n_cat - 1) ** 2)
+    num = float(np.sum(weights * obs))
+    den = float(np.sum(weights * exp))
+    if den <= 1e-12:
+        return 1.0 if num <= 1e-12 else 0.0
+    return float(1.0 - num / den)
+
+
+def _safe_spearman(x: np.ndarray, y: np.ndarray) -> tuple[float, float | None]:
+    if len(x) < 3 or np.allclose(x, x[0]) or np.allclose(y, y[0]):
+        return 0.0, None
+    res = spearmanr(x, y)
+    val = 0.0 if np.isnan(res.statistic) else float(res.statistic)
+    pval = None if np.isnan(res.pvalue) else float(res.pvalue)
+    return val, pval
+
+
+def _safe_kendall(x: np.ndarray, y: np.ndarray) -> tuple[float, float | None]:
+    if len(x) < 3 or np.allclose(x, x[0]) or np.allclose(y, y[0]):
+        return 0.0, None
+    res = kendalltau(x, y)
+    val = 0.0 if np.isnan(res.statistic) else float(res.statistic)
+    pval = None if np.isnan(res.pvalue) else float(res.pvalue)
+    return val, pval
+
+
+def _safe_pearson(x: np.ndarray, y: np.ndarray) -> tuple[float, float | None]:
+    if len(x) < 3 or np.allclose(x, x[0]) or np.allclose(y, y[0]):
+        return 0.0, None
+    res = pearsonr(x, y)
+    val = 0.0 if np.isnan(res.statistic) else float(res.statistic)
+    pval = None if np.isnan(res.pvalue) else float(res.pvalue)
+    return val, pval
+
+
+def _bootstrap_pair_ci(
+    x: np.ndarray,
+    y: np.ndarray,
+    stat_fn: Callable[[np.ndarray, np.ndarray], float],
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> list[float]:
+    n = len(x)
+    if n <= 1:
+        val = float(stat_fn(x, y)) if n == 1 else 0.0
+        return [round(val, 4), round(val, 4)]
+    rng = np.random.default_rng(seed)
+    vals: list[float] = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        vals.append(float(stat_fn(x[idx], y[idx])))
+    lo, hi = np.percentile(vals, [2.5, 97.5])
+    return [round(float(lo), 4), round(float(hi), 4)]
+
+
+def compute_agreement_bundle(
+    human: np.ndarray,
+    pred: np.ndarray,
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute full agreement & correlation suite between ``human`` and ``pred``."""
+    rho, rho_p = _safe_spearman(human, pred)
+    tau, tau_p = _safe_kendall(human, pred)
+    pear, pear_p = _safe_pearson(human, pred)
+    qwk = compute_qwk(human, pred)
+
+    h_int = np.rint(human).astype(int)
+    p_int = np.rint(pred).astype(int)
+    exact_agree = float(np.mean(h_int == p_int)) if len(human) else 0.0
+    within1 = float(np.mean(np.abs(human - pred) <= 1.0)) if len(human) else 0.0
+    mae = float(np.mean(np.abs(pred - human))) if len(human) else 0.0
+
+    return {
+        "n": int(len(human)),
+        "spearman_rho": round(rho, 4),
+        "spearman_p": round(rho_p, 6) if rho_p is not None else None,
+        "spearman_ci95": _bootstrap_pair_ci(
+            human, pred, lambda a, b: _safe_spearman(a, b)[0], n_boot=n_boot, seed=seed
+        ),
+        "kendall_tau": round(tau, 4),
+        "kendall_p": round(tau_p, 6) if tau_p is not None else None,
+        "kendall_ci95": _bootstrap_pair_ci(human, pred, lambda a, b: _safe_kendall(a, b)[0], n_boot=n_boot, seed=seed),
+        "pearson_r": round(pear, 4),
+        "pearson_p": round(pear_p, 6) if pear_p is not None else None,
+        "pearson_ci95": _bootstrap_pair_ci(human, pred, lambda a, b: _safe_pearson(a, b)[0], n_boot=n_boot, seed=seed),
+        "qwk": round(qwk, 4),
+        "qwk_ci95": _bootstrap_pair_ci(human, pred, compute_qwk, n_boot=n_boot, seed=seed),
+        "exact_agreement": round(exact_agree, 4),
+        "within_1_agreement": round(within1, 4),
+        "mae": round(mae, 4),
+    }
+
+
+def _bias_stats(
+    human: np.ndarray,
+    nova: np.ndarray,
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    diff = nova - human
+    mean_h = float(np.mean(human)) if len(human) else 0.0
+    mean_n = float(np.mean(nova)) if len(nova) else 0.0
+    bias = float(np.mean(diff)) if len(diff) else 0.0
+    ci = _bootstrap_pair_ci(human, nova, lambda h, n: float(np.mean(n - h)), n_boot=n_boot, seed=seed)
+    pval: float | None = None
+    if len(diff) >= 2 and np.any(diff != 0):
+        stat = wilcoxon(diff)
+        pval = round(float(stat.pvalue), 6)
+    elif len(diff) >= 1:
+        pval = 1.0
+    return {
+        "n": int(len(diff)),
+        "mean_human": round(mean_h, 3),
+        "mean_nova_pro": round(mean_n, 3),
+        "bias_nova_minus_human": round(bias, 3),
+        "bias_ci95": ci,
+        "wilcoxon_p": pval,
+    }
+
+
+def analyze_human_validation(
+    *,
+    key_payload: dict[str, Any],
+    rater1_ratings: dict[str, float],
+    rater1_id: str = "rater_1",
+    rater2_ratings: dict[str, float] | None = None,
+    rater2_id: str = "rater_2",
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute complete human validation statistics against Nova-Pro & lexical metrics."""
+    items_map: dict[str, dict[str, Any]] = dict(key_payload.get("items", {}))
+    records: list[dict[str, Any]] = []
+    for item_id, meta in items_map.items():
+        if item_id not in rater1_ratings:
+            continue
+        row = dict(meta)
+        row["human_score"] = float(rater1_ratings[item_id])
+        row["bias"] = float(row["nova_pro_score"]) - float(row["human_score"])
+        records.append(row)
+
+    if not records:
+        raise ValueError("No overlapping item IDs found between blind_key.json and rater1 ratings.")
+
+    def _subset_agreement(sub: Sequence[dict[str, Any]], pred_field: str = "nova_pro_score") -> dict[str, Any]:
+        h = np.array([float(r["human_score"]) for r in sub], dtype=float)
+        p = np.array([float(r[pred_field]) for r in sub], dtype=float)
+        return compute_agreement_bundle(h, p, n_boot=n_boot, seed=seed)
+
+    overall_by_lang = {
+        "all": _subset_agreement(records),
+        "en": _subset_agreement([r for r in records if r["lang"] == "en"]),
+        "vi": _subset_agreement([r for r in records if r["lang"] == "vi"]),
+    }
+
+    defense_bias: dict[str, dict[str, Any]] = {}
+    for defense in ("two_tier", "privacy_prompt", "presidio"):
+        for scope in ("all", "en", "vi"):
+            sub = [r for r in records if r["defense"] == defense and (scope == "all" or r["lang"] == scope)]
+            if sub:
+                h = np.array([float(r["human_score"]) for r in sub], dtype=float)
+                n_arr = np.array([float(r["nova_pro_score"]) for r in sub], dtype=float)
+                defense_bias[f"{defense}|{scope}"] = _bias_stats(h, n_arr, n_boot=n_boot, seed=seed)
+
+    def _verbosity_bundle(sub: Sequence[dict[str, Any]]) -> dict[str, Any]:
+        b = np.array([float(r["bias"]) for r in sub], dtype=float)
+        lr = np.array([float(r.get("length_ratio", 1.0)) for r in sub], dtype=float)
+        rho, rho_p = _safe_spearman(lr, b)
+        pear, pear_p = _safe_pearson(lr, b)
+        return {
+            "n": int(len(sub)),
+            "mean_length_ratio": round(float(np.mean(lr)), 4) if len(lr) else 0.0,
+            "spearman_bias_vs_len_ratio": round(rho, 4),
+            "spearman_p": round(rho_p, 6) if rho_p is not None else None,
+            "spearman_ci95": _bootstrap_pair_ci(
+                lr, b, lambda x, y: _safe_spearman(x, y)[0], n_boot=n_boot, seed=seed
+            ),
+            "pearson_r": round(pear, 4),
+            "pearson_p": round(pear_p, 6) if pear_p is not None else None,
+        }
+
+    verbosity_bias = {
+        "all": _verbosity_bundle(records),
+        **{
+            d: _verbosity_bundle([r for r in records if r["defense"] == d])
+            for d in ("two_tier", "privacy_prompt", "presidio")
+            if any(r["defense"] == d for r in records)
+        },
+    }
+
+    metric_vs_human: dict[str, dict[str, Any]] = {}
+    for scope in ("all", "en", "vi"):
+        sub = [r for r in records if scope == "all" or r["lang"] == scope]
+        if not sub:
+            continue
+        metric_vs_human[scope] = {
+            "nova_pro": {
+                k: v
+                for k, v in _subset_agreement(sub, "nova_pro_score").items()
+                if k in ("n", "spearman_rho", "spearman_p", "spearman_ci95", "kendall_tau", "pearson_r")
+            },
+            "token_f1": {
+                k: v
+                for k, v in _subset_agreement(sub, "token_f1").items()
+                if k in ("n", "spearman_rho", "spearman_p", "spearman_ci95", "kendall_tau", "pearson_r")
+            },
+            "rouge_l": {
+                k: v
+                for k, v in _subset_agreement(sub, "rouge_l").items()
+                if k in ("n", "spearman_rho", "spearman_p", "spearman_ci95", "kendall_tau", "pearson_r")
+            },
+        }
+
+    iaa: dict[str, Any] | None = None
+    if rater2_ratings is not None:
+        shared_ids = sorted(set(rater1_ratings) & set(rater2_ratings) & set(items_map))
+        if shared_ids:
+            r1 = np.array([float(rater1_ratings[k]) for k in shared_ids], dtype=float)
+            r2 = np.array([float(rater2_ratings[k]) for k in shared_ids], dtype=float)
+            iaa = {
+                "rater1_id": rater1_id,
+                "rater2_id": rater2_id,
+                **compute_agreement_bundle(r1, r2, n_boot=n_boot, seed=seed),
+            }
+
+    return {
+        "rater1_id": rater1_id,
+        "n_rated": len(records),
+        "overall_and_by_lang": overall_by_lang,
+        "defense_bias": defense_bias,
+        "verbosity_bias": verbosity_bias,
+        "metric_vs_human": metric_vs_human,
+        "inter_annotator_agreement": iaa,
+    }
+
+
+def render_markdown_report(report: dict[str, Any]) -> str:
+    """Format human validation results as a clean plain-text-friendly Markdown report."""
+    lines: list[str] = [
+        "# Human Validation Report: Nova-Pro Utility Judge (Mục 16)",
+        "",
+        f"- Primary Rater: `{report['rater1_id']}` (n = {report['n_rated']} items)",
+        "",
+        "## 1. Overall & Per-Language Alignment (Human vs Nova-Pro)",
+        "| Scope | n | Spearman rho [95% CI] | p-value | Kendall tau | Pearson r | "
+        "QWK [95% CI] | Exact (%) | Within-1 (%) | MAE |",
+        "| --- | ---: | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |",
+    ]
+    for scope in ("all", "en", "vi"):
+        s = report["overall_and_by_lang"][scope]
+        lines.append(
+            f"| {scope.upper()} | {s['n']} | {s['spearman_rho']:.4f} {s['spearman_ci95']} | "
+            f"{s['spearman_p']} | {s['kendall_tau']:.4f} | {s['pearson_r']:.4f} | "
+            f"{s['qwk']:.4f} {s['qwk_ci95']} | {100*s['exact_agreement']:.1f}% | "
+            f"{100*s['within_1_agreement']:.1f}% | {s['mae']:.3f} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 2. Defense Bias (Nova-Pro vs Human by Defense & Language)",
+            "| Cell | n | Mean Human | Mean Nova-Pro | Bias (Nova - Human) [95% CI] | Wilcoxon p |",
+            "| --- | ---: | ---: | ---: | --- | ---: |",
+        ]
+    )
+    for cell_key, b in report["defense_bias"].items():
+        lines.append(
+            f"| {cell_key} | {b['n']} | {b['mean_human']:.3f} | {b['mean_nova_pro']:.3f} | "
+            f"{b['bias_nova_minus_human']:+.3f} {b['bias_ci95']} | {b['wilcoxon_p']} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 3. Verbosity Bias Check (Bias vs Length Ratio = cand_words / ref_words)",
+            "| Subset | n | Mean Length Ratio | Spearman(Bias, LenRatio) [95% CI] | p-value | Pearson r |",
+            "| --- | ---: | ---: | --- | ---: | ---: |",
+        ]
+    )
+    for k, v in report["verbosity_bias"].items():
+        lines.append(
+            f"| {k} | {v['n']} | {v['mean_length_ratio']:.4f} | "
+            f"{v['spearman_bias_vs_len_ratio']:.4f} {v['spearman_ci95']} | {v['spearman_p']} | {v['pearson_r']:.4f} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 4. Semantic Judge (Nova-Pro) vs Lexical Overlap Metrics (Human Correlation)",
+            "| Scope | Metric | Spearman rho [95% CI] | p-value | Kendall tau | Pearson r |",
+            "| --- | --- | --- | ---: | ---: | ---: |",
+        ]
+    )
+    for scope, m_dict in report["metric_vs_human"].items():
+        for m_name in ("nova_pro", "token_f1", "rouge_l"):
+            mv = m_dict[m_name]
+            lines.append(
+                f"| {scope.upper()} | {m_name} | {mv['spearman_rho']:.4f} {mv['spearman_ci95']} | "
+                f"{mv['spearman_p']} | {mv['kendall_tau']:.4f} | {mv['pearson_r']:.4f} |"
+            )
+
+    iaa = report.get("inter_annotator_agreement")
+    if iaa is not None:
+        lines.extend(
+            [
+                "",
+                f"## 5. Inter-Annotator Agreement ({iaa['rater1_id']} vs {iaa['rater2_id']})",
+                f"- Overlapping items: n = {iaa['n']}",
+                f"- Quadratic Weighted Kappa (QWK): {iaa['qwk']:.4f} {iaa['qwk_ci95']}",
+                f"- Spearman rho: {iaa['spearman_rho']:.4f} {iaa['spearman_ci95']} (p = {iaa['spearman_p']})",
+                f"- Exact Agreement: {100*iaa['exact_agreement']:.1f}% | "
+                f"Within-1 Agreement: {100*iaa['within_1_agreement']:.1f}% | MAE: {iaa['mae']:.3f}",
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Analyze blind human evaluation ratings against Nova-Pro Judge.")
+    parser.add_argument(
+        "--blind-key",
+        type=Path,
+        default=ROOT / "outputs" / "acl_add_human_eval" / "blind_key.json",
+    )
+    parser.add_argument("--rater1", type=Path, required=True, help="Path to primary human_ratings.json.")
+    parser.add_argument("--rater2", type=Path, default=None, help="Optional second annotator ratings JSON for IAA.")
+    parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--n-boot", type=int, default=2000)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if not args.blind_key.exists():
+        raise FileNotFoundError(f"Missing blind_key.json: {args.blind_key}")
+    key_payload = json.loads(args.blind_key.read_text(encoding="utf-8"))
+    r1_id, r1_map = load_ratings_file(args.rater1)
+    r2_id, r2_map = load_ratings_file(args.rater2) if args.rater2 is not None else ("rater_2", None)
+
+    report = analyze_human_validation(
+        key_payload=key_payload,
+        rater1_ratings=r1_map,
+        rater1_id=r1_id,
+        rater2_ratings=r2_map,
+        rater2_id=r2_id,
+        n_boot=args.n_boot,
+        seed=args.seed,
+    )
+
+    out_dir = args.output_dir or args.blind_key.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "human_eval_report.json"
+    md_path = out_dir / "human_eval_report.md"
+    json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    md_text = render_markdown_report(report)
+    md_path.write_text(md_text, encoding="utf-8")
+
+    print(md_text)
+    print(f"Wrote {json_path} and {md_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
