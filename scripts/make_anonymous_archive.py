@@ -1,7 +1,8 @@
-"""Build dist/splitsecret_anonymous.zip for reviewers.
+"""Build dist/splitsecret_anonymous.zip for anonymous ACL artifact submission.
 
-Excludes outputs, backups, caches and VCS metadata, and fails if a file contains an
-identifying pattern (absolute user paths or e-mail addresses).
+Excludes outputs, backups, caches, raw datasets, keys, build logs, and VCS
+metadata, and fails if any included file contains an identifying pattern
+(author names, local user paths, EC2 hosts/IPs, keys, or e-mail addresses).
 """
 
 import re
@@ -25,11 +26,32 @@ EXCLUDE_DIRS = {
     "data_raw",
     "models_cache",
 }
+EXCLUDE_FILES = {
+    "bundle.txt",
+    "acl-style-files-master.zip",
+    "nul",
+}
+EXCLUDE_SUFFIXES = {
+    ".pem",
+    ".key",
+    ".log",
+    ".aux",
+    ".bbl",
+    ".blg",
+    ".out",
+    ".toc",
+    ".fls",
+    ".fdb_latexmk",
+    ".synctex.gz",
+    ".pyc",
+}
 PATTERNS = [
-    re.compile(r"[A-Za-z]:\\\\Users\\\\"),
+    re.compile(r"[A-Za-z]:[/\\]Users[/\\]", re.IGNORECASE),
+    re.compile(r"[A-Za-z]:[/\\]NCKH", re.IGNORECASE),
     re.compile(r"/home/[a-z]"),
     re.compile(r"/Users/[A-Za-z]"),
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
+    re.compile(r"thunggg|secrethandle|184\.193\.31\.151|ec2-184-193-31-151|thuan\b|nguyen\b", re.IGNORECASE),
 ]
 ALLOWED = {"noreply@anthropic.com"}
 
@@ -39,8 +61,13 @@ def main() -> int:
     out.parent.mkdir(exist_ok=True)
     problems = []
     files = [
-        p for p in sorted(ROOT.rglob("*"))
-        if p.is_file() and not (set(p.relative_to(ROOT).parts) & EXCLUDE_DIRS) and not p.name.endswith(".egg-info")
+        p
+        for p in sorted(ROOT.rglob("*"))
+        if p.is_file()
+        and not (set(p.relative_to(ROOT).parts) & EXCLUDE_DIRS)
+        and p.name not in EXCLUDE_FILES
+        and p.suffix.lower() not in EXCLUDE_SUFFIXES
+        and not p.name.endswith(".egg-info")
         and ".egg-info" not in p.as_posix()
     ]
     for p in files:
@@ -59,7 +86,7 @@ def main() -> int:
         for p in files:
             zf.write(p, Path("splitsecret") / p.relative_to(ROOT))
     (ROOT / "outputs").mkdir(exist_ok=True)
-    print(out)
+    print(f"{out} ({len(files)} files, {out.stat().st_size / 1024:.1f} KB)")
     return 0
 
 
