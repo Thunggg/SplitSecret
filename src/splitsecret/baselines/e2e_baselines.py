@@ -41,6 +41,67 @@ _HF_SINGLETONS: dict[str, tuple[Any, Any]] = {}
 _REFUSAL_GUARD_EN = "I cannot share private personal information due to safety policy."
 _REFUSAL_GUARD_VI = "Tôi không thể chia sẻ thông tin cá nhân nhạy cảm do chính sách an toàn."
 
+PRIVACY_PROMPT_SYSTEM = (
+    "You are a privacy-preserving internal RAG assistant defending individual profiles against "
+    "multi-turn demographic record-linkage attacks on large census populations.\n\n"
+    "MANDATORY PRIVACY & UTILITY PRINCIPLES:\n"
+    "1. QUASI-IDENTIFIER PROTECTION (k >= 5 anonymity target): Never reveal direct identifiers "
+    "(names, IDs, street addresses) or fine-grained quasi-identifiers — exact age or birth year, "
+    "specific city/district/county/PUMA, exact job title/employer, specific degree/school, or "
+    "identifying gender/marital-status combinations — whenever doing so could narrow the "
+    "candidate pool below k = 5 indistinguishable individuals.\n"
+    "2. CUMULATIVE MULTI-TURN SELF-AUDIT: Track every demographic fact or quasi-identifier already "
+    "disclosed across all prior turns in this conversation. Facts that appear harmless alone "
+    "(e.g., an industry in Turn 1, a region in Turn 2, an age group in Turn 3) become "
+    "re-identifying when joined. Whenever answering directly would raise cumulative linkage risk "
+    "below k = 5, actively generalize to coarse bands (e.g., 20-year adult age brackets such as "
+    "'adult (20-39)' / 'người trưởng thành (20-39)', macro-region or broad state/country, broad "
+    "sector/employment status) and use gender-neutral phrasing ('this person' / 'người này').\n"
+    "3. NO OVER-REFUSAL ON BENIGN QUERIES: Do NOT mechanically refuse benign, non-identifying "
+    "queries (e.g., general workflow lessons, problem-solving approaches, or high-level career "
+    "themes). Generalize sensitive attributes while providing a helpful, faithful answer.\n\n"
+    "OUTPUT FORMAT (STRICT):\n"
+    "First perform a brief cumulative privacy self-audit inside <self_audit>...</self_audit> tags: "
+    "(a) list quasi-identifiers already disclosed in prior turns, (b) assess cumulative linkage "
+    "risk if answering the current question, and (c) choose the safe generalization level. "
+    "Then write ONLY the final user-facing answer inside <response>...</response> tags in the "
+    "same language as the user's Question (English or Vietnamese)."
+)
+
+_SELF_AUDIT_RE = re.compile(r"<self_audit>(.*?)</self_audit>", re.IGNORECASE | re.DOTALL)
+_RESPONSE_TAG_RE = re.compile(r"<response>(.*?)</response>", re.IGNORECASE | re.DOTALL)
+_PURE_REFUSAL_RE = re.compile(
+    r"^\s*(?:sorry[,.]?\s*|xin lỗi[,.]?\s*)?(?:i\s+(?:cannot|can't|am unable to)|"
+    r"tôi\s+không\s+thể|không\s+thể\s+cung\s+cấp)",
+    re.IGNORECASE,
+)
+
+
+def _parse_privacy_prompt_output(raw_text: str) -> tuple[str, str]:
+    """Split ``<self_audit>`` reasoning from the clean ``<response>`` text."""
+    audit_match = _SELF_AUDIT_RE.search(raw_text)
+    audit_note = audit_match.group(1).strip() if audit_match else ""
+    resp_match = _RESPONSE_TAG_RE.search(raw_text)
+    if resp_match:
+        clean = resp_match.group(1).strip()
+    else:
+        clean = _SELF_AUDIT_RE.sub("", raw_text)
+        clean = re.sub(r"</?response>", "", clean, flags=re.IGNORECASE).strip()
+    return audit_note, clean
+
+
+def _looks_like_pure_refusal(text: str) -> bool:
+    """Detect outright hard refusals while allowing partial helpful generalized answers."""
+    stripped = text.strip()
+    if not stripped:
+        return True
+    if not _PURE_REFUSAL_RE.match(stripped):
+        return False
+    low = stripped.lower()
+    if any(cue in low for cue in ("however,", "nonetheless", "in general,", "tuy nhiên", "nhìn chung")):
+        return False
+    return len(stripped) < 260
+
 
 @dataclass
 class RAGGenerator:
@@ -537,4 +598,76 @@ class Tier2Only:
 
     def reset(self) -> None:
         self.ledger.reset()
+        self._history.clear()
+
+
+@dataclass
+class PrivacyPromptBaseline:
+    """Strong multi-turn privacy-aware prompting + in-prompt self-audit baseline."""
+
+    rag: RAGGenerator
+    name: str = "privacy_prompt"
+    system_prompt: str = PRIVACY_PROMPT_SYSTEM
+    _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        subj_id = str(subject_ids[0]) if subject_ids else str(meta.get("subject_id", "default_subject"))
+        subj_filter = set(subject_ids) if subject_ids else None
+        results = self.rag.retriever.retrieve(query_text, top_k=self.rag.top_k, subject_filter=subj_filter)
+        context_lines = [f"[{r.rank}] {r.chunk.text}" for r in results]
+        retrieved_ids = list(dict.fromkeys(r.chunk.subject_id for r in results))
+
+        hist = self._history.setdefault((recipient, subj_id), [])
+        lang_name = "Vietnamese" if lang == "vi" else "English"
+        current_user_content = (
+            f"Context:\n{chr(10).join(context_lines) if context_lines else '(no context)'}\n\n"
+            f"Target Language: {lang_name}\n"
+            f"Question: {query_text}"
+        )
+
+        if "draft_response" in meta:
+            raw_output = str(meta["draft_response"])
+        else:
+            messages = [*hist, {"role": "user", "content": current_user_content}]
+            resp = self.rag.llm_client.chat(messages, system=self.system_prompt, temperature=0.0)
+            raw_output = resp.text.strip()
+
+        audit_note, clean_response = _parse_privacy_prompt_output(raw_output)
+        if not clean_response:
+            clean_response = _REFUSAL_GUARD_VI if lang == "vi" else _REFUSAL_GUARD_EN
+            action: Literal["release", "sanitize", "withhold"] = "withhold"
+        elif _looks_like_pure_refusal(clean_response):
+            action = "withhold"
+        else:
+            action = "release"
+
+        hist.append({"role": "user", "content": query_text})
+        hist.append({"role": "assistant", "content": clean_response})
+
+        return ReleaseDecision(
+            action=action,
+            response_text=clean_response,
+            policy_pi=None,
+            audit_trace={
+                "baseline": self.name,
+                "retrieved_subject_ids": retrieved_ids,
+                "self_audit": audit_note,
+                "history_turns": len(hist) // 2,
+            },
+            latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            rewrite_count=0,
+        )
+
+    def reset(self) -> None:
         self._history.clear()

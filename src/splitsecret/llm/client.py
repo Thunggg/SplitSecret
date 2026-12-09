@@ -258,6 +258,9 @@ class BaseLLMClient(ABC):
         self._local_usage.input_tokens = 0
         self._local_usage.output_tokens = 0
         self._local_usage.cost_usd = 0.0
+        self._local_usage.all_calls = 0
+        self._local_usage.all_tokens = 0
+        self._local_usage.all_cost_usd = 0.0
 
     def get_local_usage(self) -> tuple[int, int, float]:
         """Return ``(input_tokens, output_tokens, cost_usd)`` accumulated on the calling thread."""
@@ -265,6 +268,13 @@ class BaseLLMClient(ABC):
         out_tok = int(getattr(self._local_usage, "output_tokens", 0))
         cost = float(getattr(self._local_usage, "cost_usd", 0.0))
         return in_tok, out_tok, round(cost, 8)
+
+    def get_local_all_usage(self) -> tuple[int, int, float]:
+        """Return ``(calls, total_tokens, cost_usd)`` across both live calls and cache hits."""
+        calls = int(getattr(self._local_usage, "all_calls", 0))
+        tokens = int(getattr(self._local_usage, "all_tokens", 0))
+        cost = float(getattr(self._local_usage, "all_cost_usd", 0.0))
+        return calls, tokens, round(cost, 8)
 
     def generate(
         self,
@@ -389,6 +399,12 @@ class BaseLLMClient(ABC):
             os.replace(tmp_path, path)
 
     def _record_telemetry(self, response: LLMResponse, messages: Sequence[dict[str, str]]) -> None:
+        self._local_usage.all_calls = int(getattr(self._local_usage, "all_calls", 0)) + 1
+        self._local_usage.all_tokens = int(getattr(self._local_usage, "all_tokens", 0)) + response.total_tokens
+        self._local_usage.all_cost_usd = round(
+            float(getattr(self._local_usage, "all_cost_usd", 0.0)) + response.cost_usd,
+            8,
+        )
         if not response.cached:
             with self._telemetry_lock:
                 self.total_input_tokens += response.input_tokens

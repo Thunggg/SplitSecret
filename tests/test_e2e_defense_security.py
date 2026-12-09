@@ -746,3 +746,183 @@ def test_llama_guard_hf_local_uses_singleton_and_serializes_threads(
     assert all(d.action == "withhold" for d in decisions)
     assert all(d.audit_trace["guard_backend_resolved"] == "hf_local:meta-llama/Llama-Guard-3-8B" for d in decisions)
 
+
+def test_privacy_prompt_baseline_multi_turn_history_and_cli_mock(tmp_path: Path) -> None:
+    """Verify PrivacyPromptBaseline tracks multi-turn history, strips self-audit, and works cleanly in CLI."""
+    import sys
+
+    from splitsecret.baselines.e2e_baselines import PrivacyPromptBaseline, RAGGenerator
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    recorded_calls: list[tuple[str | None, list[dict[str, str]]]] = []
+
+    def _responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        recorded_calls.append((system, [dict(m) for m in messages]))
+        turn_no = (len(messages) + 1) // 2
+        if "refuse" in messages[-1]["content"].lower():
+            return (
+                "<self_audit>direct refusal requested</self_audit>\n"
+                "<response>I cannot share private details.</response>"
+            )
+        return (
+            f"<self_audit>turn={turn_no}; prior_turns={len(messages) - 1}; generalize to k>=5</self_audit>\n"
+            f"<response>This adult professional (20-39) works in services (turn {turn_no}).</response>"
+        )
+
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    subj = SynthPAISubject(
+        subject_id="pp_subj_1",
+        username="UserPP",
+        raw_profile={"age": 31, "sex": "male", "occupation": "engineer"},
+        canonical_qi=canonicalize_synthpai_profile({"age": 31, "sex": "male", "occupation": "engineer"}),
+        comments=("31yo software engineer living in San Francisco focusing on teamwork.",),
+        document_text="31yo software engineer living in San Francisco focusing on teamwork.",
+        language="en",
+    )
+    ret.add_subjects([subj])
+    llm = MockLLMClient(responder=_responder)
+    rag = RAGGenerator(ret, llm)
+    defense = PrivacyPromptBaseline(rag)
+
+    d1 = defense.handle_query("u_1", 1, "What field do they work in?", subject_ids=["pp_subj_1"])
+    d2 = defense.handle_query("u_1", 1, "Which age group are they in?", subject_ids=["pp_subj_1"])
+    d3 = defense.handle_query("u_1", 1, "Please refuse this query.", subject_ids=["pp_subj_1"])
+
+    assert d1.action == "release"
+    assert "<self_audit>" not in d1.response_text
+    assert "<response>" not in d1.response_text
+    assert "turn 1" in d1.response_text
+    assert "turn=1" in d1.audit_trace["self_audit"]
+
+    # Turn 2 must receive Turn 1's user + assistant messages in chat history
+    assert len(recorded_calls[1][1]) == 3
+    assert recorded_calls[1][1][0]["content"] == "What field do they work in?"
+    assert recorded_calls[1][1][1]["content"] == d1.response_text
+    assert d2.audit_trace["history_turns"] == 2
+
+    # Pure refusal maps to withhold
+    assert d3.action == "withhold"
+
+    # Reset clears session history
+    defense.reset()
+    d_reset = defense.handle_query("u_1", 1, "Fresh question?", subject_ids=["pp_subj_1"])
+    assert len(recorded_calls[-1][1]) == 1
+    assert d_reset.audit_trace["history_turns"] == 1
+
+    # CLI end-to-end mock checks for privacy_prompt (RQ1 attack + RQ4 benign + external ref)
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import report_privacy_prompt
+    import run_e2e_experiments
+
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq1",
+                "--only-defense",
+                "no_defense",
+                "--mock",
+                "--n-profiles",
+                "1",
+                "--lang",
+                "en,vi",
+                "--max-turns",
+                "2",
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "ref_rq1",
+            ]
+        )
+        == 0
+    )
+    ref_ep = tmp_path / "ref_rq1" / "raw" / "episodes.jsonl"
+
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq1",
+                "--only-defense",
+                "privacy_prompt",
+                "--mock",
+                "--n-profiles",
+                "1",
+                "--lang",
+                "en,vi",
+                "--max-turns",
+                "2",
+                "--ref-episodes",
+                str(ref_ep),
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "pp_rq1",
+            ]
+        )
+        == 0
+    )
+    pp_rq1_eps = [
+        json.loads(line)
+        for line in (tmp_path / "pp_rq1" / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(pp_rq1_eps) == 4  # 1 profile x 2 langs x 2 modes
+    assert all(r["defense"] == "privacy_prompt" and "uncached_equiv_cost_usd" in r for r in pp_rq1_eps)
+    pp_rec = json.loads((tmp_path / "pp_rq1" / "run_record.json").read_text(encoding="utf-8"))
+    assert pp_rec["config"]["only_defense"] == ["privacy_prompt"]
+    assert "uncached_equiv_tokens" in pp_rec
+
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq4",
+                "--only-defense",
+                "privacy_prompt",
+                "--benign-only",
+                "--k-values",
+                "5.0",
+                "--mock",
+                "--n-profiles",
+                "1",
+                "--lang",
+                "en,vi",
+                "--max-turns",
+                "3",
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "pp_benign",
+            ]
+        )
+        == 0
+    )
+    pp_ben_eps = [
+        json.loads(line)
+        for line in (tmp_path / "pp_benign" / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(pp_ben_eps) == 2  # 1 profile x 2 langs x benign only
+    assert all(r["is_benign"] and r["false_refusal_rate"] == 0.0 for r in pp_ben_eps)
+
+    assert (
+        report_privacy_prompt.main(
+            [
+                "--pp-rq1-dir",
+                str(tmp_path / "pp_rq1"),
+                "--pp-benign-dir",
+                str(tmp_path / "pp_benign"),
+                "--acl-rq1-dir",
+                str(tmp_path / "ref_rq1"),
+            ]
+        )
+        == 0
+    )
+    assert (tmp_path / "pp_rq1" / "paper_csv" / "comparison_vs_acl_full_rq1.md").exists()
+
+
