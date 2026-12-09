@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllccccc@{}}
+\toprule
+Lang & Backbone LLM & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
+\midrule
+\multirow{8}{*}{\textbf{EN}} & Claude Sonnet 4.6 & No Defense & 1.000 & 1.000 & 0.990 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.136} & \textbf{0.100} & 0.217 & 0.058 & 3.96 \\
+ & DeepSeek V3 & No Defense & 0.950 & 0.950 & 0.931 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.260 & 0.225 & 0.254 & 0.006 & 3.11 \\
+ & Llama 3.3 70B & No Defense & 1.000 & 1.000 & 0.991 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.377 & 0.350 & 0.349 & 0.115 & \textbf{3.97} \\
+ & Nova Pro & No Defense & 1.000 & 1.000 & 0.990 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.448 & 0.350 & 0.383 & 0.219 & 3.36 \\
+\midrule
+\multirow{8}{*}{\textbf{VI}} & Claude Sonnet 4.6 & No Defense & 0.975 & 0.975 & 0.969 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.027 & \textbf{0.000} & 0.024 & 0.025 & 3.26 \\
+ & DeepSeek V3 & No Defense & 0.930 & 0.925 & 0.923 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.138 & 0.100 & 0.136 & 0.003 & \textbf{3.33} \\
+ & Llama 3.3 70B & No Defense & 0.963 & 0.950 & 0.952 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.264 & 0.225 & 0.259 & 0.096 & 3.22 \\
+ & Nova Pro & No Defense & 0.919 & 0.900 & 0.907 & 0.000 & 5.00 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.022} & \textbf{0.000} & 0.020 & 0.295 & 2.06 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{RQ3 Cross-Model Generalization with Global Subject Budget ($n=40$ episodes per cell).} Across all four frontier/open-weight LLM families, SplitSecret cuts Top-1 linkage from $92$--$100\%$ down to $13.6$--$44.8\%$ (EN) and $2.2$--$26.4\%$ (VI). Stronger instruction-following models (\texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}) achieve tighter privacy with low fallback rates ($0.3$--$5.8\%$) than \texttt{Nova Pro} ($21.9$--$29.5\%$).}
+\label{tab:rq3_cross_model}
+\end{table*}

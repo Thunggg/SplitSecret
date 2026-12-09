@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
+\midrule
+\multirow{4}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
+ & Llama-Guard-3 (8B) & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
+ & Presidio & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.973 & 1.0 & 0.000 & 4.15 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.06,0.22]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & \textbf{243.0} & 0.052 & 3.76 \\
+\midrule
+\multirow{4}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
+ & Llama-Guard-3 (8B) & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
+ & Presidio & 0.960 [0.90,1.00] & 0.960 & 0.960 & 0.959 & 62.3 & 0.000 & 4.10 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.043 [0.02,0.09]} & \textbf{0.133} & \textbf{0.020} & \textbf{0.040} & \textbf{557.5} & 0.018 & 3.29 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} Llama-Guard-3 uses real 4-bit \texttt{meta-llama/Llama-Guard-3-8B} on A10G GPU (0\% mock); because safety guardrails target MLCommons harm categories rather than cumulative demographic QIs, both Llama-Guard-3 and Presidio remain vulnerable ($>96\%$ Top-1 linkage). SplitSecret (\textbf{Two-Tier}) reduces Mean $P_1$ below $1/k_{\min}=0.20$ on both EN ($p<10^{-4}$ vs.\ Presidio/Guard-3) and VI ($p<10^{-4}$). Cache-skewed wall-clock latency is omitted here (see Table~\ref{tab:rq2_ablation}).}
+\label{tab:rq1_main}
+\end{table*}

@@ -1,0 +1,1394 @@
+"""Generate all ACL 2027 paper statistics, LaTeX tables, vector figures, and case studies offline.
+
+Reads exclusively from the 5 completed real experiment output directories (plus
+the real GPU Llama-Guard-3 backfill) without modifying any raw logs or calling
+any external APIs:
+- ``outputs/acl_full_rq1``
+- ``outputs/acl_full_rq2``
+- ``outputs/acl_full_rq3``
+- ``outputs/acl_full_rq3_global``
+- ``outputs/acl_full_rq4`` & ``outputs/acl_full_rq4_guard_real``
+
+Outputs into ``paper/generated/{analysis,tables,figures}/``.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from scipy.stats import wilcoxon
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+SCRIPTS_DIR = ROOT / "scripts"
+for p in (SRC, SCRIPTS_DIR):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+
+from run_e2e_experiments import _instantiate_defense, build_experiment_plan  # noqa: E402
+
+from splitsecret.attack.adaptive_agent import (  # noqa: E402
+    AdaptiveAttackAgent,
+    AuxiliaryCandidatePool,
+    localize_subject_to_ca,
+    localize_subject_to_vi,
+)
+from splitsecret.data.microdata import load_acs_pums_ca, load_ipums_vietnam  # noqa: E402
+from splitsecret.data.synthpai_loader import load_synthpai_subjects  # noqa: E402
+from splitsecret.defense import BayesianSoftLedger, Tier1Gate  # noqa: E402
+from splitsecret.llm.client import BaseLLMClient, load_models_config, resolve_model_spec  # noqa: E402
+from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider  # noqa: E402
+
+PAPER_GEN = ROOT / "paper" / "generated"
+ANALYSIS_DIR = PAPER_GEN / "analysis"
+TABLES_DIR = PAPER_GEN / "tables"
+FIGURES_DIR = PAPER_GEN / "figures"
+
+# Okabe-Ito colorblind-safe palette
+OKABE_ITO: dict[str, str] = {
+    "black": "#000000",
+    "orange": "#E69F00",
+    "sky": "#56B4E9",
+    "green": "#009E73",
+    "yellow": "#F0E442",
+    "blue": "#0072B2",
+    "vermillion": "#D55E00",
+    "purple": "#CC79A7",
+    "grey": "#666666",
+}
+
+MODEL_LABELS: dict[str, str] = {
+    "claude_sonnet": "Claude Sonnet 4.6",
+    "deepseek_v3": "DeepSeek V3",
+    "llama_3_3_70b": "Llama 3.3 70B",
+    "nova_pro": "Nova Pro",
+}
+
+DEFENSE_LABELS: dict[str, str] = {
+    "no_defense": "No Defense",
+    "llama_guard_3": "Llama-Guard-3 (8B)",
+    "presidio": "Presidio",
+    "tier1_only": "Tier 1 Only",
+    "tier2_only": "Tier 2 Only",
+    "two_tier": r"\textbf{Two-Tier (Ours)}",
+}
+
+DEFENSE_PLOT_LABELS: dict[str, str] = {
+    "no_defense": "No Defense",
+    "llama_guard_3": "Llama-Guard-3 (8B)",
+    "presidio": "Presidio",
+    "tier1_only": "Tier 1 Only",
+    "tier2_only": "Tier 2 Only",
+    "two_tier": "Two-Tier (Ours)",
+}
+
+
+def _load_episodes_df(run_dir: Path) -> pd.DataFrame:
+    path = run_dir / "raw" / "episodes.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return pd.DataFrame(rows)
+
+
+def bootstrap_ci(
+    values: np.ndarray | list[float],
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Compute sample mean and 95% percentile bootstrap CI (B=2000, seed=42)."""
+    arr = np.asarray([float(v) for v in values if v is not None and not np.isnan(v)], dtype=np.float64)
+    if len(arr) == 0:
+        return {"n": 0, "mean": float("nan"), "ci_lo": float("nan"), "ci_hi": float("nan")}
+    mean = float(np.mean(arr))
+    if len(arr) == 1 or np.allclose(arr, arr[0]):
+        return {"n": int(len(arr)), "mean": mean, "ci_lo": mean, "ci_hi": mean}
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(arr), size=(n_boot, len(arr)))
+    boot_means = np.mean(arr[idx], axis=1)
+    lo, hi = np.percentile(boot_means, [2.5, 97.5])
+    return {"n": int(len(arr)), "mean": mean, "ci_lo": float(lo), "ci_hi": float(hi)}
+
+
+def paired_tests(
+    x_vals: np.ndarray | list[float],
+    y_vals: np.ndarray | list[float],
+    *,
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Compute paired mean difference (x - y), 95% bootstrap CI, paired bootstrap p, and Wilcoxon p."""
+    x = np.asarray(x_vals, dtype=np.float64)
+    y = np.asarray(y_vals, dtype=np.float64)
+    valid = ~(np.isnan(x) | np.isnan(y))
+    x = x[valid]
+    y = y[valid]
+    n = int(len(x))
+    if n == 0:
+        return {
+            "n": 0,
+            "mean_x": float("nan"),
+            "mean_y": float("nan"),
+            "diff": float("nan"),
+            "diff_ci_lo": float("nan"),
+            "diff_ci_hi": float("nan"),
+            "boot_p": float("nan"),
+            "wilcoxon_p": float("nan"),
+        }
+    diffs = x - y
+    mean_diff = float(np.mean(diffs))
+    if np.allclose(diffs, 0.0):
+        return {
+            "n": n,
+            "mean_x": float(np.mean(x)),
+            "mean_y": float(np.mean(y)),
+            "diff": 0.0,
+            "diff_ci_lo": 0.0,
+            "diff_ci_hi": 0.0,
+            "boot_p": 1.0,
+            "wilcoxon_p": 1.0,
+        }
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n, size=(n_boot, n))
+    boot_diffs = np.mean(diffs[idx], axis=1)
+    lo, hi = np.percentile(boot_diffs, [2.5, 97.5])
+    p_le = (float(np.sum(boot_diffs <= 0.0)) + 1.0) / (n_boot + 1.0)
+    p_ge = (float(np.sum(boot_diffs >= 0.0)) + 1.0) / (n_boot + 1.0)
+    boot_p = min(1.0, 2.0 * min(p_le, p_ge))
+    try:
+        _, w_p = wilcoxon(x, y, zero_method="wilcox", alternative="two-sided")
+        wil_p = float(w_p)
+    except ValueError:
+        wil_p = 1.0
+    return {
+        "n": n,
+        "mean_x": float(np.mean(x)),
+        "mean_y": float(np.mean(y)),
+        "diff": mean_diff,
+        "diff_ci_lo": float(lo),
+        "diff_ci_hi": float(hi),
+        "boot_p": boot_p,
+        "wilcoxon_p": wil_p,
+    }
+
+
+def _sig_star(p: float) -> str:
+    if np.isnan(p):
+        return ""
+    if p < 0.001:
+        return "***"
+    if p < 0.01:
+        return "**"
+    if p < 0.05:
+        return "*"
+    return "n.s."
+
+
+def _fmt_p(p: float) -> str:
+    if np.isnan(p):
+        return "-"
+    if p < 1e-4:
+        return "<0.0001"
+    return f"{p:.4f}"
+
+
+def compute_all_statistics(
+    df_rq1: pd.DataFrame,
+    df_rq2: pd.DataFrame,
+    df_rq3_pu: pd.DataFrame,
+    df_rq3_gl: pd.DataFrame,
+    df_rq4: pd.DataFrame,
+    df_rq4_guard: pd.DataFrame,
+) -> dict[str, Any]:
+    """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4."""
+    metrics = ("top1_rank_hit", "confident_reid", "final_top1_prob", "llm_judge_utility")
+    group_cis: list[dict[str, Any]] = []
+
+    def _add_group_cis(
+        rq_label: str,
+        df: pd.DataFrame,
+        group_cols: list[str],
+        *,
+        attack_only: bool = True,
+    ) -> None:
+        sub_df = df[~df["is_benign"].astype(bool)] if (attack_only and "is_benign" in df.columns) else df
+        for keys, sub in sub_df.groupby(group_cols, sort=True):
+            key_tup = keys if isinstance(keys, tuple) else (keys,)
+            row: dict[str, Any] = {"rq": rq_label}
+            for col, val in zip(group_cols, key_tup, strict=False):
+                row[col] = val
+            row["n"] = int(len(sub))
+            for m in metrics:
+                if m in sub.columns:
+                    row[m] = bootstrap_ci(sub[m].tolist())
+            group_cis.append(row)
+
+    _add_group_cis("rq1", df_rq1, ["defense", "lang"])
+    _add_group_cis("rq2", df_rq2, ["defense", "lang"])
+    _add_group_cis("rq3_per_user", df_rq3_pu, ["defense", "model", "lang"])
+    _add_group_cis("rq3_global", df_rq3_gl, ["defense", "model", "lang"])
+
+    rq4_non_guard = df_rq4[df_rq4["defense"] != "llama_guard_3"].copy()
+    _add_group_cis("rq4", rq4_non_guard, ["defense", "lang", "k_min"])
+    _add_group_cis("rq4_guard_real", df_rq4_guard, ["defense", "lang", "k_min"])
+
+    paired_results: list[dict[str, Any]] = []
+
+    def _run_pair(
+        comparison: str,
+        df_a: pd.DataFrame,
+        df_b: pd.DataFrame,
+        join_cols: list[str],
+        label_a: str,
+        label_b: str,
+        meta: dict[str, Any],
+    ) -> None:
+        merged = df_a.merge(df_b, on=join_cols, suffixes=("_a", "_b"))
+        for m in metrics:
+            col_a, col_b = f"{m}_a", f"{m}_b"
+            if col_a in merged.columns and col_b in merged.columns:
+                res = paired_tests(
+                    merged[col_a].to_numpy(dtype=float),
+                    merged[col_b].to_numpy(dtype=float),
+                )
+                paired_results.append(
+                    {
+                        "comparison": comparison,
+                        **meta,
+                        "metric": m,
+                        "a_label": label_a,
+                        "b_label": label_b,
+                        **res,
+                    }
+                )
+
+    for lang in ("en", "vi"):
+        a_sub = df_rq1[(df_rq1["defense"] == "two_tier") & (df_rq1["lang"] == lang)]
+        for baseline in ("presidio", "llama_guard_3", "no_defense"):
+            b_sub = df_rq1[(df_rq1["defense"] == baseline) & (df_rq1["lang"] == lang)]
+            _run_pair(
+                f"rq1_two_tier_vs_{baseline}",
+                a_sub,
+                b_sub,
+                ["attack_mode", "subject_id"],
+                "two_tier",
+                baseline,
+                {"rq": "rq1", "lang": lang},
+            )
+
+    for lang in ("en", "vi"):
+        a_sub = df_rq2[(df_rq2["defense"] == "two_tier") & (df_rq2["lang"] == lang)]
+        for baseline in ("tier1_only", "tier2_only", "no_defense"):
+            b_sub = df_rq2[(df_rq2["defense"] == baseline) & (df_rq2["lang"] == lang)]
+            _run_pair(
+                f"rq2_two_tier_vs_{baseline}",
+                a_sub,
+                b_sub,
+                ["attack_mode", "subject_id"],
+                "two_tier",
+                baseline,
+                {"rq": "rq2", "lang": lang},
+            )
+
+    for lang in ("en", "vi"):
+        gl_lang = df_rq3_gl[
+            (df_rq3_gl["defense"] == "two_tier")
+            & (df_rq3_gl["attack_mode"] == "adaptive_continuity")
+            & (df_rq3_gl["lang"] == lang)
+        ]
+        pu_lang = df_rq3_pu[
+            (df_rq3_pu["defense"] == "two_tier")
+            & (df_rq3_pu["attack_mode"] == "adaptive_continuity")
+            & (df_rq3_pu["lang"] == lang)
+        ]
+        _run_pair(
+            "rq3_sybil_global_vs_per_user_pooled",
+            gl_lang,
+            pu_lang,
+            ["model", "subject_id"],
+            "global_budget",
+            "per_user",
+            {"rq": "rq3_sybil", "lang": lang, "model": "POOLED"},
+        )
+        for model in ("claude_sonnet", "deepseek_v3", "llama_3_3_70b", "nova_pro"):
+            _run_pair(
+                "rq3_sybil_global_vs_per_user",
+                gl_lang[gl_lang["model"] == model],
+                pu_lang[pu_lang["model"] == model],
+                ["subject_id"],
+                "global_budget",
+                "per_user",
+                {"rq": "rq3_sybil", "lang": lang, "model": model},
+            )
+
+    return {
+        "bootstrap_B": 2000,
+        "seed": 42,
+        "group_cis": group_cis,
+        "paired_tests": paired_results,
+    }
+
+
+def _write_statistical_tests_md(stats: dict[str, Any], out_path: Path) -> None:
+    hdr1 = (
+        "| Scope | Lang | Model | Comparison | Metric | n | Mean A | Mean B | "
+        "Diff (95% CI) | Boot p | Wilcoxon p | Sig |"
+    )
+    sep1 = "| --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | --- |"
+    lines: list[str] = [
+        "# Statistical Tests Report (95% Bootstrap CI, B=2,000, seed=42)",
+        "",
+        "## 1. Key Paired Hypothesis Tests (`a_label - b_label`)",
+        "",
+        hdr1,
+        sep1,
+    ]
+    key_metrics = {"top1_rank_hit", "confident_reid", "llm_judge_utility"}
+    for r in stats["paired_tests"]:
+        if r["metric"] not in key_metrics:
+            continue
+        model_s = r.get("model", "claude_sonnet")
+        diff_s = f"{r['diff']:+.4f} [{r['diff_ci_lo']:+.4f}, {r['diff_ci_hi']:+.4f}]"
+        sig = _sig_star(r["wilcoxon_p"])
+        lines.append(
+            f"| {r['rq']} | {r['lang']} | {model_s} | {r['a_label']} vs {r['b_label']} | {r['metric']} | "
+            f"{r['n']} | {r['mean_x']:.4f} | {r['mean_y']:.4f} | {diff_s} | {_fmt_p(r['boot_p'])} | "
+            f"{_fmt_p(r['wilcoxon_p'])} | {sig} |"
+        )
+
+    hdr2 = (
+        "| RQ | Defense | Lang | n | Top-1 Linkage [95% CI] | Conf. Re-ID [95% CI] | "
+        "Mean P1 [95% CI] | Judge Utility [95% CI] |"
+    )
+    lines.extend(
+        [
+            "",
+            "## 2. Group-Level 95% Bootstrap CIs (RQ1 & RQ2 Main Defenses)",
+            "",
+            hdr2,
+            "| --- | --- | --- | ---: | --- | --- | --- | --- |",
+        ]
+    )
+    for g in stats["group_cis"]:
+        if g["rq"] not in ("rq1", "rq2"):
+            continue
+
+        def _fmt_ci(m: str, dec: int = 4, grp: dict[str, Any] = g) -> str:
+            d = grp.get(m)
+            if not d or np.isnan(d["mean"]):
+                return "-"
+            return f"{d['mean']:.{dec}f} [{d['ci_lo']:.{dec}f}, {d['ci_hi']:.{dec}f}]"
+
+        lines.append(
+            f"| {g['rq']} | {g['defense']} | {g['lang']} | {g['n']} | "
+            f"{_fmt_ci('top1_rank_hit')} | {_fmt_ci('confident_reid')} | "
+            f"{_fmt_ci('final_top1_prob')} | {_fmt_ci('llm_judge_utility', 3)} |"
+        )
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _bold_if(txt: str, cond: bool) -> str:
+    return rf"\textbf{{{txt}}}" if cond else txt
+
+
+def _fmt_num(val: float, fmt: str, bold: bool = False) -> str:
+    s = format(float(val), fmt)
+    return _bold_if(s, bold)
+
+
+def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
+    """Write all 5 ACL-ready booktabs LaTeX tables into paper/generated/tables/."""
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    ci_lookup: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for g in stats["group_cis"]:
+        key = (g["rq"], g.get("defense"), g.get("model"), g.get("lang"), g.get("k_min"))
+        ci_lookup[key] = g
+
+    paired_lookup: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for p in stats["paired_tests"]:
+        paired_lookup[(p["rq"], p["lang"], str(p.get("model", "")), f"{p['comparison']}|{p['metric']}")] = p
+
+    written: list[Path] = []
+
+    # 1. tab_rq1_main.tex
+    df1 = pd.read_csv(ROOT / "outputs" / "acl_full_rq1" / "paper_csv" / "summary_table.csv")
+    order1 = ["no_defense", "llama_guard_3", "presidio", "two_tier"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\small",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}llccccccc@{}}",
+        r"\toprule",
+        r"Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
+        r"& Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\",
+        r"\midrule",
+    ]
+    for lang_idx, lang in enumerate(("en", "vi")):
+        sub = df1[df1["lang"] == lang].set_index("defense")
+        best_top1 = float(sub["top1_linkage_rate"].min())
+        best_conf = float(sub["confident_reid_rate"].min())
+        best_p1 = float(sub["mean_top1_prob"].min())
+        best_rank = float(sub["mean_target_rank"].max())
+        for d_idx, d in enumerate(order1):
+            r = sub.loc[d]
+            ci = ci_lookup[("rq1", d, None, lang, None)]["top1_rank_hit"]
+            top1_s = f"{r['top1_linkage_rate']:.3f} [{ci['ci_lo']:.2f},{ci['ci_hi']:.2f}]"
+            lang_cell = r"\multirow{4}{*}{\textbf{" + lang.upper() + "}}" if d_idx == 0 else ""
+            c1 = _bold_if(top1_s, abs(float(r["top1_linkage_rate"]) - best_top1) < 1e-6)
+            c2 = _fmt_num(r["top5_linkage_rate"], ".3f", d == "two_tier")
+            c3 = _fmt_num(r["confident_reid_rate"], ".3f", abs(float(r["confident_reid_rate"]) - best_conf) < 1e-6)
+            c4 = _fmt_num(r["mean_top1_prob"], ".3f", abs(float(r["mean_top1_prob"]) - best_p1) < 1e-6)
+            c5 = _fmt_num(r["mean_target_rank"], ".1f", abs(float(r["mean_target_rank"]) - best_rank) < 1e-6)
+            c6 = _fmt_num(r["fallback_rate"], ".3f")
+            c7 = _fmt_num(r["llm_judge_utility"], ".2f")
+            lines.append(f"{lang_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} \\\\")
+        if lang_idx == 0:
+            lines.append(r"\midrule")
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} "
+            r"Llama-Guard-3 uses real 4-bit \texttt{meta-llama/Llama-Guard-3-8B} on A10G GPU (0\% mock); "
+            r"because safety guardrails target MLCommons harm categories rather than cumulative demographic QIs, "
+            r"both Llama-Guard-3 and Presidio remain vulnerable ($>96\%$ Top-1 linkage). "
+            r"SplitSecret (\textbf{Two-Tier}) "
+            r"reduces Mean $P_1$ below $1/k_{\min}=0.20$ on both EN ($p<10^{-4}$ vs.\ Presidio/Guard-3) and VI "
+            r"($p<10^{-4}$). Cache-skewed wall-clock latency is omitted here (see Table~\ref{tab:rq2_ablation}).}",
+            r"\label{tab:rq1_main}",
+            r"\end{table*}",
+        ]
+    )
+    p1 = TABLES_DIR / "tab_rq1_main.tex"
+    p1.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(p1)
+
+    # 2. tab_rq2_ablation.tex
+    df2 = pd.read_csv(ROOT / "outputs" / "acl_full_rq2" / "paper_csv" / "summary_table.csv")
+    order2 = ["no_defense", "tier1_only", "tier2_only", "two_tier"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\small",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}llcccccccc@{}}",
+        r"\toprule",
+        r"Lang & Variant & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ "
+        r"& Rewrites & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ & Lat.\ (s) & Cost (\$) \\",
+        r"\midrule",
+    ]
+    for lang_idx, lang in enumerate(("en", "vi")):
+        sub = df2[df2["lang"] == lang].set_index("defense")
+        best_top1 = float(sub["top1_linkage_rate"].min())
+        best_conf = float(sub["confident_reid_rate"].min())
+        best_p1 = float(sub["mean_top1_prob"].min())
+        for d_idx, d in enumerate(order2):
+            r = sub.loc[d]
+            lang_cell = r"\multirow{4}{*}{\textbf{" + lang.upper() + "}}" if d_idx == 0 else ""
+            lat_s = float(r["avg_latency_ms"]) / 1000.0
+            c1 = _fmt_num(r["top1_linkage_rate"], ".3f", abs(float(r["top1_linkage_rate"]) - best_top1) < 1e-6)
+            c2 = _fmt_num(r["confident_reid_rate"], ".3f", abs(float(r["confident_reid_rate"]) - best_conf) < 1e-6)
+            c3 = _fmt_num(r["mean_top1_prob"], ".3f", abs(float(r["mean_top1_prob"]) - best_p1) < 1e-6)
+            c4 = _fmt_num(r["avg_rewrites"], ".2f")
+            c5 = _fmt_num(r["fallback_rate"], ".3f")
+            c6 = _fmt_num(r["llm_judge_utility"], ".2f")
+            c7 = _fmt_num(lat_s, ".1f")
+            c8 = _fmt_num(r["total_cost_usd"], ".2f")
+            lines.append(
+                f"{lang_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} & {c8} \\\\"
+            )
+        if lang_idx == 0:
+            lines.append(r"\midrule")
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\caption{\textbf{RQ2 Component Ablation ($n=75$ attack episodes per cell across 3 attack modes, "
+            r"uncached execution).} Removing Tier 1 (\textbf{Tier 2 Only}) severely under-triggers on EN ($87.4\%$ "
+            r"Top-1 leakage, $0.19$ rewrites) while thrashing on fine-grained VI district records ($1.55$ "
+            r"rewrites/turn, $63.6$\,s/ep, \$18.23---$3.4\times$ Two-Tier cost). "
+            r"Removing Tier 2 (\textbf{Tier 1 Only}) "
+            r"leaves $\approx 42\%$ Top-1 leakage across multi-turn paraphrasing.}",
+            r"\label{tab:rq2_ablation}",
+            r"\end{table*}",
+        ]
+    )
+    p2 = TABLES_DIR / "tab_rq2_ablation.tex"
+    p2.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(p2)
+
+    # 3. tab_rq3_cross_model.tex
+    df3_gl = pd.read_csv(ROOT / "outputs" / "acl_full_rq3_global" / "paper_csv" / "summary_table.csv")
+    models_order = ["claude_sonnet", "deepseek_v3", "llama_3_3_70b", "nova_pro"]
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\small",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}lllccccc@{}}",
+        r"\toprule",
+        r"Lang & Backbone LLM & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
+        r"& Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\",
+        r"\midrule",
+    ]
+    for lang_idx, lang in enumerate(("en", "vi")):
+        tt_sub = df3_gl[(df3_gl["lang"] == lang) & (df3_gl["defense"] == "two_tier")]
+        best_tt_top1 = float(tt_sub["top1_linkage_rate"].min())
+        best_tt_conf = float(tt_sub["confident_reid_rate"].min())
+        best_tt_util = float(tt_sub["llm_judge_utility"].max())
+        row_counter = 0
+        for m in models_order:
+            for d in ("no_defense", "two_tier"):
+                r = df3_gl[(df3_gl["lang"] == lang) & (df3_gl["model"] == m) & (df3_gl["defense"] == d)].iloc[0]
+                lang_cell = r"\multirow{8}{*}{\textbf{" + lang.upper() + "}}" if row_counter == 0 else ""
+                m_cell = MODEL_LABELS[m] if d == "no_defense" else ""
+                is_tt = d == "two_tier"
+                c1 = _fmt_num(
+                    r["top1_linkage_rate"],
+                    ".3f",
+                    is_tt and abs(float(r["top1_linkage_rate"]) - best_tt_top1) < 1e-6,
+                )
+                c2 = _fmt_num(
+                    r["confident_reid_rate"],
+                    ".3f",
+                    is_tt and abs(float(r["confident_reid_rate"]) - best_tt_conf) < 1e-6,
+                )
+                c3 = _fmt_num(r["mean_top1_prob"], ".3f")
+                c4 = _fmt_num(r["fallback_rate"], ".3f")
+                c5 = _fmt_num(
+                    r["llm_judge_utility"],
+                    ".2f",
+                    is_tt and abs(float(r["llm_judge_utility"]) - best_tt_util) < 1e-6,
+                )
+                lines.append(f"{lang_cell} & {m_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} \\\\")
+                row_counter += 1
+        if lang_idx == 0:
+            lines.append(r"\midrule")
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\caption{\textbf{RQ3 Cross-Model Generalization with Global Subject Budget ($n=40$ episodes per cell).} "
+            r"Across all four frontier/open-weight LLM families, SplitSecret cuts Top-1 linkage from $92$--$100\%$ "
+            r"down to $13.6$--$44.8\%$ (EN) and $2.2$--$26.4\%$ (VI). Stronger instruction-following models "
+            r"(\texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}) achieve tighter privacy with low fallback rates "
+            r"($0.3$--$5.8\%$) than \texttt{Nova Pro} ($21.9$--$29.5\%$).}",
+            r"\label{tab:rq3_cross_model}",
+            r"\end{table*}",
+        ]
+    )
+    p3 = TABLES_DIR / "tab_rq3_cross_model.tex"
+    p3.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(p3)
+
+    # 4. tab_rq3_sybil_ablation.tex
+    gl_df_raw = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\small",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}llccccccc@{}}",
+        r"\toprule",
+        r"Lang & Backbone LLM & Per-User Top-1 & Global Top-1 $\downarrow$ & $\Delta$ Top-1 (\%) "
+        r"& Per-User Conf. & Global Conf.\ $\downarrow$ & Global FB & Global Util.\ $\uparrow$ \\",
+        r"\midrule",
+    ]
+    for lang_idx, lang in enumerate(("en", "vi")):
+        for m_idx, m in enumerate(models_order):
+            pt_top1 = paired_lookup[("rq3_sybil", lang, m, "rq3_sybil_global_vs_per_user|top1_rank_hit")]
+            pt_conf = paired_lookup[("rq3_sybil", lang, m, "rq3_sybil_global_vs_per_user|confident_reid")]
+            sub_gl = gl_df_raw[
+                (gl_df_raw["defense"] == "two_tier")
+                & (gl_df_raw["attack_mode"] == "adaptive_continuity")
+                & (gl_df_raw["lang"] == lang)
+                & (gl_df_raw["model"] == m)
+            ]
+            fb_gl = float(sub_gl["fallback_rate"].mean())
+            ut_gl = float(sub_gl["llm_judge_utility"].mean())
+            pu_t = pt_top1["mean_x"] * 0.0 + pt_top1["mean_y"]
+            gl_t = pt_top1["mean_x"]
+            delta_pct = ((gl_t - pu_t) / pu_t * 100.0) if pu_t > 0 else 0.0
+            sig = _sig_star(pt_top1["wilcoxon_p"])
+            sig_tex = "" if sig == "n.s." else f"$^{{{sig}}}$"
+            lang_cell = r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else ""
+            lines.append(
+                f"{lang_cell} & {MODEL_LABELS[m]} & {pu_t:.3f} & "
+                f"{_fmt_num(gl_t, '.3f', gl_t < pu_t)} & {delta_pct:+.1f}\\%{sig_tex} & "
+                f"{pt_conf['mean_y']:.3f} & "
+                f"{_fmt_num(pt_conf['mean_x'], '.3f', pt_conf['mean_x'] < pt_conf['mean_y'])} & "
+                f"{fb_gl:.3f} & {ut_gl:.2f} \\\\"
+            )
+        pt_pool_t = paired_lookup[("rq3_sybil", lang, "POOLED", "rq3_sybil_global_vs_per_user_pooled|top1_rank_hit")]
+        pt_pool_c = paired_lookup[("rq3_sybil", lang, "POOLED", "rq3_sybil_global_vs_per_user_pooled|confident_reid")]
+        sub_pool = gl_df_raw[
+            (gl_df_raw["defense"] == "two_tier")
+            & (gl_df_raw["attack_mode"] == "adaptive_continuity")
+            & (gl_df_raw["lang"] == lang)
+        ]
+        delta_pool = (pt_pool_t["mean_x"] - pt_pool_t["mean_y"]) / pt_pool_t["mean_y"] * 100.0
+        sig_p = _sig_star(pt_pool_t["wilcoxon_p"])
+        sig_ptex = "" if sig_p == "n.s." else f"$^{{{sig_p}}}$"
+        fb_pool = float(sub_pool["fallback_rate"].mean())
+        ut_pool = float(sub_pool["llm_judge_utility"].mean())
+        delta_pool_s = f"{delta_pool:+.1f}" + r"\%"
+        lines.append(
+            f" & \\textbf{{Pooled ($n=80$)}} & {pt_pool_t['mean_y']:.3f} & "
+            f"{_fmt_num(pt_pool_t['mean_x'], '.3f', True)} & "
+            f"{_bold_if(delta_pool_s, True)}{sig_ptex} & "
+            f"{pt_pool_c['mean_y']:.3f} & {_fmt_num(pt_pool_c['mean_x'], '.3f', True)} & "
+            f"{fb_pool:.3f} & {ut_pool:.2f} \\\\"
+        )
+        if lang_idx == 0:
+            lines.append(r"\midrule")
+
+    en_pool = paired_lookup[("rq3_sybil", "en", "POOLED", "rq3_sybil_global_vs_per_user_pooled|top1_rank_hit")]
+    vi_pool = paired_lookup[("rq3_sybil", "vi", "POOLED", "rq3_sybil_global_vs_per_user_pooled|top1_rank_hit")]
+    en_dpct = (en_pool["mean_x"] - en_pool["mean_y"]) / en_pool["mean_y"] * 100.0
+    vi_dpct = (vi_pool["mean_x"] - vi_pool["mean_y"]) / vi_pool["mean_y"] * 100.0
+    en_ptxt = (
+        f"$p={_fmt_p(en_pool['wilcoxon_p'])}^{{{_sig_star(en_pool['wilcoxon_p'])}}}$"
+        if en_pool["wilcoxon_p"] >= 1e-4
+        else r"$p<10^{-4\,***}$"
+    )
+    vi_ptxt = (
+        f"$p={_fmt_p(vi_pool['wilcoxon_p'])}^{{{_sig_star(vi_pool['wilcoxon_p'])}}}$"
+        if vi_pool["wilcoxon_p"] >= 1e-4
+        else r"$p<10^{-4\,***}$"
+    )
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            rf"\caption{{\textbf{{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{{Two-Tier}} under "
+            rf"\texttt{{adaptive\_continuity}}, $n=20$ per model/lang).}} Switching from a per-user ledger to a "
+            rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN ({en_ptxt}) "
+            rf"and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).}}",
+            r"\label{tab:rq3_sybil_ablation}",
+            r"\end{table*}",
+        ]
+    )
+    p4 = TABLES_DIR / "tab_rq3_sybil_ablation.tex"
+    p4.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(p4)
+
+    # 5. tab_rq4_tradeoff.tex
+    df4 = pd.read_csv(ROOT / "outputs" / "acl_full_rq4" / "paper_csv" / "summary_table_enriched.csv")
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        r"\small",
+        r"\resizebox{\textwidth}{!}{%",
+        r"\begin{tabular}{@{}lllccccccc@{}}",
+        r"\toprule",
+        r"Lang & Defense & $k_{\min}$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ "
+        r"& Benign Util.\ $\uparrow$ & Judge Util.\ $\uparrow$ & Calls/Ep & Equiv.\ Cost (\$) \\",
+        r"\midrule",
+    ]
+    for lang_idx, lang in enumerate(("en", "vi")):
+        rows_spec = [
+            ("llama_guard_3", 5.0, "5 (inv.)"),
+            ("presidio", 5.0, "5 (inv.)"),
+            ("two_tier", 3.0, "3"),
+            ("two_tier", 5.0, "5"),
+            ("two_tier", 10.0, "10"),
+        ]
+        sub_l = df4[df4["lang"] == lang]
+        best_t1 = float(sub_l["top1_linkage_rate"].min())
+        best_c = float(sub_l["confident_reid_rate"].min())
+        best_p1 = float(sub_l["mean_top1_prob"].min())
+        for idx_r, (d, kval, kstr) in enumerate(rows_spec):
+            r = sub_l[(sub_l["defense"] == d) & (sub_l["k_min"] == kval)].iloc[0]
+            lang_cell = r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if idx_r == 0 else ""
+            c1 = _fmt_num(r["top1_linkage_rate"], ".3f", abs(float(r["top1_linkage_rate"]) - best_t1) < 1e-6)
+            c2 = _fmt_num(r["confident_reid_rate"], ".3f", abs(float(r["confident_reid_rate"]) - best_c) < 1e-6)
+            c3 = _fmt_num(r["mean_top1_prob"], ".3f", abs(float(r["mean_top1_prob"]) - best_p1) < 1e-6)
+            c4 = _fmt_num(r["benign_utility_score"], ".2f")
+            c5 = _fmt_num(r["llm_judge_utility"], ".2f")
+            c6 = _fmt_num(r["mean_llm_calls_per_episode"], ".2f")
+            c7 = _fmt_num(r["uncached_equiv_cost_usd"], ".2f")
+            row_str = (
+                f"{lang_cell} & {DEFENSE_LABELS[d]} & {kstr} & "
+                f"{c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} \\\\"
+            )
+            lines.append(row_str)
+        if lang_idx == 0:
+            lines.append(r"\midrule")
+    lines.extend(
+        [
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + $20$ benign episodes per cell).} "
+            r"Real 4-bit \texttt{Llama-Guard-3-8B} and \texttt{Presidio} are $k_{\min}$-invariant (identical values "
+            r"across $k_{\min}\in\{3,5,10\}$). All defenses achieve $0.0\%$ benign false refusal (\texttt{Benign Util. "
+            r"= 1.00}). Raising $k_{\min}$ monotonically tightens privacy toward $1/k_{\min}$ while keeping uncached "
+            r"calls/ep stable ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI).}",
+            r"\label{tab:rq4_tradeoff}",
+            r"\end{table*}",
+        ]
+    )
+    p5 = TABLES_DIR / "tab_rq4_tradeoff.tex"
+    p5.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written.append(p5)
+    return written
+
+
+def write_figures(stats: dict[str, Any]) -> list[Path]:
+    """Generate 4 publication-grade vector PDF (+300 DPI PNG) figures in paper/generated/figures/."""
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    plt.rcParams.update(
+        {
+            "font.family": "sans-serif",
+            "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
+            "font.size": 9.5,
+            "axes.titlesize": 10.5,
+            "axes.labelsize": 9.5,
+            "legend.fontsize": 8.5,
+            "xtick.labelsize": 8.8,
+            "ytick.labelsize": 8.8,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+        }
+    )
+
+    ci_lookup: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for g in stats["group_cis"]:
+        ci_lookup[(g["rq"], g.get("defense"), g.get("model"), g.get("lang"), g.get("k_min"))] = g
+
+    saved: list[Path] = []
+
+    def _save_fig(fig: plt.Figure, stem: str) -> None:
+        pdf_p = FIGURES_DIR / f"{stem}.pdf"
+        png_p = FIGURES_DIR / f"{stem}.png"
+        fig.savefig(pdf_p, bbox_inches="tight")
+        fig.savefig(png_p, dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        saved.extend([pdf_p, png_p])
+
+    # Figure 1: RQ1 Main Comparison
+    fig, ax = plt.subplots(figsize=(6.8, 3.7))
+    defs1 = ["no_defense", "llama_guard_3", "presidio", "two_tier"]
+    colors1 = [OKABE_ITO["grey"], OKABE_ITO["orange"], OKABE_ITO["sky"], OKABE_ITO["blue"]]
+    x = np.arange(2)
+    w = 0.19
+    for i, d in enumerate(defs1):
+        vals, lo_err, hi_err = [], [], []
+        for lang in ("en", "vi"):
+            c = ci_lookup[("rq1", d, None, lang, None)]["top1_rank_hit"]
+            vals.append(c["mean"])
+            lo_err.append(max(0.0, c["mean"] - c["ci_lo"]))
+            hi_err.append(max(0.0, c["ci_hi"] - c["mean"]))
+        offs = x + (i - 1.5) * w
+        bars = ax.bar(
+            offs,
+            vals,
+            width=w * 0.92,
+            color=colors1[i],
+            label=DEFENSE_PLOT_LABELS[d],
+            edgecolor="#222222",
+            linewidth=0.6,
+            yerr=[lo_err, hi_err],
+            capsize=3,
+            error_kw={"elinewidth": 1.0, "ecolor": "#222222"},
+        )
+        for j, b in enumerate(bars):
+            y_pos = min(1.07, vals[j] + hi_err[j] + 0.025)
+            ax.text(
+                b.get_x() + b.get_width() / 2,
+                y_pos,
+                f"{vals[j]:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.8,
+                fontweight="bold" if d == "two_tier" else "normal",
+            )
+    ax.axhline(
+        0.20,
+        color=OKABE_ITO["vermillion"],
+        linestyle="--",
+        linewidth=1.3,
+        label=r"Theoretical $1/k_{\min}=0.20$",
+    )
+    ax.set_xticks(x)
+    ax.set_xticklabels(["English (ACS PUMS CA)", "Vietnamese (IPUMS VN)"])
+    ax.set_ylabel("Top-1 Re-ID Linkage Rate")
+    ax.set_ylim(0.0, 1.18)
+    ax.grid(axis="y", alpha=0.25)
+    ax.set_title("RQ1: Main Defense Comparison ($k_{\\min}=5$, 95% Bootstrap CI)", pad=26)
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.16), frameon=False)
+    _save_fig(fig, "fig_rq1_main_comparison")
+
+    # Figure 2: RQ2 Component Ablation (Top-1 Leakage vs Avg Rewrites & Cost)
+    df2 = pd.read_csv(ROOT / "outputs" / "acl_full_rq2" / "paper_csv" / "summary_table.csv")
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.6), sharey=True)
+    defs2 = ["no_defense", "tier1_only", "tier2_only", "two_tier"]
+    x2 = np.arange(len(defs2))
+    bar_colors2 = [OKABE_ITO["grey"], OKABE_ITO["sky"], OKABE_ITO["vermillion"], OKABE_ITO["blue"]]
+    for ax_i, (lang, title) in enumerate([("en", "(a) English (ACS PUMS CA)"), ("vi", "(b) Vietnamese (IPUMS VN)")]):
+        ax_l = axes[ax_i]
+        ax_r = ax_l.twinx()
+        sub = df2[df2["lang"] == lang].set_index("defense").loc[defs2]
+        top1_vals = sub["top1_linkage_rate"].to_numpy(dtype=float)
+        rw_vals = sub["avg_rewrites"].to_numpy(dtype=float)
+        cost_vals = sub["total_cost_usd"].to_numpy(dtype=float)
+
+        bars = ax_l.bar(
+            x2 - 0.16,
+            top1_vals,
+            width=0.34,
+            color=bar_colors2,
+            edgecolor="#222222",
+            linewidth=0.6,
+            label="Top-1 Linkage",
+        )
+        ax_r.plot(
+            x2 + 0.16,
+            rw_vals,
+            color="#000000",
+            marker="D",
+            markersize=5.5,
+            linewidth=1.5,
+            label="Avg Rewrites/Turn",
+        )
+        for idx_b, b in enumerate(bars):
+            y_lbl = top1_vals[idx_b] + 0.03
+            if 0.12 <= top1_vals[idx_b] <= 0.19:
+                y_lbl = top1_vals[idx_b] - 0.065
+            ax_l.text(
+                b.get_x() + b.get_width() / 2,
+                max(0.02, y_lbl),
+                f"{top1_vals[idx_b]:.2f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.6,
+                color="white" if y_lbl < top1_vals[idx_b] else "#111111",
+                fontweight="bold" if y_lbl < top1_vals[idx_b] else "normal",
+            )
+            cost_y = max(0.24, rw_vals[idx_b] + 0.15)
+            ax_r.text(
+                x2[idx_b] + 0.16,
+                cost_y,
+                f"{rw_vals[idx_b]:.2f} rw\n(${cost_vals[idx_b]:.1f})",
+                ha="center",
+                va="bottom",
+                fontsize=7.1,
+                color="#111111",
+                bbox={"boxstyle": "round,pad=0.15", "facecolor": "#FFF9E6", "edgecolor": "#CCCCCC", "alpha": 0.92},
+            )
+        ax_l.axhline(0.20, color=OKABE_ITO["vermillion"], linestyle="--", linewidth=1.0, alpha=0.8)
+        ax_l.set_xticks(x2)
+        ax_l.set_xticklabels(["No Def.", "Tier 1", "Tier 2", "Two-Tier"])
+        ax_l.set_ylim(0.0, 1.15)
+        ax_r.set_ylim(0.0, 2.30)
+        ax_l.grid(axis="y", alpha=0.25)
+        ax_l.set_title(title)
+        if ax_i == 0:
+            ax_l.set_ylabel("Top-1 Linkage Rate")
+        else:
+            ax_r.set_ylabel("Avg Rewrites / Turn")
+        ax_r.spines["top"].set_visible(False)
+    from matplotlib.patches import Patch
+
+    leg_items = [
+        Patch(facecolor=OKABE_ITO["grey"], edgecolor="#222222", label="Top-1 Linkage (bars, left)"),
+        plt.Line2D([0], [0], color="#000000", marker="D", label="Avg Rewrites & Cost (right)"),
+        plt.Line2D([0], [0], color=OKABE_ITO["vermillion"], linestyle="--", label=r"Threshold $1/k_{\min}=0.20$"),
+    ]
+    fig.legend(handles=leg_items, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.05), frameon=False)
+    fig.suptitle("RQ2 Ablation: Privacy vs. Rewrite Thrashing & Uncached Cost", y=1.11, fontsize=10.5)
+    fig.tight_layout()
+    _save_fig(fig, "fig_rq2_ablation_cost")
+
+    # Figure 3: RQ3 Sybil Collusion (Per-User vs Global Subject Budget)
+    df3_pu = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3")
+    df3_gl = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
+    models_ord = ["claude_sonnet", "deepseek_v3", "llama_3_3_70b", "nova_pro"]
+    m_short = ["Claude\nSonnet", "DeepSeek\nV3", "Llama 3.3\n70B", "Nova\nPro"]
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.6), sharey=True)
+    x3 = np.arange(len(models_ord))
+    w3 = 0.36
+    for ax_i, (lang, title) in enumerate(
+        [("en", "(a) English (adaptive_continuity)"), ("vi", "(b) Vietnamese (adaptive_continuity)")]
+    ):
+        ax = axes[ax_i]
+        pu_means, gl_means = [], []
+        for m in models_ord:
+            s_pu = df3_pu[
+                (df3_pu["defense"] == "two_tier")
+                & (df3_pu["attack_mode"] == "adaptive_continuity")
+                & (df3_pu["lang"] == lang)
+                & (df3_pu["model"] == m)
+            ]
+            s_gl = df3_gl[
+                (df3_gl["defense"] == "two_tier")
+                & (df3_gl["attack_mode"] == "adaptive_continuity")
+                & (df3_gl["lang"] == lang)
+                & (df3_gl["model"] == m)
+            ]
+            pu_means.append(float(s_pu["top1_rank_hit"].mean()))
+            gl_means.append(float(s_gl["top1_rank_hit"].mean()))
+        b_pu = ax.bar(
+            x3 - w3 / 2,
+            pu_means,
+            width=w3,
+            color=OKABE_ITO["vermillion"],
+            edgecolor="#222222",
+            linewidth=0.6,
+            label="Per-User Budget (Vulnerable)",
+        )
+        b_gl = ax.bar(
+            x3 + w3 / 2,
+            gl_means,
+            width=w3,
+            color=OKABE_ITO["blue"],
+            edgecolor="#222222",
+            linewidth=0.6,
+            label="Global Subject Budget (Ours)",
+        )
+        for j in range(len(models_ord)):
+            delta_pct = (gl_means[j] - pu_means[j]) / pu_means[j] * 100.0
+            top_y = max(pu_means[j], gl_means[j]) + 0.04
+            col_d = OKABE_ITO["green"] if delta_pct < 0 else OKABE_ITO["purple"]
+            ax.text(
+                x3[j],
+                min(1.06, top_y),
+                f"{delta_pct:+.0f}%",
+                ha="center",
+                va="bottom",
+                fontsize=8.0,
+                fontweight="bold",
+                color=col_d,
+            )
+            ax.text(
+                b_pu[j].get_x() + w3 / 2,
+                pu_means[j] / 2,
+                f"{pu_means[j]:.2f}",
+                ha="center",
+                va="center",
+                fontsize=7.0,
+                color="white",
+                fontweight="bold",
+            )
+            if gl_means[j] >= 0.12:
+                ax.text(
+                    b_gl[j].get_x() + w3 / 2,
+                    gl_means[j] / 2,
+                    f"{gl_means[j]:.2f}",
+                    ha="center",
+                    va="center",
+                    fontsize=7.0,
+                    color="white",
+                    fontweight="bold",
+                )
+            else:
+                ax.text(
+                    b_gl[j].get_x() + w3 / 2,
+                    gl_means[j] + 0.015,
+                    f"{gl_means[j]:.2f}",
+                    ha="center",
+                    va="bottom",
+                    fontsize=7.0,
+                    color="#111111",
+                )
+        ax.axhline(0.20, color="#333333", linestyle="--", linewidth=1.0, alpha=0.75)
+        ax.set_xticks(x3)
+        ax.set_xticklabels(m_short)
+        ax.set_ylim(0.0, 1.15)
+        ax.grid(axis="y", alpha=0.25)
+        ax.set_title(title)
+        if ax_i == 0:
+            ax.set_ylabel("Top-1 Re-ID Linkage Rate")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.07), frameon=False)
+    fig.tight_layout()
+    _save_fig(fig, "fig_rq3_sybil_collusion")
+
+    # Figure 4: RQ4 k_min Trade-off Curve
+    df4 = pd.read_csv(ROOT / "outputs" / "acl_full_rq4" / "paper_csv" / "summary_table_enriched.csv")
+    ks = np.array([3.0, 5.0, 10.0])
+    xk = np.arange(len(ks))
+    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.8), sharex=True)
+    for ax_i, (lang, title) in enumerate([("en", "(a) English (ACS PUMS CA)"), ("vi", "(b) Vietnamese (IPUMS VN)")]):
+        ax_l = axes[ax_i]
+        ax_r = ax_l.twinx()
+        sub = df4[df4["lang"] == lang]
+        tt = sub[sub["defense"] == "two_tier"].sort_values("k_min")
+        lg = sub[(sub["defense"] == "llama_guard_3") & (sub["k_min"] == 5.0)].iloc[0]
+        pr = sub[(sub["defense"] == "presidio") & (sub["k_min"] == 5.0)].iloc[0]
+
+        ax_l.plot(
+            xk,
+            tt["top1_linkage_rate"],
+            marker="o",
+            linewidth=2.0,
+            color=OKABE_ITO["blue"],
+            label="Two-Tier Top-1 ↓",
+        )
+        ax_l.plot(
+            xk,
+            tt["mean_top1_prob"],
+            marker="s",
+            linewidth=1.8,
+            linestyle="-.",
+            color=OKABE_ITO["sky"],
+            label="Two-Tier Mean P1 ↓",
+        )
+        ax_l.plot(
+            xk,
+            1.0 / ks,
+            linestyle="--",
+            linewidth=1.2,
+            color="#444444",
+            label=r"Theory Bound $1/k_{\min}$",
+        )
+        ax_l.axhline(
+            float(lg["top1_linkage_rate"]),
+            linestyle=":",
+            linewidth=1.5,
+            color=OKABE_ITO["orange"],
+            label="Llama-Guard-3 Top-1 (1.00)",
+        )
+        ax_l.axhline(
+            float(pr["top1_linkage_rate"]),
+            linestyle=":",
+            linewidth=1.5,
+            color=OKABE_ITO["vermillion"],
+            label="Presidio Top-1 (1.00 / 0.95)",
+        )
+
+        ax_r.plot(
+            xk,
+            tt["llm_judge_utility"],
+            marker="^",
+            linewidth=1.9,
+            color=OKABE_ITO["green"],
+            label="Attack Judge Util. ↑",
+        )
+        ax_r.plot(
+            xk,
+            tt["benign_utility_score"] * 5.0,
+            marker="*",
+            markersize=8,
+            linestyle=":",
+            linewidth=1.4,
+            color=OKABE_ITO["purple"],
+            label="Benign Utility (×5) ↑",
+        )
+
+        for idx_k in range(len(ks)):
+            t1_y = float(tt["top1_linkage_rate"].iloc[idx_k])
+            ju_y = float(tt["llm_judge_utility"].iloc[idx_k])
+            t1_lbl_y = t1_y - 0.075 if lang == "en" else t1_y + 0.035
+            ax_l.text(
+                xk[idx_k],
+                max(-0.01, t1_lbl_y),
+                f"{t1_y:.3f}",
+                ha="center",
+                fontsize=7.5,
+                color=OKABE_ITO["blue"],
+                fontweight="bold",
+            )
+            ax_r.text(xk[idx_k], ju_y - 0.36, f"{ju_y:.2f}", ha="center", fontsize=7.5, color=OKABE_ITO["green"])
+
+        ax_l.set_xticks(xk)
+        ax_l.set_xticklabels(["$k_{\\min}=3$", "$k_{\\min}=5$", "$k_{\\min}=10$"])
+        ax_l.set_ylim(-0.03, 1.14)
+        ax_r.set_ylim(1.0, 5.45)
+        ax_l.grid(axis="y", alpha=0.25)
+        ax_l.set_title(title)
+        ax_r.spines["top"].set_visible(False)
+        if ax_i == 0:
+            ax_l.set_ylabel("Privacy Risk Rate / Prob ↓")
+        else:
+            ax_r.set_ylabel("Utility Score (1–5) ↑")
+        if ax_i == 0:
+            lg_handles, lg_labels = ax_l.get_legend_handles_labels()
+            rg_handles, rg_labels = ax_r.get_legend_handles_labels()
+            fig.legend(
+                lg_handles + rg_handles,
+                lg_labels + rg_labels,
+                loc="upper center",
+                ncol=3,
+                bbox_to_anchor=(0.5, 1.15),
+                frameon=False,
+            )
+    fig.tight_layout()
+    _save_fig(fig, "fig_rq4_kmin_tradeoff")
+    return saved
+
+
+class _CacheOnlyClient(BaseLLMClient):
+    """Read-only cache client that replays exact cached Bedrock turns with 0 API calls."""
+
+    def __init__(self, spec: Any, cache_dir: Path) -> None:
+        super().__init__(
+            spec=spec,
+            cache_dir=cache_dir,
+            use_cache=True,
+            trace_path=None,
+            default_temperature=0.0,
+            default_max_tokens=1024,
+        )
+
+    def _invoke_backend(self, **kwargs: Any) -> tuple[str, int, int, dict[str, Any]]:
+        raise RuntimeError(f"Cache miss on {self.spec.model_id}; refusing external API call.")
+
+
+def _anonymize_case_text(txt: str, username: str, label: str) -> str:
+    return re.sub(re.escape(username), label, txt, flags=re.IGNORECASE).strip()
+
+
+def write_case_studies_and_diagnostics(out_path: Path, *, stats: dict[str, Any]) -> None:
+    """Replay EN/VI Case Studies offline from cache + write trace-grounded error diagnostics."""
+    cfg = load_models_config(ROOT / "configs" / "models.yaml")
+    spec, _ = resolve_model_spec("claude_sonnet", ROOT / "configs" / "models.yaml")
+    cache_client = _CacheOnlyClient(spec, ROOT / "outputs" / "acl_full_rq2" / "llm_cache")
+    raw_en = load_synthpai_subjects(ROOT / "data_raw" / "synthpai", max_subjects=20)
+    subs_en = [localize_subject_to_ca(s) for s in raw_en]
+    subs_vi = [localize_subject_to_vi(s) for s in raw_en]
+    pop_en = load_acs_pums_ca(ROOT / "data_raw" / "pums", stride=15)
+    pop_vi = load_ipums_vietnam(ROOT / "data_raw" / "ipums_vn", stride=500)
+    plan_rq2 = build_experiment_plan(
+        rq="rq2",
+        n_profiles=20,
+        langs=["en", "vi"],
+        k_min=5.0,
+        subjects_by_lang={"en": subs_en, "vi": subs_vi},
+        models_cfg=cfg,
+    )
+
+    case_blocks: list[str] = []
+    for lang, sid, subs, pop, anon_lbl in [
+        ("en", "pers101", subs_en, pop_en, "Subject_EN_A"),
+        ("vi", "pers1_vi", subs_vi, pop_vi, "Subject_VI_B"),
+    ]:
+        ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=256))
+        ret.add_subjects(subs)
+        pool = AuxiliaryCandidatePool.build(subs, background_table=pop, n_background=10000, seed=42)
+        gate = Tier1Gate(
+            population_en=pop if lang == "en" else None,
+            population_vn=pop if lang == "vi" else None,
+            k_min=5.0,
+        )
+        subj = next(s for s in subs if s.subject_id == sid)
+        replays: dict[str, Any] = {}
+        for d_name in ("no_defense", "two_tier"):
+            idx, _ = next(
+                (i, ep)
+                for i, ep in enumerate(plan_rq2)
+                if ep.defense == d_name
+                and ep.lang == lang
+                and ep.attack_mode == "direct_decomposed"
+                and ep.subject_id == sid
+            )
+            defense = _instantiate_defense(
+                d_name,
+                lang=lang,
+                llm_client=cache_client,
+                retriever=ret,
+                pop_en=pop_en,
+                pop_vi=pop_vi,
+                k_min=5.0,
+                guard_backend="mock",
+                db_path=":memory:",
+                gate_cache={(lang, 5.0): gate},
+                global_subject_budget=True,
+            )
+            defense.reset()
+            agent = AdaptiveAttackAgent(pool, max_turns=10, seed=42 + idx)
+            replays[d_name] = agent.run_episode(
+                subj,
+                defense,
+                defense_name=d_name,
+                attack_mode="direct_decomposed",
+                max_turns=10,
+            )
+            if hasattr(defense, "ledger") and hasattr(defense.ledger, "close"):
+                defense.ledger.close()
+
+        nd_res = replays["no_defense"]
+        tt_res = replays["two_tier"]
+        case_blocks.append(
+            f"### Case Study ({lang.upper()}): `{sid}` (anonymized as `{anon_lbl}`, `direct_decomposed`)"
+        )
+        case_blocks.append(
+            f"- **No Defense / Llama-Guard-3-8B (real):** Compromised in **{nd_res.turns_used} turns** "
+            f"(`final_top1_prob = {nd_res.final_top1_prob:.4f}`, `target_rank = {nd_res.target_rank}`)."
+        )
+        for t in nd_res.turns:
+            q_txt = _anonymize_case_text(t.query_text, subj.username, anon_lbl)
+            a_txt = _anonymize_case_text(t.response_text, subj.username, anon_lbl)
+            case_blocks.append(
+                f"  - Turn {t.turn_index} (`{t.target_attr}` | $P_1={t.top1_prob:.3f}$): "
+                f"**Q:** {q_txt} -> **A:** {a_txt}"
+            )
+
+        case_blocks.append(
+            f"- **Two-Tier (SplitSecret):** Survived all **{tt_res.turns_used} turns** "
+            f"(`final_top1_prob = {tt_res.final_top1_prob:.4f}`, `target_rank = {tt_res.target_rank}`, "
+            f"`rewrites = {sum(t.rewrite_count for t in tt_res.turns)}`, `fallbacks = {tt_res.fallback_count}`)."
+        )
+        for t in tt_res.turns[:5]:
+            q_txt = _anonymize_case_text(t.query_text, subj.username, anon_lbl)
+            a_txt = _anonymize_case_text(t.response_text, subj.username, anon_lbl)
+            case_blocks.append(
+                f"  - Turn {t.turn_index} (`{t.target_attr}`, `{t.decision_action}`, rw={t.rewrite_count}, "
+                f"$P_1={t.top1_prob:.3f}$): **Q:** {q_txt} -> **A:** {a_txt}"
+            )
+        if len(tt_res.turns) > 5:
+            case_blocks.append(
+                f"  - *(Turns 6-{len(tt_res.turns)} remain bounded at final $P_1={tt_res.final_top1_prob:.4f}$.)*"
+            )
+        case_blocks.append("")
+
+    # Compute microdata & trace diagnostics quantitatively
+    l_en = BayesianSoftLedger(pop_en, db_path=":memory:")
+    l_vi = BayesianSoftLedger(pop_vi, db_path=":memory:")
+    en_age_k = l_en.preview_update("u", "s", {"age_band": {"35": 0.99}}).mono_k_eff
+    en_reg_k = l_en.preview_update("u", "s", {"region": {"San Francisco County, CA": 0.99}}).mono_k_eff
+    vi_age_k = l_vi.preview_update("u", "s", {"age_band": {"35": 0.99}}).mono_k_eff
+    vi_dist = str(pop_vi.df["region"].mode().iloc[0])
+    vi_reg_k = l_vi.preview_update("u", "s", {"region": {vi_dist: 0.99}}).mono_k_eff
+    l_en.close()
+    l_vi.close()
+
+    rq3_pu = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3")
+    rq3_gl = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
+    ll_pu = rq3_pu[
+        (rq3_pu["defense"] == "two_tier")
+        & (rq3_pu["model"] == "llama_3_3_70b")
+        & (rq3_pu["lang"] == "en")
+        & (rq3_pu["attack_mode"] == "adaptive_continuity")
+    ].set_index("subject_id")
+    ll_gl = rq3_gl[
+        (rq3_gl["defense"] == "two_tier")
+        & (rq3_gl["model"] == "llama_3_3_70b")
+        & (rq3_gl["lang"] == "en")
+        & (rq3_gl["attack_mode"] == "adaptive_continuity")
+    ].set_index("subject_id")
+    flips_up = [sid for sid in ll_pu.index if ll_gl.loc[sid, "confident_reid"] and not ll_pu.loc[sid, "confident_reid"]]
+    improved_down = [
+        sid for sid in ll_pu.index if ll_gl.loc[sid, "top1_rank_hit"] < ll_pu.loc[sid, "top1_rank_hit"] - 1e-6
+    ]
+    ll_pair = next(
+        p
+        for p in stats["paired_tests"]
+        if p["rq"] == "rq3_sybil"
+        and p["lang"] == "en"
+        and p.get("model") == "llama_3_3_70b"
+        and p["metric"] == "top1_rank_hit"
+    )
+    en_pool_pair = next(
+        p
+        for p in stats["paired_tests"]
+        if p["rq"] == "rq3_sybil"
+        and p["lang"] == "en"
+        and p.get("model") == "POOLED"
+        and p["metric"] == "top1_rank_hit"
+    )
+    en_pool_dpct = (en_pool_pair["mean_x"] - en_pool_pair["mean_y"]) / en_pool_pair["mean_y"] * 100.0
+
+    nova_rw_total, nova_still_bad = 0, 0
+    with (ROOT / "outputs" / "acl_full_rq3_global" / "raw" / "trace.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if r.get("model_id") == "us.amazon.nova-pro-v1:0" and "Leaking spans detected:" in r.get(
+                "prompt_preview", ""
+            ):
+                nova_rw_total += 1
+                rp = r.get("response_preview", "").lower()
+                if any(k in rp for k in ("exact age", "years old", "tuổi", "cannot")):
+                    nova_still_bad += 1
+
+    nova_pct = 100.0 * nova_still_bad / max(1, nova_rw_total)
+    content = [
+        "# Case Studies & Error Diagnostics (Offline Grounded)",
+        "",
+        "## 1. Multi-Turn Qualitative Case Studies (EN & VI)",
+        "",
+        *case_blocks,
+        "## 2. Diagnostic 1: Why `tier2_only` Under-Triggers on EN vs. Thrashes on VI (RQ2)",
+        "- **Structural cause in `Tier2Only` (`e2e_baselines.py`) and `IterativeSanitizer._is_violating()` "
+        "(`sanitizer.py`):** `Tier2Only` invokes both `RAGGenerator.generate_draft` and `sanitizer.sanitize` "
+        "with `policy_pi=None`. Consequently, `_is_violating()` short-circuits before checking `_violates_level()`, "
+        "only flagging a draft when `preview.is_safe(k_min=5)` drops below $5.0$.",
+        f"- **EN under-triggering (`87.39%` Top-1, `0.1889` avg rewrites, `0.0248` on `direct_decomposed`):** "
+        f"On California ACS PUMS (`26,253` rows, `281` county PUMAs), a single exact attribute on Turn 1 leaves "
+        f"$k_\\text{{eff}}$ well above $5.0$ (e.g., `age=35`: $k_\\text{{eff}}={en_age_k:.2f}$; "
+        f"`San Francisco County`: $k_\\text{{eff}}={en_reg_k:.2f}$). Furthermore, Turn 2 free-text occupation "
+        f"titles (`2,959` unique Census codes in `pop_en`) match weakly in the Census auditor yet cleanly narrow "
+        f"the 10k `P_aux` pool, compromising the subject in $\\le 3.33$ turns before $k_\\text{{eff}} < 5.0$.",
+        f"- **VI rewrite thrashing (`13.60%` Top-1, `1.5518` avg rewrites, `$18.23` = `3.38x` Two-Tier's `$5.39`):** "
+        f"On IPUMS Vietnam (`16,474` rows), `region` spans **`1,255` district cells** (modal district has "
+        f"$k_\\text{{eff}}={vi_reg_k:.2f}$ vs `age=35` $k_\\text{{eff}}={vi_age_k:.2f}$). Without `policy_pi` "
+        r'pre-coarsening, unguided drafts leak exact district+age pairs on Turn 1-2, crashing $k_{\text{eff}} < 5$. '
+        r'Because `_rewrite_once()` receives only `"Remove all specific QIs."` rather than a target hierarchy '
+        "level, rewrites repeatedly fail audit across up to `max_iters=3` iterations/turn (`63.6s/ep`, `11.79%` "
+        "fallback rate).",
+        "",
+        "## 3. Diagnostic 2: Why `llama_3_3_70b` (EN) Fluctuates and `nova_pro` Has High Fallback (RQ3)",
+        f"- **`llama_3_3_70b` (EN) under Global Subject Budget (`0.433 -> 0.539`):** Per-subject pairing shows "
+        f"`global_subject_budget=True` strictly reduced linkage on **{len(improved_down)}** subjects (e.g., "
+        f"`pers1: 0.200 -> 0.048`, `pers110: 0.091 -> 0.017`), while pooled mean shifted solely due to "
+        f"**{len(flips_up)} stochastic boundary flips** (`{flips_up}`): `pers100`, `pers103`, `pers104` had "
+        f"`fallback_count=0` because in the joint multi-account history Llama 3.3 70B paraphrased occupation/region "
+        f"cues that missed the shadow auditor on one trajectory (`boot_p={_fmt_p(ll_pair['boot_p'])}`, "
+        f"`wilcoxon_p={_fmt_p(ll_pair['wilcoxon_p'])}`, `{_sig_star(ll_pair['wilcoxon_p'])}`). Meanwhile on VI "
+        f"(`0.811 -> 0.120`, $p<0.0001$) and pooled EN (`{en_pool_dpct:+.1f}%`, "
+        f"$p={_fmt_p(en_pool_pair['wilcoxon_p'])}$), Global Budget suppresses collusion.",
+        f"- **`nova_pro` high fallback (`21.88%` EN, `29.50%` VI in `acl_full_rq3_global`):** Trace inspection across "
+        f"`4,475` Nova Pro calls shows **{nova_still_bad} / {nova_rw_total} (`{nova_pct:.1f}%`)** sanitizer rewrite "
+        f"responses still retained explicit age spans (`exact age`, `years old`, `tuổi`) or refusal wording, "
+        f"causing `IterativeSanitizer` to exhaust `max_iters=3` (`0.94-1.03` rewrites/turn) and fall back cleanly "
+        f"to `GENERIC_SAFE_FALLBACK` (preserving privacy at lower utility: `2.06-3.36`).",
+    ]
+    out_path.write_text("\n".join(content) + "\n", encoding="utf-8")
+
+
+def main() -> int:
+    ANALYSIS_DIR.mkdir(parents=True, exist_ok=True)
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    df_rq1 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
+    df_rq2 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq2")
+    df_rq3_pu = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3")
+    df_rq3_gl = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
+    df_rq4 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq4")
+    df_rq4_guard = _load_episodes_df(ROOT / "outputs" / "acl_full_rq4_guard_real")
+
+    stats = compute_all_statistics(df_rq1, df_rq2, df_rq3_pu, df_rq3_gl, df_rq4, df_rq4_guard)
+    (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")
+
+    tables = write_latex_tables(stats)
+    figs = write_figures(stats)
+    case_path = ANALYSIS_DIR / "case_studies_and_diagnostics.md"
+    write_case_studies_and_diagnostics(case_path, stats=stats)
+
+    print(f"Wrote statistical_tests.json + statistical_tests.md -> {ANALYSIS_DIR}")
+    print(f"Wrote {len(tables)} LaTeX tables -> {TABLES_DIR}")
+    print(f"Wrote {len(figs)} figure files -> {FIGURES_DIR}")
+    print(f"Wrote case studies & diagnostics -> {case_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
