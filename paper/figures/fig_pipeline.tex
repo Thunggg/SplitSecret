@@ -1,21 +1,22 @@
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[node distance=5mm]
-  \path[use as bounding box] (-3.5,0.6) rectangle (3.5,-4.7);
-  \node[normal,text width=43mm] (draft) at (0,0) {1. Generate QA proposal};
-  \node[count,text width=43mm,below=of draft] (facts) {2. Attribute and normalize facts};
-  \node[count,text width=43mm,below=of facts] (count) {3. Check cumulative support};
-  \node[safe,text width=26mm] (allow) at (-1.8,-3.86) {Commit and release};
-  \node[risk,text width=26mm] (deny) at (1.8,-3.86) {Withhold};
+\begin{tikzpicture}[node distance=4.5mm]
+  \path[use as bounding box] (-3.6,0.55) rectangle (3.6,-5.15);
+  \node[normal,text width=48mm] (q) at (0,0) {1. Incoming query + subject IDs};
+  \node[count,text width=48mm,below=of q] (t1) {2. Tier 1 Gate ($n_{\mathrm{eff}}$) $\rightarrow$ Policy $\pi$};
+  \node[normal,text width=48mm,below=of t1] (rag) {3. Coarsened RAG generation};
+  \node[count,text width=48mm,below=of rag] (aud) {4. Tier 2 Auditor + Soft Ledger ($k_{\mathrm{eff}}$)};
+  \node[safe,text width=27mm] (rel) at (-1.85,-4.35) {Release draft /\\sanitized text};
+  \node[risk,text width=27mm] (fb) at (1.85,-4.35) {Rewrite ($\le 3$) or\\safe fallback};
   \begin{scope}[on background layer]
-    \node[boundary,fit=(facts)(count)] {};
+    \node[boundary,fit=(t1)(aud)] {};
   \end{scope}
-  \draw[flow] (draft.south) -- (facts.north);
-  \draw[flow] (facts.south) -- (count.north);
-  \draw[verification] (count.south -| allow.north) -- (allow.north);
-  \draw[verification] (count.south -| deny.north) -- (deny.north);
+  \draw[flow] (q.south) -- (t1.north);
+  \draw[flow] (t1.south) -- (rag.north);
+  \draw[flow] (rag.south) -- (aud.north);
+  \draw[flow] (aud.south -| rel.north) -- (rel.north);
+  \draw[verification] (aud.south -| fb.north) -- (fb.north);
 \end{tikzpicture}
-\caption{\textbf{The release check sits between answer generation and publication.}
-The dashed boundary marks the trusted attribution and counting steps. The experiments supply proposals and subject labels directly.}
+\caption{\textbf{The SplitSecret Two-Tier defense pipeline.} Pre-generation schema coarsening (Tier~1) constrains draft granularity via Kish $n_{\mathrm{eff}}$ before post-generation Bayesian auditing and sanitization (Tier~2) bound cumulative posterior concentration.}
 \label{fig:pipeline}
 \end{figure}

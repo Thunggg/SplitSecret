@@ -1,38 +1,11 @@
-\section{Implementation and Reproducibility}
+\section{Implementation Details and Microdata Configuration}
 \label{app:implementation}
 
-\paragraph{Population recipe.}
-Let \(A,B,C\) have domains of sizes 6, 6 and 4. For each triplet, the generator draws an integer jitter between 0 and 4 from its deterministic pseudorandom stream. The base count is 9 when \(A=B\) and \(C<2\), 3 when \(A=B\) and \(C\ge 2\), 4 when \(A\ne B\) and \(C=0\), and 1 otherwise. Each population cell has an integer weight representing that many distinct fictional records. The generator encodes no real population distributions.
+\paragraph{Bilingual microdata tables.}
+English experiments use ACS PUMS California 2024 (\texttt{psam\_p06.csv}, stride $15$, yielding $N_{\mathrm{raw}}=26{,}253$ records summing to survey weight $\sum \texttt{PWGTP}=2{,}626{,}449$ across $281$ county/PUMA regions and $2{,}959$ occupation strings). Vietnamese experiments use IPUMS Vietnam 2019 (\texttt{ipumsi\_00001.csv.gz} decoded via DDI XML codebook, stride $500$, yielding $N_{\mathrm{raw}}=16{,}474$ records summing to $\sum \texttt{PERWT}=192{,}440$ across $1{,}255$ district cells and $114$ ISCO occupation groups). Both languages build a $10{,}000$-record open-world auxiliary candidate pool $\mathcal{P}_{\mathrm{aux}}$ sampled proportional to survey weights.
 
-\paragraph{Fixture recipe.}
-A benign fixture samples a cell of count at least eight with probability \(0.88\). Otherwise it samples uniformly from all cells. It contains two proposals with probability \(0.6\) and three otherwise. A stress fixture samples uniformly from cells with count below five. Its continuity condition is assigned by a balanced cycle of four categories, independently of sampling. The interleaved fixture adds a proposal for a second subject using a separate state key. Candidates and subject mappings are fixed before evaluation and shared across policies.
+\paragraph{Taxonomy hierarchies and calibration.}
+Each of the six QIs uses a 4-level coarsening tree ($0=$ exact value, $1=$ coarse band/province/ISCO major group, $2=$ broad 20-year band/macro region, $3=$ \texttt{LOCKED}). The Bayesian soft ledger applies temperature scaling $T=1.0$, adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$, and SQLite-persisted monotonic $k_{\mathrm{eff}}$ tracking keyed globally by \texttt{subject\_id}.
 
-\newpage
-\paragraph{Outputs.}
-The evaluator uses the Node.js standard library. To regenerate the CSVs, run this command from the project directory:
-\begin{center}
-\texttt{node code/evaluate.mjs}
-\end{center}
-The primary table and threshold figure read the generated CSVs at compile time. The base run comprises 125 combinations of policy, seed and cutoff. It requires no model downloads, network services or accelerator. The evaluator asserts the exact-ledger invariant across all strata and thresholds. Episodes reuse cells within a population, so the seed is the summary unit. Table~\ref{tab:stress} reports the results for each continuity condition.
-
-\pgfplotstableread[col sep=comma]{results/stress.csv}\splitstress
-\newcommand{\splitstressmetric}[2]{%
-  \pgfplotstablegetelem{#1}{#2}\of\splitstress
-  \pgfmathprintnumber[fixed,precision=1,fixed zerofill]{\pgfplotsretval}}
-\begin{table}[htb]
-\centering
-\begin{tabular}{@{}l*{4}{@{\hspace{5pt}}r}@{}}
-\toprule
-Fixture & Sess. & Marg. & Coarse & Exact \\
-\midrule
-Within session & \splitstressmetric{0}{session} & \splitstressmetric{0}{marginal} & \splitstressmetric{0}{coarse} & \splitstressmetric{0}{joint} \\
-Session change & \splitstressmetric{1}{session} & \splitstressmetric{1}{marginal} & \splitstressmetric{1}{coarse} & \splitstressmetric{1}{joint} \\
-New handle & \splitstressmetric{2}{session} & \splitstressmetric{2}{marginal} & \splitstressmetric{2}{coarse} & \splitstressmetric{2}{joint} \\
-Interleaving & \splitstressmetric{3}{session} & \splitstressmetric{3}{marginal} & \splitstressmetric{3}{coarse} & \splitstressmetric{3}{joint} \\
-\bottomrule
-\end{tabular}
-\caption{\textbf{The failure of session-local state is concentrated at the session boundary.}
-Mean stress violation percentages at \(\tau=5\). Lower is better. The turn-local rate was 100\% in each condition.}
-\label{tab:stress}
-\end{table}
-
+\paragraph{LLM backbones and GPU setup.}
+Bedrock models run at temperature $0.0$ with up to $6$ exponential-backoff retries: \texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}, \texttt{Llama 3.3 70B}, and \texttt{Nova Pro}. \texttt{Llama-Guard-3-8B} runs in 4-bit \texttt{bitsandbytes} quantization on an EC2 \texttt{g5.xlarge} (NVIDIA A10G 24\,GB VRAM, $5.7$--$6.5$\,GB occupied) protected by singleton loading and a serialized inference lock (\texttt{\_HF\_INFER\_LOCK}).

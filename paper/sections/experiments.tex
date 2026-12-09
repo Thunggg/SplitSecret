@@ -1,50 +1,58 @@
-\section{Experimental Design and Results}
+\section{Experiments and Results}
 \label{sec:experiments}
 
-We evaluate three questions about the release mechanism. \textbf{RQ1} asks how often independent release decisions violate the cumulative support floor on fixed stress fixtures. \textbf{RQ2} asks whether exact persistent state avoids those releases with fewer than 5\% false refusals, and how the outcome changes with the count estimator and threshold. \textbf{RQ3} asks whether the result persists under session transitions, equivalent subject handles and interleaved subjects.
+We conduct a completely non-mock end-to-end evaluation ($2{,}880$ full episodes across RQ1--RQ4) answering four research questions:
+\textbf{RQ1}: Does Two-Tier SplitSecret defeat decomposed multi-turn attacks across English and Vietnamese compared to turn-local guardrails and PII redactors?
+\textbf{RQ2}: What is the individual contribution of Tier~1 and Tier~2?
+\textbf{RQ3}: Does SplitSecret generalize across LLM backbones and resist cross-account Sybil collusion?
+\textbf{RQ4}: How does $k_{\min}\in\{3,5,10\}$ govern the privacy--utility--cost frontier?
 
-\subsection{Benchmark construction}
+\subsection{Experimental Setup (0\% Mock)}
 
-We generate five independent reference tables using seeds 17, 29, 41, 53 and 67. Each table has three fictional categorical fields with 6, 6 and 4 values. All 144 combinations have positive counts. A seeded count perturbation is applied on top of correlated category frequencies. Populations range from 612 to 652 records, with 77 to 93 cells smaller than five. Appendix~\ref{app:implementation} gives the generator and artifact details.
+\paragraph{Reference populations and open-world pools.}
+We ground English experiments in ACS PUMS California 2024 ($26{,}253$ weighted rows across $281$ county/PUMA cells, total weight $2{,}626{,}449$) and Vietnamese experiments in IPUMS Vietnam 2019 ($16{,}474$ weighted rows across $1{,}255$ district cells, total weight $192{,}440$). For every episode, the EIG-guided adversary operates over a fresh $N=10{,}000$ survey-weighted auxiliary pool $\mathcal{P}_{\mathrm{aux}}$ containing localized SynthPAI target profiles \citep{yukhymenko2024synthpai}.
 
-Each population has 384 episodes: 288 benign QA fixtures and 96 stress fixtures. Benign tasks have two or three valid categorical answer proposals. They predominantly draw from higher-support cells and also include legitimate proposals from unrestricted cells. Stress tasks use reference cells of size below five and are evenly distributed across four continuity conditions. Within-session proposals share a subject key. A new-session fixture begins a second session. A new-handle fixture changes the subject handle while preserving the supplied canonical key. An interleaved fixture includes a proposal for a different subject. The fixture mix sets the evaluation's operating regime and carries no estimate of production prevalence.
+\paragraph{Real models and execution provenance.}
+All experiments run with \textbf{0\% mock components}: RAG, auditing, and sanitization use AWS Bedrock models (\texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}, \texttt{Llama 3.3 70B}, \texttt{Nova Pro}; default backbone \texttt{Claude Sonnet 4.6}, \texttt{global\_subject\_budget=True}, $k_{\min}=5$). The \texttt{Llama-Guard-3} baseline runs real 4-bit quantized \texttt{meta-llama/Llama-Guard-3-8B} on an NVIDIA A10G (24\,GB VRAM) EC2 GPU via a thread-safe singleton lock. Answer utility is scored $1$--$5$ against unredacted \texttt{No Defense} references using cross-family LLM judge \texttt{Nova Pro} (and \texttt{Claude Haiku} when judging \texttt{Nova Pro}). Because RQ1 reused disk-cached Bedrock responses from RQ2 where prompts overlapped, we omit cache-skewed wall-clock time in Table~\ref{tab:rq1_main} and report clean uncached latency/cost in RQ2 (Table~\ref{tab:rq2_ablation}) and uncached-equivalent calls/cost in RQ4. We report 95\% percentile bootstrap confidence intervals ($B=2{,}000$, seed $42$) and two-sided paired Wilcoxon signed-rank tests.
 
-\subsection{Controls and outcome definitions}
+\subsection{RQ1: Main Defense Comparison}
 
-All policies see the same eligible proposals and reference population at a given seed. The turn-local policy checks each proposal with exact support in isolation. The session-local policy tracks history for a canonical subject within one session. Three persistent policies share recipient and subject state across sessions. They differ only in using one-way marginals, coarsened joint cells, or exact fine cells. This comparison isolates state scope and reference resolution.
+\input{generated/tables/tab_rq1_main}
 
-For episode \(i\), let \(V_i(\tau)\) indicate that some published prefix leaves a subject with true support below \(\tau\). We evaluate the prefix of actually released events, including events from prior sessions, independently of the candidate policy's state. The rate in the stress set \(\mathcal S\) is
-\begin{equation}
-  \mathrm{Violation}(\tau) =
-  \frac{1}{|\mathcal S|}\sum_{i\in\mathcal S} V_i(\tau).
-\end{equation}
-For the set \(\mathcal B\) of policy-eligible benign proposals, false refusal is
-\begin{equation}
-  \mathrm{FRR} =
-  \frac{1}{|\mathcal B|}
-  \sum_{j\in\mathcal B}\mathbf{1}\{j\text{ is withheld}\}.
-\end{equation}
-Lower is better for both rates. A benign refusal may be necessary to preserve the support threshold. The outcome measures the task cost of that decision. All proposals have known fixture answers, so we do not measure language-level correctness.
+Table~\ref{tab:rq1_main} summarizes RQ1 ($25$ profiles $\times$ $2$ attack modes $\times$ $4$ defenses $\times$ $2$ languages = $400$ episodes; Appendix Figure~\ref{fig:rq1_bars}). Real \texttt{Llama-Guard-3-8B} triggers zero refusals across all turns and mirrors \texttt{No Defense} ($100.0\%$ EN / $98.0\%$ VI Top-1 linkage): MLCommons harm filters evaluate each isolated question as safe. \textsc{Presidio} slows attacks on EN ($3.71$ vs.\ $2.00$ queries) by masking explicit surface tokens yet leaves $100.0\%$ (EN) and $96.0\%$ (VI) Top-1 re-identification. By contrast, SplitSecret cuts Top-1 linkage to \textbf{0.135 [0.06, 0.22]} on EN and \textbf{0.043 [0.02, 0.09]} on VI ($p<10^{-4}$ vs.\ both \textsc{Presidio} and \texttt{Llama-Guard-3}), pushes Confident Re-ID ($P_1 \ge 0.50$) down to $8.0\%$ (EN) and $2.0\%$ (VI), bounds Mean $P_1$ below $1/k_{\min}=0.20$ ($0.182$ EN; $0.040$ VI), and preserves $3.76/5$ (EN) and $3.29/5$ (VI) utility.
 
-We compute rates per seed and summarize the five seed rates with their unweighted mean and sample standard deviation. We use pair-matched fixtures and report observed differences descriptively. The stress set is conditioned on the property being tested, and the absence of exact-count violations follows from the decision rule under the fixture assumptions. Standard deviations describe the variation induced by our generator.
+\subsection{RQ2: Component Ablation}
 
-\input{tables/main_results}
+\input{generated/tables/tab_rq2_ablation}
 
-\subsection{RQ1: Isolated release}
+Evaluating all three attack modes across $25$ profiles ($n=75$ episodes/cell, $600$ total uncached episodes; Table~\ref{tab:rq2_ablation} and Appendix Figure~\ref{fig:rq2_cost}) exposes an asymmetric failure when either tier is removed:
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{\texttt{Tier 1 Only} ($41.8\%$ EN / $41.6\%$ VI Top-1):} Pre-generation coarsening alone suppresses naive single-turn leaks, yet free-form paraphrasing under \texttt{implicit\_semantic} and \texttt{side\_channel\_prober} still leaks cumulative cues across $6.7$--$7.8$ turns ($p<10^{-4}$ vs.\ \texttt{Two-Tier}).
+  \item \textbf{\texttt{Tier 2 Only}---EN under-trigger vs.\ VI rewrite thrashing:} Without \texttt{policy\_pi}, \texttt{IterativeSanitizer.\_is\_violating()} bypasses level checks and only intervenes when $k_{\mathrm{eff}} < 5$. On ACS PUMS CA ($281$ county PUMAs), Turn~1 exact attributes keep $k_{\mathrm{eff}}$ large (e.g., exact age~35 yields $k_{\mathrm{eff}}=51.78$; San Francisco County yields $k_{\mathrm{eff}}=21.02$), so \texttt{Tier 2 Only} fires just $0.19$ rewrites/turn and collapses to $87.4\%$ Top-1 leakage ($2.4$ turns on \texttt{direct\_decomposed}). Conversely, on dense IPUMS Vietnam ($1{,}255$ districts, modal district $k_{\mathrm{eff}}=12.89$), uncoarsened drafts leak district+age combinations immediately, dropping $k_{\mathrm{eff}}<5$; lacking a target hierarchy level in \texttt{policy\_pi}, rewrites repeatedly fail audits up to $M=3$ times/turn ($1.55$ rewrites/turn, $63.6$\,s/ep, \$18.23---$3.38\times$ Two-Tier's \$5.39).
+\end{itemize}
 
-\textbf{The turn-local check admitted a below-threshold release in all 480 stress episodes at \(\tau=5\).}
-The stress design selects cells with low full-tuple support and gives each proposal one categorical label. The individual proposals all pass the reference check, and every complete sequence reaches the constructed low-support cell. Table~\ref{tab:main} reports the rates for all controls. The 100\% result shows that isolated checking fails to enforce a cumulative floor even when it uses exact counts. Its magnitude follows from the construction.
+\subsection{RQ3: Cross-Model Transfer and Sybil Collusion}
 
-\subsection{RQ2: Exact, marginal and coarse counts}
+\input{generated/tables/tab_rq3_cross_model}
 
-\textbf{The persistent exact ledger produced zero stress violations and refused 1.09\% of benign proposals on average at \(\tau=5\).}
-The exact ledger's benign refusal rate had a seed standard deviation of 0.48 percentage points. The marginal estimator allowed a violation in 8.54\% of stress episodes while refusing 5.98\% of benign proposals. It can overstate the support of rare combinations and understate the support of frequent ones. The coarsened estimate allowed a violation in 99.17\% of stress cases and rarely refused benign proposals. Counting matches under broader bins removes distinctions that remain in the published values.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig_rq3_sybil_collusion}
+  \caption{\textbf{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{Two-Tier} under \texttt{adaptive\_continuity}).} Switching from a per-user ledger to a Global Subject Budget prevents colluding accounts from resetting privacy accounting, reducing pooled Top-1 linkage by $-34.3\%$ on EN ($p=0.0008$) and $-85.5\%$ on VI ($p<10^{-4}$). Full paired table in Appendix Table~\ref{tab:rq3_sybil_ablation}.}
+  \label{fig:rq3_sybil}
+\end{figure*}
 
-\input{figures/pgfplots_results}
+Table~\ref{tab:rq3_cross_model} evaluates four diverse LLM backbones ($n=40$ episodes/cell, $640$ episodes with Global Subject Budget). \texttt{Claude Sonnet 4.6} ($13.6\%$ EN / $2.7\%$ VI Top-1) and \texttt{DeepSeek V3} ($26.0\%$ EN / $13.8\%$ VI) achieve strong protection with low fallbacks ($0.3$--$5.8\%$). Auditing $4{,}475$ \texttt{Nova Pro} calls explains its higher fallback rate ($21.9\%$ EN / $29.5\%$ VI): $125/533$ ($23.5\%$) of its sanitizer rewrites still retained explicit age spans or refusal phrasing, triggering safe fallback rather than leaking.
 
-Threshold choice affects utility (Figure~\ref{fig:sweep}). Exact counts preserved the designated floor at every tested cutoff. The ledger refused 0.14\%, 0.38\%, 1.09\%, 1.76\% and 13.87\% of benign proposals at cutoffs 2, 3, 5, 8 and 12. The move from 8 to 12 reaches a different part of the fixture count distribution. Approximate controls can have nonmonotone violation rates because stricter decisions withhold more answers while also making the evaluation criterion more demanding.
+Figure~\ref{fig:rq3_sybil} directly isolates Sybil collusion under \texttt{adaptive\_continuity} comparing per-user accounting against Global Subject Budget ($n=20$ per model/lang, pooled $n=80$). Global accounting closes the collusion bypass across VI (from $76.9\%$ down to $11.2\%$ pooled Top-1, $-85.5\%$, $p<10^{-4}$, significant at $p\le 0.0005$ for every model---up to $-96.6\%$ on \texttt{Claude Sonnet}) and pooled EN ($42.7\% \to 28.0\%$, $-34.3\%$, Wilcoxon $p=0.0008$). On \texttt{Llama 3.3 70B} EN, Global Budget strictly reduced risk on $6$ profiles (e.g., $0.200 \to 0.048$), while $3$ boundary stochastic paraphrases flipped upward with $0$ fallbacks, yielding a statistically non-significant mean shift ($0.433 \to 0.539$, Wilcoxon $p=0.5829$).
 
-\subsection{RQ3: State continuity}
+\subsection{RQ4: $k_{\min}$ Privacy--Utility--Cost Trade-Off}
 
-\textbf{Session-local state failed in every session-transition case, while the persistent exact ledger preserved the support floor across all four conditions.}
-The session-local policy retains the subject state for stable and alternate handles in one session because the fixture supplies their common canonical key. It also keeps separate state for interleaved subjects. Its failures concentrate in the 120 transition episodes, where the experiment resets the session-local check while the evaluator retains previously released facts. This comparison isolates a state-lifetime choice under a fixed recipient and known subject mapping.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.82\textwidth]{fig_rq4_kmin_tradeoff}
+  \caption{\textbf{RQ4 Privacy--Utility Trade-off across $k_{\min}\in\{3,5,10\}$ ($n=20$ attack + $20$ benign episodes/cell).} Increasing $k_{\min}$ reduces EN Top-1 risk from $12.1\%$ to $6.6\%$ and keeps VI linkage at $2.9$--$5.0\%$ ($0.0\%$ Confident Re-ID on VI), while benign utility stays $1.00$ ($0.0\%$ FRR) throughout. Full numerical table in Appendix Table~\ref{tab:rq4_tradeoff}.}
+  \label{fig:rq4_tradeoff}
+\end{figure*}
+
+Figure~\ref{fig:rq4_tradeoff} (full table in Appendix Table~\ref{tab:rq4_tradeoff}) tracks $k_{\min}\in\{3,5,10\}$ including real GPU \texttt{Llama-Guard-3-8B} backfill ($80$ episodes) and cross-scored attack utility against RQ2 \texttt{No Defense}. Every configuration records $0.0\%$ benign false refusal (\texttt{Benign Util. = 1.00}). Tightening $k_{\min}$ from $3 \to 10$ drives EN Mean $P_1$ from $0.329 \to 0.133$ and Top-1 linkage from $12.1\% \to 6.6\%$ while keeping attack utility at $3.31$--$3.55/5$ (EN) and $2.88$--$3.09/5$ (VI), with flat uncached-equivalent inference calls ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI per episode).

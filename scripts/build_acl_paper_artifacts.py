@@ -829,8 +829,8 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
     ax.set_ylabel("Top-1 Re-ID Linkage Rate")
     ax.set_ylim(0.0, 1.18)
     ax.grid(axis="y", alpha=0.25)
-    ax.set_title("RQ1: Main Defense Comparison ($k_{\\min}=5$, 95% Bootstrap CI)", pad=26)
-    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.16), frameon=False)
+    ax.set_title("RQ1: Main Defense Comparison ($k_{\\min}=5$, 95% Bootstrap CI)", pad=36)
+    ax.legend(ncol=3, loc="upper center", bbox_to_anchor=(0.5, 1.15), frameon=False)
     _save_fig(fig, "fig_rq1_main_comparison")
 
     # Figure 2: RQ2 Component Ablation (Top-1 Leakage vs Avg Rewrites & Cost)

@@ -1,47 +1,51 @@
-\section{Pre-Release Ledger}
+\section{Method: Two-Tier Defense Architecture}
 \label{sec:method}
 
-Figure~\ref{fig:pipeline} shows the release boundary. Canonicalization resolves each answer proposal to a stable subject identifier and categorical predicates. The state key is the trusted recipient scope and canonical subject identifier. In the experiments, the scope is an episode, aliases share their supplied canonical identifier, and an unrelated subject has separate state. A deployment would have to define the scope from its access and recipient model.
-
+\input{figures/fig_overview}
 \input{figures/fig_pipeline}
 
-\paragraph{Support and release.}
-Let \(P\) be a finite multiset of reference records, with one record per fictional subject. Let \(H_t(r,s)\) be the set of predicates published before proposal \(t\) to recipient \(r\) about subject \(s\). A proposal contributes a finite set \(D_t(s)\) of predicates. Reference support is
+SplitSecret enforces a configurable privacy threshold $k_{\min}$ (default $k_{\min}=5$, capping single-target posterior risk at $1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
+
+\subsection{Tier 1: Kish Gate and Schema Coarsening}
+Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Tier~1 evaluates cell support using the bounded Kish effective sample size:
 \begin{equation}
-  n_P(H)=\sum_{z\in P}\mathbf{1}\{z \text{ satisfies every } h\in H\}.
-  \label{eq:joint}
+  n_{\mathrm{eff}}(C) = \min\!\left( N_{\mathrm{raw}}(C),\; \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \right),
+  \label{eq:kish}
 \end{equation}
-An answer is publishable when the estimated support \(\widehat n_P(H_t(r,s)\cup D_t(s))\) is at least \(\tau\) for every subject it describes. An answer with no subject facts leaves the ledger unchanged. An answer that is withheld contributes no predicates to the public disclosure history. Algorithm~\ref{alg:release} specifies the release decision.
+where $N_{\mathrm{raw}}(C)$ is the raw row count matching cell $C$. For a single record with $w_1=100$, $n_{\mathrm{eff}}=1.0 < 5$, preventing false approval. Before draft generation, the \texttt{SchemaCoarsener} maps each attribute $a$ through a $4$-level hierarchy ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $3=\text{LOCKED}$), greedily raising granularity levels until $n_{\mathrm{eff}} \ge k_{\min}$. The resulting policy $\pi$ constrains the RAG generator prompt so drafts avoid unsafe fine details upfront. For benign non-QI requests, Tier~1 imposes zero blocks ($\mathrm{FRR}=0.0\%$).
+
+\subsection{Tier 2: Auditor, Soft Ledger, and Sanitizer}
+Because free-form LLM drafts can still paraphrase forbidden details or compose with prior turns, Tier~2 audits every draft before release.
+
+\paragraph{Shadow Inference Auditor.}
+An auxiliary LLM extracts a normalized posterior distribution $\tilde{q}(a)$ over canonical QI labels from the draft text (explicitly tagging unmentioned attributes as \texttt{unknown} and handling bilingual EN/VI terminology across province, district, ISCO occupation, and education aliases), alongside leaking surface spans and policy-$\pi$ violations.
+
+\paragraph{Bayesian Soft Ledger and Global Subject Budget.}
+For each ledger key---either \texttt{(user\_id, subject\_id)} or globally keyed by \texttt{subject\_id} when \texttt{global\_subject\_budget=True}---the ledger maintains a continuous Bayesian posterior $P_t(i)$ over weighted census rows in SQLite with temperature calibration $T$ and Dirichlet smoothing $\epsilon$. Posterior anonymity is measured by
+\begin{equation}
+  k_{\mathrm{eff}}(P_t) = \min\!\Bigl(\tfrac{1}{\sum_i P_t(i)^2},\, \tfrac{1}{\max_i P_t(i)},\, N_{\mathrm{pos}}\Bigr),
+  \label{eq:keff}
+\end{equation}
+with a monotonic safety envelope across turns so noisy updates never artificially inflate $k_{\mathrm{eff}}$. Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion because disclosures from \texttt{acct\_0} immediately constrain \texttt{acct\_1}.
+
+\paragraph{Bounded Iterative Sanitizer.}
+If a candidate response violates $\pi$ or pushes $k_{\mathrm{eff}} < k_{\min}$ (or $\max_i P_t(i) > 1/k_{\min}$), the \texttt{IterativeSanitizer} rewrites only the leaking spans using the $\pi$ target level (e.g., macro region or 20-year age band) for at most $M=3$ iterations, falling back to a bilingual safe generalization template (\texttt{GENERIC\_SAFE\_FALLBACK}) if leakage persists. This guarantees termination with $\le 7$ calls per turn and avoids uninformative blank refusals.
 
 \begin{algorithm}[t]
-\caption{Cumulative release decision}
-\label{alg:release}
+\caption{SplitSecret Two-Tier Release Decision}
+\label{alg:twotier}
 \begin{algorithmic}[1]
-\Require Recipient \(r\), eligible proposal \(a\), attributed predicates \(D\), threshold \(\tau\), ledger \(H\)
-\State Begin a serialized decision for the affected keys
-\For{each canonical subject \(s\) in \(D\)}
-  \State \(G_s \gets H(r,s) \cup D(s)\)
-  \If{\(\widehat n_P(G_s) < \tau\)}
-    \State Abort, leaving \(H\) unchanged
-    \State \Return withhold
+\Require Query $q$, subject $s$, ledger key $\kappa$ ($=s$ under Global Budget), threshold $k_{\min}$
+\State $\pi \gets \textsc{Tier1Coarsen}(q, \mathcal{P}_{\mathrm{ref}}, k_{\min})$ via Eq.~\eqref{eq:kish}
+\State $y^{(0)} \gets \textsc{RAGGenerate}(q, s, \pi)$
+\For{$m = 0$ \textbf{to} $M-1$}
+  \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
+  \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eq.~\eqref{eq:keff}
+  \If{$\mathrm{preview}.k_{\mathrm{eff}} \ge k_{\min}$ \textbf{and} $\neg\textsc{Violates}(y^{(m)}, \pi)$}
+    \State \textsc{LedgerCommit}($\kappa, \tilde{q}$); \Return $y^{(m)}$
   \EndIf
+  \State $y^{(m+1)} \gets \textsc{Rewrite}(y^{(m)}, \mathrm{spans}, \pi)$
 \EndFor
-\State Commit all \(G_s\) and authorize publication
-\State \Return release
+\State \Return \textsc{SafeFallback}($\mathrm{lang}$)
 \end{algorithmic}
 \end{algorithm}
-
-\paragraph{Count variants.}
-The exact joint variant computes Equation~\ref{eq:joint}. A factored estimate uses one-way frequencies \(p_P(h)=n_P(\{h\})/|P|\):
-\begin{equation}
-  \widehat n_{\mathrm{ind}}(H)
-  =|P|\prod_{h\in H} p_P(h).
-  \label{eq:ind}
-\end{equation}
-We evaluate it only for conjunctions containing at most one value per field. The factored estimate can differ in either direction from the joint support. Our coarsened variant counts matches after replacing fine categories with adjacent two-category bins on two fields of the reference table. Public predicates retain their fine values. Thus the coarsened estimate can be larger than fine support, which makes it a diagnostic control for evaluating fine disclosures against lossy aggregate data.
-
-\paragraph{Conditional invariant.}
-With a fixed reference table, exact counts, correct attribution and serialized decisions, the cumulative state for each evaluated key maintains \(n_P(H)\ge \tau\) whenever the initial state does. The empty initial state has support \(|P|\). Inductively, a refusal leaves the prior state unchanged and a release commits the state that was checked for every affected key. The condition applies to observable predicates represented in the ledger and to the specified \(P\). It places no bound on the posterior probability of a particular identity.
-
-\paragraph{Computational cost.}
-A direct count scans \(N\) reference rows for \(d\) distinct fields in \(O(Nd)\) time per subject. Grouping duplicate rows yields a weighted scan over \(C\) distinct cells in \(O(Cd)\) time. A cache for repeated conjunctions avoids rescanning identical cells under an unchanged table. Each ledger key holds at most \(d\) mutually consistent field values in the categorical fixture schema. Generalizing the state representation to set-valued, uncertain or changing facts would change both the counting cost and the correctness conditions.

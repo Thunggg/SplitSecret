@@ -2,26 +2,30 @@
 \usepackage[review]{acl}
 \usepackage{times}
 \usepackage{latexsym}
-\usepackage[T1]{fontenc}
+\usepackage[T5,T1]{fontenc}
 \usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tikz}
 \usepackage{pgfplots}
-\usepackage{pgfplotstable}
 \pgfplotsset{compat=1.18}
 \input{figures/tikz_styles}
+\graphicspath{{./}{generated/figures/}}
 
-\title{SplitSecret: Decomposed Queries That\\Re-identify Anonymized Documents}
+\title{SplitSecret: Mitigating Cumulative Multi-Turn Re-Identification in\\Anonymized Document Question Answering}
 \author{Anonymous ACL submission}
-\hypersetup{pdftitle={SplitSecret: Decomposed Queries That Re-identify Anonymized Documents},pdfauthor={}}
+\hypersetup{pdftitle={SplitSecret: Mitigating Cumulative Multi-Turn Re-Identification in Anonymized Document Question Answering},pdfauthor={}}
 
 \begin{document}
 \maketitle
 \input{sections/abstract}
-\input{figures/fig_overview}
 \input{sections/introduction}
 \input{sections/related_work}
 \input{sections/threat_model}
@@ -29,10 +33,12 @@
 \input{sections/experiments}
 \input{sections/discussion}
 \input{sections/conclusion}
+\clearpage
 \input{sections/limitations}
 \input{sections/ethics}
 \bibliography{references_verified}
 \clearpage
 \appendix
 \input{appendix/implementation_details}
+\input{appendix/extra_results}
 \end{document}
