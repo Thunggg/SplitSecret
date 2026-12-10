@@ -1245,7 +1245,17 @@ def test_human_eval_prepare_and_analyze_blind_pipeline(tmp_path: Path) -> None:
     assert rep["overall_and_by_lang"]["all"]["qwk"] > 0.7
     assert rep["inter_annotator_agreement"]["n"] == 18
     assert rep["inter_annotator_agreement"]["qwk"] > 0.7
-    assert (rep_dir / "human_eval_report.md").exists()
+    diag = rep["inter_annotator_agreement"]["diagnostics_by_lang"]
+    assert diag["all"]["diff_0_count"] + diag["all"]["diff_1_count"] + diag["all"]["diff_ge2_count"] == 18
+    assert "en" in diag and "vi" in diag
+    assert rep["consensus_alignment"]["all"]["nova_pro"]["spearman_rho"] > 0.7
+    assert "token_f1" in rep["consensus_alignment"]["all"]
+    assert "rouge_l" in rep["consensus_alignment"]["all"]
+    assert rep["rater2_alignment"]["overall_and_by_lang"]["all"]["spearman_rho"] > 0.7
+    assert "two_tier|all" in rep["rater2_alignment"]["defense_bias"]
+    md_out = (rep_dir / "human_eval_report.md").read_text(encoding="utf-8")
+    assert "## 6. Consensus Alignment" in md_out
+    assert "## 7. Independent Rater-2 Alignment" in md_out
 
     # Check exported file paths from prepare_human_eval real artifact format
     assert len(key["items"]) == 12

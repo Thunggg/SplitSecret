@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,12 @@ import numpy as np
 from scipy.stats import kendalltau, pearsonr, spearmanr, wilcoxon
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from splitsecret.utils.io import write_json  # noqa: E402
+from splitsecret.utils.provenance import build_run_record, file_sha256, utc_now  # noqa: E402
 
 
 def load_ratings_file(path: Path) -> tuple[str, dict[str, float]]:
@@ -286,15 +293,103 @@ def analyze_human_validation(
         }
 
     iaa: dict[str, Any] | None = None
+    consensus_alignment: dict[str, Any] | None = None
+    rater2_alignment: dict[str, Any] | None = None
+
     if rater2_ratings is not None:
         shared_ids = sorted(set(rater1_ratings) & set(rater2_ratings) & set(items_map))
         if shared_ids:
             r1 = np.array([float(rater1_ratings[k]) for k in shared_ids], dtype=float)
             r2 = np.array([float(rater2_ratings[k]) for k in shared_ids], dtype=float)
+            iaa_by_lang: dict[str, Any] = {}
+            for scope in ("all", "en", "vi"):
+                s_ids = [k for k in shared_ids if scope == "all" or items_map[k]["lang"] == scope]
+                if not s_ids:
+                    continue
+                sr1 = np.array([float(rater1_ratings[k]) for k in s_ids], dtype=float)
+                sr2 = np.array([float(rater2_ratings[k]) for k in s_ids], dtype=float)
+                abs_diff = np.abs(sr1 - sr2)
+                iaa_by_lang[scope] = {
+                    "n": len(s_ids),
+                    "mean_rater1": round(float(np.mean(sr1)), 3),
+                    "mean_rater2": round(float(np.mean(sr2)), 3),
+                    "mean_diff_r1_minus_r2": round(float(np.mean(sr1 - sr2)), 3),
+                    "diff_0_count": int(np.sum(abs_diff == 0)),
+                    "diff_1_count": int(np.sum(abs_diff == 1)),
+                    "diff_ge2_count": int(np.sum(abs_diff >= 2)),
+                }
+
             iaa = {
                 "rater1_id": rater1_id,
                 "rater2_id": rater2_id,
                 **compute_agreement_bundle(r1, r2, n_boot=n_boot, seed=seed),
+                "diagnostics_by_lang": iaa_by_lang,
+            }
+
+            shared_recs: list[dict[str, Any]] = []
+            for k in shared_ids:
+                srow = dict(items_map[k])
+                srow["r1_score"] = float(rater1_ratings[k])
+                srow["r2_score"] = float(rater2_ratings[k])
+                srow["consensus_score"] = 0.5 * (srow["r1_score"] + srow["r2_score"])
+                shared_recs.append(srow)
+
+            consensus_alignment = {}
+            for scope in ("all", "en", "vi"):
+                sub_s = [r for r in shared_recs if scope == "all" or r["lang"] == scope]
+                if not sub_s:
+                    continue
+                c_arr = np.array([float(r["consensus_score"]) for r in sub_s], dtype=float)
+                consensus_alignment[scope] = {
+                    "nova_pro": compute_agreement_bundle(
+                        c_arr,
+                        np.array([float(r["nova_pro_score"]) for r in sub_s], dtype=float),
+                        n_boot=n_boot,
+                        seed=seed,
+                    ),
+                    "token_f1": compute_agreement_bundle(
+                        c_arr,
+                        np.array([float(r["token_f1"]) for r in sub_s], dtype=float),
+                        n_boot=n_boot,
+                        seed=seed,
+                    ),
+                    "rouge_l": compute_agreement_bundle(
+                        c_arr,
+                        np.array([float(r["rouge_l"]) for r in sub_s], dtype=float),
+                        n_boot=n_boot,
+                        seed=seed,
+                    ),
+                }
+
+            r2_overall: dict[str, Any] = {}
+            for scope in ("all", "en", "vi"):
+                sub_s = [r for r in shared_recs if scope == "all" or r["lang"] == scope]
+                if sub_s:
+                    r2_overall[scope] = compute_agreement_bundle(
+                        np.array([float(r["r2_score"]) for r in sub_s], dtype=float),
+                        np.array([float(r["nova_pro_score"]) for r in sub_s], dtype=float),
+                        n_boot=n_boot,
+                        seed=seed,
+                    )
+            r2_bias: dict[str, Any] = {}
+            for defense in ("two_tier", "privacy_prompt", "presidio"):
+                for scope in ("all", "en", "vi"):
+                    sub_s = [
+                        r
+                        for r in shared_recs
+                        if r["defense"] == defense and (scope == "all" or r["lang"] == scope)
+                    ]
+                    if sub_s:
+                        r2_bias[f"{defense}|{scope}"] = _bias_stats(
+                            np.array([float(r["r2_score"]) for r in sub_s], dtype=float),
+                            np.array([float(r["nova_pro_score"]) for r in sub_s], dtype=float),
+                            n_boot=n_boot,
+                            seed=seed,
+                        )
+            rater2_alignment = {
+                "rater2_id": rater2_id,
+                "overall_and_by_lang": r2_overall,
+                "defense_bias": r2_bias,
             }
 
     return {
@@ -305,6 +400,8 @@ def analyze_human_validation(
         "verbosity_bias": verbosity_bias,
         "metric_vs_human": metric_vs_human,
         "inter_annotator_agreement": iaa,
+        "consensus_alignment": consensus_alignment,
+        "rater2_alignment": rater2_alignment,
     }
 
 
@@ -386,6 +483,81 @@ def render_markdown_report(report: dict[str, Any]) -> str:
                 f"Within-1 Agreement: {100*iaa['within_1_agreement']:.1f}% | MAE: {iaa['mae']:.3f}",
             ]
         )
+        diag = iaa.get("diagnostics_by_lang") or {}
+        if diag:
+            lines.extend(
+                [
+                    "",
+                    "| Scope | n | Mean(r1) | Mean(r2) | Mean Diff (r1 - r2) | |diff|=0 | |diff|=1 | |diff|>=2 |",
+                    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                ]
+            )
+            for scope in ("all", "en", "vi"):
+                if scope in diag:
+                    d = diag[scope]
+                    lines.append(
+                        f"| {scope.upper()} | {d['n']} | {d['mean_rater1']:.3f} | {d['mean_rater2']:.3f} | "
+                        f"{d['mean_diff_r1_minus_r2']:+.3f} | {d['diff_0_count']} | {d['diff_1_count']} | "
+                        f"{d['diff_ge2_count']} |"
+                    )
+
+    cons = report.get("consensus_alignment")
+    if cons is not None:
+        lines.extend(
+            [
+                "",
+                "## 6. Consensus Alignment (2-Rater Mean vs Nova-Pro, Token-F1, ROUGE-L)",
+                "| Scope | Metric | n | Spearman rho [95% CI] | p-value | Kendall tau | "
+                "Pearson r | Within-1 (%) | MAE |",
+                "| --- | --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for scope in ("all", "en", "vi"):
+            if scope not in cons:
+                continue
+            for m_name in ("nova_pro", "token_f1", "rouge_l"):
+                mv = cons[scope][m_name]
+                w1 = f"{100*mv['within_1_agreement']:.1f}%" if m_name == "nova_pro" else "-"
+                mae_s = f"{mv['mae']:.3f}" if m_name == "nova_pro" else "-"
+                lines.append(
+                    f"| {scope.upper()} | {m_name} | {mv['n']} | {mv['spearman_rho']:.4f} {mv['spearman_ci95']} | "
+                    f"{mv['spearman_p']} | {mv['kendall_tau']:.4f} | {mv['pearson_r']:.4f} | {w1} | {mae_s} |"
+                )
+
+    r2_al = report.get("rater2_alignment")
+    if r2_al is not None:
+        lines.extend(
+            [
+                "",
+                f"## 7. Independent Rater-2 Alignment ({r2_al['rater2_id']} vs Nova-Pro)",
+                "| Scope | n | Spearman rho [95% CI] | p-value | Kendall tau | Pearson r | QWK [95% CI] | "
+                "Exact (%) | Within-1 (%) | MAE |",
+                "| --- | ---: | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |",
+            ]
+        )
+        for scope in ("all", "en", "vi"):
+            if scope not in r2_al["overall_and_by_lang"]:
+                continue
+            s = r2_al["overall_and_by_lang"][scope]
+            lines.append(
+                f"| {scope.upper()} | {s['n']} | {s['spearman_rho']:.4f} {s['spearman_ci95']} | "
+                f"{s['spearman_p']} | {s['kendall_tau']:.4f} | {s['pearson_r']:.4f} | "
+                f"{s['qwk']:.4f} {s['qwk_ci95']} | {100*s['exact_agreement']:.1f}% | "
+                f"{100*s['within_1_agreement']:.1f}% | {s['mae']:.3f} |"
+            )
+        lines.extend(
+            [
+                "",
+                "| Cell | n | Mean Rater-2 | Mean Nova-Pro | Bias (Nova - Rater2) [95% CI] | Wilcoxon p |",
+                "| --- | ---: | ---: | ---: | --- | ---: |",
+            ]
+        )
+        for cell_key, b in r2_al["defense_bias"].items():
+            lines.append(
+                f"| {cell_key} | {b['n']} | {b['mean_human']:.3f} | {b['mean_nova_pro']:.3f} | "
+                f"{b['bias_nova_minus_human']:+.3f} {b['bias_ci95']} | {b['wilcoxon_p']} |"
+            )
+
     return "\n".join(lines) + "\n"
 
 
@@ -419,6 +591,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         seed=args.seed,
     )
 
+    t0 = utc_now()
     out_dir = args.output_dir or args.blind_key.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "human_eval_report.json"
@@ -426,6 +599,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     md_text = render_markdown_report(report)
     md_path.write_text(md_text, encoding="utf-8")
+
+    outputs_sha: dict[str, str] = {
+        "human_eval_report.json": file_sha256(json_path),
+        "human_eval_report.md": file_sha256(md_path),
+    }
+    for fname in ("blind_items.json", "blind_key.json", "annotate.html"):
+        fpath = out_dir / fname
+        if fpath.exists():
+            outputs_sha[fname] = file_sha256(fpath)
+    run_record = build_run_record(
+        run_id=out_dir.name,
+        config={
+            "task": "human_eval_validation",
+            "rater1": r1_id,
+            "rater2": r2_id if r2_map is not None else None,
+            "n_boot": args.n_boot,
+            "seed": args.seed,
+        },
+        result_type="real_experiment",
+        seeds=[args.seed],
+        start_time=t0,
+        end_time=utc_now(),
+        datasets=[{"name": "blind_human_eval_60", "n_subjects": report["n_rated"]}],
+        outputs=outputs_sha,
+    )
+    write_json(out_dir / "run_record.json", run_record)
 
     print(md_text)
     print(f"Wrote {json_path} and {md_path}")
