@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Lang & Prior Regime ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$) & Row TVD & Top-1 [95\% CI] $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Judge Util.\ $\uparrow$ & Boot $p$ vs.\ Matched & Boot $p$ vs.\ Prompt \\
+\midrule
+\multirow{4}{*}{\textbf{EN}} & Two-Tier (Matched) & 0.000 & \textbf{0.131 [0.05,0.23]} & 0.075 & 0.187 & 3.80 & -- & 0.0002 \\
+ & Two-Tier (Dirichlet) & 0.314 & \textbf{0.117 [0.04,0.20]} & 0.075 & 0.227 & 3.75 & 0.4836 & 0.0002 \\
+ & Two-Tier (Domain Skew) & 0.330 & \textbf{0.095 [0.02,0.19]} & 0.075 & 0.165 & 3.61 & 0.0060 & 0.0002 \\
+ & PrivacyPrompt (Ref.) & -- & 0.525 [0.38,0.68] & 0.500 & 0.477 & 4.38 & -- & -- \\
+\midrule
+\multirow{4}{*}{\textbf{VI}} & Two-Tier (Matched) & 0.000 & \textbf{0.049 [0.02,0.10]} & 0.025 & 0.045 & 3.31 & -- & 0.0004 \\
+ & Two-Tier (Dirichlet) & 0.280 & \textbf{0.034 [0.02,0.05]} & 0.000 & 0.034 & 3.74 & 0.6807 & 0.0002 \\
+ & Two-Tier (Domain Skew) & 0.380 & \textbf{0.037 [0.03,0.05]} & 0.000 & 0.037 & 3.79 & 0.7557 & 0.0002 \\
+ & PrivacyPrompt (Ref.) & -- & 0.377 [0.23,0.53] & 0.375 & 0.480 & 4.12 & -- & -- \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes/lang, $k_{\min}=5$, worst-case adversary holding exact $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} Even under heavy census noise (\texttt{Dirichlet}: TVD $=0.314$/$0.280$) or $5\times$ regional/urban skew (\texttt{Domain Skew}: TVD $=0.330$/$0.380$), \texttt{Two-Tier} shows zero increase in Top-1 linkage versus Matched Prior ($B=10{,}000$ paired bootstrap: EN Dirichlet $p=0.484$, VI shifts $p\ge 0.68$, EN Domain Skew lower at $p=0.006$) and preserves Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI), significantly outperforming \texttt{PrivacyPrompt} (Boot $p\le 0.0004$).}
+\label{tab:paux_shift}
+\end{table*}

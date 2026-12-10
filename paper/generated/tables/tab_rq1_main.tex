@@ -6,18 +6,20 @@
 \toprule
 Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
 \midrule
-\multirow{4}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
+\multirow{5}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
  & Presidio & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.973 & 1.0 & 0.000 & 4.15 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.06,0.22]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & \textbf{243.0} & 0.052 & 3.76 \\
+ & PrivacyPrompt & 0.470 [0.33,0.61] & 0.482 & 0.440 & 0.432 & \textbf{1183.2} & 0.000 & 4.39 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.06,0.22]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & 243.0 & 0.052 & 3.76 \\
 \midrule
-\multirow{4}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
+\multirow{5}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
  & Presidio & 0.960 [0.90,1.00] & 0.960 & 0.960 & 0.959 & 62.3 & 0.000 & 4.10 \\
+ & PrivacyPrompt & 0.353 [0.22,0.48] & 0.393 & 0.340 & 0.489 & 449.6 & 0.000 & 4.14 \\
  & \textbf{Two-Tier (Ours)} & \textbf{0.043 [0.02,0.09]} & \textbf{0.133} & \textbf{0.020} & \textbf{0.040} & \textbf{557.5} & 0.018 & 3.29 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} Llama-Guard-3 uses real 4-bit \texttt{meta-llama/Llama-Guard-3-8B} on A10G GPU (0\% mock); because safety guardrails target MLCommons harm categories rather than cumulative demographic QIs, both Llama-Guard-3 and Presidio remain vulnerable ($>96\%$ Top-1 linkage). SplitSecret (\textbf{Two-Tier}) reduces Mean $P_1$ below $1/k_{\min}=0.20$ on both EN ($p<10^{-4}$ vs.\ Presidio/Guard-3) and VI ($p<10^{-4}$). Cache-skewed wall-clock latency is omitted here (see Table~\ref{tab:rq2_ablation}).}
+\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong multi-turn self-audit prompt baseline ($0.0\%$ benign FRR across $n=40$ RQ4 benign episodes). \textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN ($p=0.0062$, Conf.\ Re-ID $p<10^{-4}$) and $8.3\times$ on VI (Conf.\ Re-ID $p=0.0002$), bounding Mean $P_1 < 1/k_{\min}=0.20$.}
 \label{tab:rq1_main}
 \end{table*}

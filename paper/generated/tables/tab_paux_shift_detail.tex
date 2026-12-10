@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+Lang & Regime & Row TVD & Cell TVD & JS-Div & Over-$k_{\mathrm{eff}}$ & Over-Mass & Direct Top-1 & Direct $P_1$ & Implicit Top-1 & Implicit $P_1$ \\
+\midrule
+\multirow{2}{*}{\textbf{EN}} & Dirichlet Drift & 0.3138 & 0.0478 & 0.1034 & 52.48\% & 38.30\% & 0.140 & 0.360 & 0.094 & 0.095 \\
+ & Domain Skew & 0.3303 & 0.0192 & 0.0924 & 2.84\% & 33.33\% & 0.115 & 0.257 & 0.074 & 0.074 \\
+\midrule
+\multirow{2}{*}{\textbf{VI}} & Dirichlet Drift & 0.2795 & 0.1300 & 0.0822 & 8.27\% & 41.48\% & 0.042 & 0.043 & 0.026 & 0.026 \\
+ & Domain Skew & 0.3801 & 0.2041 & 0.1074 & 0.54\% & 36.68\% & 0.054 & 0.054 & 0.020 & 0.021 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Prior-Mismatch Calibration Diagnostics and Attack-Mode Breakdown ($n=20$/mode).} \texttt{Over-$k_{\mathrm{eff}}$} and \texttt{Over-Mass} report the fraction of level-1 microdata cells where the shifted prior over-estimates support or weight mass relative to true microdata.}
+\label{tab:paux_shift_detail}
+\end{table*}

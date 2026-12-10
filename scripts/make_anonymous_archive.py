@@ -30,7 +30,15 @@ EXCLUDE_FILES = {
     "bundle.txt",
     "acl-style-files-master.zip",
     "nul",
+    "NEON_REPORT.md",
 }
+INCLUDE_HUMAN_EVAL_FILES = (
+    Path("outputs/acl_add_human_eval/blind_items.json"),
+    Path("outputs/acl_add_human_eval/blind_key.json"),
+    Path("outputs/acl_add_human_eval/human_ratings.json"),
+    Path("outputs/acl_add_human_eval/human_ratings_rater_2.json"),
+    Path("outputs/acl_add_human_eval/human_eval_report.md"),
+)
 EXCLUDE_SUFFIXES = {
     ".pem",
     ".key",
@@ -70,6 +78,10 @@ def main() -> int:
         and not p.name.endswith(".egg-info")
         and ".egg-info" not in p.as_posix()
     ]
+    for rel_he in INCLUDE_HUMAN_EVAL_FILES:
+        he_path = ROOT / rel_he
+        if he_path.exists():
+            files.append(he_path)
     for p in files:
         try:
             text = p.read_text(encoding="utf-8")

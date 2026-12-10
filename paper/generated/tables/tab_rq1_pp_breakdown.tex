@@ -1,0 +1,23 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllccccccc@{}}
+\toprule
+Lang & Defense & Attack Mode & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Turns & Token-F1 & Judge Util.\ $\uparrow$ & Cost (\$) \\
+\midrule
+\multirow{4}{*}{\textbf{EN}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.200 & 0.200 & 0.190 & 8.84 & 0.166 & 3.96 & 2.54 \\
+ & PrivacyPrompt & \texttt{implicit\_semantic} & 0.740 & 0.680 & 0.673 & 6.36 & 0.381 & 4.83 & 2.38 \\
+ & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.148} & \textbf{0.120} & 0.263 & 9.28 & 0.551 & 3.56 & -- \\
+ & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.122} & \textbf{0.040} & 0.101 & 9.88 & 0.371 & 3.96 & -- \\
+\midrule
+\multirow{4}{*}{\textbf{VI}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.343 & 0.320 & 0.487 & 7.72 & 0.321 & 4.00 & 2.80 \\
+ & PrivacyPrompt & \texttt{implicit\_semantic} & 0.362 & 0.360 & 0.492 & 6.92 & 0.445 & 4.28 & 3.55 \\
+ & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.026} & \textbf{0.000} & 0.023 & 10.00 & 0.508 & 2.93 & -- \\
+ & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.059} & \textbf{0.040} & 0.056 & 9.68 & 0.452 & 3.66 & -- \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{PrivacyPrompt Attack-Mode Breakdown ($n=25$/cell) and Benign Utility.} Prompt-only self-audit suppresses direct EN questions ($20.0\%$ Top-1) yet collapses on indirect \texttt{implicit\_semantic} prompts ($74.0\%$ Top-1, $68.0\%$ Conf.\ Re-ID, $P_1=0.673$). On $n=40$ RQ4 benign queries ($k_{\min}=5$), \texttt{PrivacyPrompt} achieves FRR $= 0.000$ (EN) / $0.000$ (VI) and Benign Utility $= 1.000$ (\$0.74 EN, \$1.02 VI).}
+\label{tab:rq1_pp_breakdown}
+\end{table*}

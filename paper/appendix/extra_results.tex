@@ -1,8 +1,16 @@
 \section{Additional Results, Statistical Tests, and Case Studies}
 \label{app:extra}
 
+\subsection{Strong Prompting Breakdown, Prior Mismatch, and Human Validation}
+Tables~\ref{tab:rq1_pp_breakdown}--\ref{tab:human_eval} report (a) the attack-mode breakdown and benign utility of \texttt{PrivacyPrompt}, (b) defender prior-mismatch robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ shifts vs.\ worst-case true adversary) alongside calibration TVD/JS diagnostics, and (c) full 2-rater blind human validation of the \texttt{Nova Pro} utility judge.
+
+\input{generated/tables/tab_rq1_pp_breakdown}
+\input{generated/tables/tab_paux_shift}
+\input{generated/tables/tab_paux_shift_detail}
+\input{generated/tables/tab_human_eval}
+
 \subsection{Full RQ4 Trade-Off and RQ3 Sybil Tables}
-Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-model Sybil collusion paired statistics ($n=20$ per model/lang, pooled $n=80$) and complete RQ4 $k_{\min}\in\{3,5,10\}$ utility/cost metrics including real GPU \texttt{Llama-Guard-3-8B} backfill. Figures~\ref{fig:rq1_bars} and~\ref{fig:rq2_cost} visualize RQ1 group 95\% bootstrap CIs and the RQ2 rewrite-thrashing cost gap between \texttt{Tier 2 Only} and \texttt{Two-Tier}.
+Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-model Sybil collusion paired statistics ($n=20$ per model/lang, pooled $n=80$) and complete RQ4 $k_{\min}\in\{3,5,10\}$ utility/cost metrics including real GPU \texttt{Llama-Guard-3-8B} backfill. Figures~\ref{fig:rq1_bars} and~\ref{fig:rq2_cost} visualize RQ1 group 95\% bootstrap CIs (including \texttt{PrivacyPrompt}) and the RQ2 rewrite-thrashing cost gap between \texttt{Tier 2 Only} and \texttt{Two-Tier}.
 
 \input{generated/tables/tab_rq3_sybil_ablation}
 \input{generated/tables/tab_rq4_tradeoff}
@@ -10,7 +18,7 @@ Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.86\textwidth]{fig_rq1_main_comparison}
-  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=2{,}000$, $k_{\min}=5$).} Two-Tier SplitSecret is the only defense crossing below the theoretical $1/k_{\min}=0.20$ reference line on both languages.}
+  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=2{,}000$, $k_{\min}=5$).} Two-Tier SplitSecret is the only defense crossing below the theoretical $1/k_{\min}=0.20$ reference line on both languages, outperforming even strong multi-turn \texttt{PrivacyPrompt}.}
   \label{fig:rq1_bars}
 \end{figure*}
 
@@ -34,8 +42,10 @@ Comparison & Lang & Metric & $n$ & Diff [95\% Boot CI] & Boot $p$ & Wilcoxon $p$
 \midrule
 RQ1: Two-Tier vs.\ Presidio & EN & Top-1 Linkage & 50 & $-0.865$ [$-0.940, -0.780$] & 0.0010 & $<0.0001^{***}$ \\
 RQ1: Two-Tier vs.\ Guard-3 (8B) & EN & Top-1 Linkage & 50 & $-0.865$ [$-0.940, -0.780$] & 0.0010 & $<0.0001^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & EN & Top-1 Linkage & 50 & $-0.335$ [$-0.484, -0.190$] & 0.0002 & $0.0062^{**}$ \\
 RQ1: Two-Tier vs.\ Presidio & VI & Top-1 Linkage & 50 & $-0.917$ [$-0.978, -0.841$] & 0.0010 & $<0.0001^{***}$ \\
 RQ1: Two-Tier vs.\ Guard-3 (8B) & VI & Top-1 Linkage & 50 & $-0.937$ [$-0.981, -0.875$] & 0.0010 & $<0.0001^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Conf.\ Re-ID & 50 & $-0.320$ [$-0.460, -0.180$] & 0.0002 & $0.0002^{***}$ \\
 RQ2: Two-Tier vs.\ Tier 1 Only & EN & Top-1 Linkage & 75 & $-0.308$ [$-0.424, -0.192$] & 0.0010 & $<0.0001^{***}$ \\
 RQ2: Two-Tier vs.\ Tier 2 Only & EN & Top-1 Linkage & 75 & $-0.764$ [$-0.851, -0.668$] & 0.0010 & $<0.0001^{***}$ \\
 RQ2: Two-Tier vs.\ Tier 1 Only & VI & Top-1 Linkage & 75 & $-0.379$ [$-0.484, -0.281$] & 0.0010 & $<0.0001^{***}$ \\
@@ -45,7 +55,7 @@ RQ3 Sybil: Global vs.\ Per-User & VI (Pooled) & Top-1 Linkage & 80 & $-0.657$ [$
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Summary of paired bootstrap and two-sided Wilcoxon signed-rank tests ($B=2{,}000$, seed $=42$).}}
+\caption{\textbf{Summary of paired bootstrap and two-sided Wilcoxon signed-rank tests ($B=2{,}000$--$10{,}000$, seed $=42$).}}
 \label{tab:paired_pvals}
 \end{table*}
 

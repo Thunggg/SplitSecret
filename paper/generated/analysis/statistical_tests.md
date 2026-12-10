@@ -13,6 +13,9 @@
 | rq1 | en | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 50 | 0.1349 | 1.0000 | -0.8651 [-0.9395, -0.7798] | 0.0010 | <0.0001 | *** |
 | rq1 | en | claude_sonnet | two_tier vs no_defense | confident_reid | 50 | 0.0800 | 1.0000 | -0.9200 [-0.9800, -0.8400] | 0.0010 | <0.0001 | *** |
 | rq1 | en | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 50 | 3.7583 | 5.0000 | -1.2417 [-1.4117, -1.0600] | 0.0010 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 50 | 0.1349 | 0.4703 | -0.3354 [-0.4839, -0.1904] | 0.0002 | 0.0062 | ** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 50 | 0.0800 | 0.4400 | -0.3600 [-0.5000, -0.2200] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 50 | 3.7583 | 4.3933 | -0.6350 [-0.8250, -0.4700] | 0.0002 | <0.0001 | *** |
 | rq1 | vi | claude_sonnet | two_tier vs presidio | top1_rank_hit | 50 | 0.0427 | 0.9600 | -0.9173 [-0.9776, -0.8412] | 0.0010 | <0.0001 | *** |
 | rq1 | vi | claude_sonnet | two_tier vs presidio | confident_reid | 50 | 0.0200 | 0.9600 | -0.9400 [-1.0000, -0.8600] | 0.0010 | <0.0001 | *** |
 | rq1 | vi | claude_sonnet | two_tier vs presidio | llm_judge_utility | 50 | 3.2947 | 4.1034 | -0.8087 [-0.9941, -0.6333] | 0.0010 | <0.0001 | *** |
@@ -22,6 +25,39 @@
 | rq1 | vi | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 50 | 0.0427 | 0.9800 | -0.9373 [-0.9805, -0.8754] | 0.0010 | <0.0001 | *** |
 | rq1 | vi | claude_sonnet | two_tier vs no_defense | confident_reid | 50 | 0.0200 | 0.9800 | -0.9600 [-1.0000, -0.9000] | 0.0010 | <0.0001 | *** |
 | rq1 | vi | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 50 | 3.2947 | 5.0000 | -1.7053 [-1.8633, -1.5427] | 0.0010 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 50 | 0.0427 | 0.3526 | -0.3099 [-0.4515, -0.1673] | 0.0002 | 0.2488 | n.s. |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 50 | 0.0200 | 0.3400 | -0.3200 [-0.4600, -0.1800] | 0.0002 | 0.0002 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 50 | 3.2947 | 4.1400 | -0.8453 [-1.0033, -0.6800] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | top1_rank_hit | 40 | 0.1169 | 0.1307 | -0.0138 [-0.0555, +0.0136] | 0.4836 | 0.2485 | n.s. |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | confident_reid | 40 | 0.0750 | 0.0750 | +0.0000 [-0.0750, +0.0750] | 1.0000 | 1.0000 | n.s. |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | llm_judge_utility | 40 | 3.7521 | 3.7979 | -0.0458 [-0.1959, +0.0958] | 0.5717 | 0.7217 | n.s. |
+| paux_shift | en | claude_sonnet | domain_skew vs matched_prior | top1_rank_hit | 40 | 0.0947 | 0.1307 | -0.0360 [-0.0939, -0.0025] | 0.0060 | 0.0298 | * |
+| paux_shift | en | claude_sonnet | domain_skew vs matched_prior | confident_reid | 40 | 0.0750 | 0.0750 | +0.0000 [-0.0750, +0.0750] | 1.0000 | 1.0000 | n.s. |
+| paux_shift | en | claude_sonnet | domain_skew vs matched_prior | llm_judge_utility | 40 | 3.6063 | 3.7979 | -0.1917 [-0.4500, +0.0292] | 0.0928 | 0.1780 | n.s. |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | top1_rank_hit | 40 | 0.1169 | 0.5253 | -0.4084 [-0.5743, -0.2407] | 0.0002 | 0.0043 | ** |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | confident_reid | 40 | 0.0750 | 0.5000 | -0.4250 [-0.6000, -0.2500] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | llm_judge_utility | 40 | 3.7521 | 4.3792 | -0.6271 [-0.7896, -0.4708] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | domain_skew vs privacy_prompt_ref | top1_rank_hit | 40 | 0.0947 | 0.5253 | -0.4306 [-0.5982, -0.2572] | 0.0002 | 0.0009 | *** |
+| paux_shift | en | claude_sonnet | domain_skew vs privacy_prompt_ref | confident_reid | 40 | 0.0750 | 0.5000 | -0.4250 [-0.6000, -0.2500] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | domain_skew vs privacy_prompt_ref | llm_judge_utility | 40 | 3.6063 | 4.3792 | -0.7729 [-0.9980, -0.5646] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | matched_prior vs privacy_prompt_ref | top1_rank_hit | 40 | 0.1307 | 0.5253 | -0.3946 [-0.5630, -0.2204] | 0.0002 | 0.0038 | ** |
+| paux_shift | en | claude_sonnet | matched_prior vs privacy_prompt_ref | confident_reid | 40 | 0.0750 | 0.5000 | -0.4250 [-0.6000, -0.2500] | 0.0002 | <0.0001 | *** |
+| paux_shift | en | claude_sonnet | matched_prior vs privacy_prompt_ref | llm_judge_utility | 40 | 3.7979 | 4.3792 | -0.5813 [-0.7688, -0.4125] | 0.0002 | <0.0001 | *** |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs matched_prior | top1_rank_hit | 40 | 0.0340 | 0.0485 | -0.0145 [-0.0729, +0.0226] | 0.6807 | 0.1877 | n.s. |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs matched_prior | confident_reid | 40 | 0.0000 | 0.0250 | -0.0250 [-0.0750, +0.0000] | 0.7165 | 0.3173 | n.s. |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs matched_prior | llm_judge_utility | 40 | 3.7441 | 3.3059 | +0.4383 [+0.2550, +0.6100] | 0.0002 | 0.0002 | *** |
+| paux_shift | vi | claude_sonnet | domain_skew vs matched_prior | top1_rank_hit | 40 | 0.0373 | 0.0485 | -0.0112 [-0.0725, +0.0265] | 0.7557 | 0.0596 | n.s. |
+| paux_shift | vi | claude_sonnet | domain_skew vs matched_prior | confident_reid | 40 | 0.0000 | 0.0250 | -0.0250 [-0.0750, +0.0000] | 0.7221 | 0.3173 | n.s. |
+| paux_shift | vi | claude_sonnet | domain_skew vs matched_prior | llm_judge_utility | 40 | 3.7925 | 3.3058 | +0.4866 [+0.2899, +0.6700] | 0.0002 | 0.0001 | *** |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | top1_rank_hit | 40 | 0.0340 | 0.3768 | -0.3427 [-0.4936, -0.1972] | 0.0002 | 0.1224 | n.s. |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | confident_reid | 40 | 0.0000 | 0.3750 | -0.3750 [-0.5250, -0.2250] | 0.0002 | 0.0001 | *** |
+| paux_shift | vi | claude_sonnet | dirichlet_drift vs privacy_prompt_ref | llm_judge_utility | 40 | 3.7441 | 4.1208 | -0.3767 [-0.5417, -0.2142] | 0.0002 | 0.0004 | *** |
+| paux_shift | vi | claude_sonnet | domain_skew vs privacy_prompt_ref | top1_rank_hit | 40 | 0.0373 | 0.3768 | -0.3395 [-0.4928, -0.1917] | 0.0002 | 0.1282 | n.s. |
+| paux_shift | vi | claude_sonnet | domain_skew vs privacy_prompt_ref | confident_reid | 40 | 0.0000 | 0.3750 | -0.3750 [-0.5250, -0.2250] | 0.0002 | 0.0001 | *** |
+| paux_shift | vi | claude_sonnet | domain_skew vs privacy_prompt_ref | llm_judge_utility | 40 | 3.7925 | 4.1208 | -0.3284 [-0.4942, -0.1700] | 0.0002 | 0.0009 | *** |
+| paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | top1_rank_hit | 40 | 0.0485 | 0.3768 | -0.3282 [-0.5006, -0.1577] | 0.0004 | 0.3415 | n.s. |
+| paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | confident_reid | 40 | 0.0250 | 0.3750 | -0.3500 [-0.5250, -0.1750] | 0.0002 | 0.0005 | *** |
+| paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | llm_judge_utility | 40 | 3.3059 | 4.1208 | -0.8150 [-0.9841, -0.6400] | 0.0002 | <0.0001 | *** |
 | rq2 | en | claude_sonnet | two_tier vs tier1_only | top1_rank_hit | 75 | 0.1099 | 0.4182 | -0.3083 [-0.4239, -0.1917] | 0.0010 | <0.0001 | *** |
 | rq2 | en | claude_sonnet | two_tier vs tier1_only | confident_reid | 75 | 0.0667 | 0.4000 | -0.3333 [-0.4533, -0.2133] | 0.0010 | <0.0001 | *** |
 | rq2 | en | claude_sonnet | two_tier vs tier1_only | llm_judge_utility | 75 | 3.8060 | 4.1811 | -0.3751 [-0.5087, -0.2518] | 0.0010 | <0.0001 | *** |
@@ -91,3 +127,5 @@
 | rq2 | tier2_only | vi | 75 | 0.1360 [0.0788, 0.2001] | 0.0800 [0.0267, 0.1467] | 0.1393 [0.0835, 0.2016] | 3.697 [3.566, 3.829] |
 | rq2 | two_tier | en | 75 | 0.1099 [0.0542, 0.1815] | 0.0667 [0.0133, 0.1333] | 0.1652 [0.1042, 0.2364] | 3.806 [3.675, 3.940] |
 | rq2 | two_tier | vi | 75 | 0.0371 [0.0199, 0.0682] | 0.0133 [0.0000, 0.0400] | 0.0342 [0.0187, 0.0626] | 3.128 [3.011, 3.254] |
+| rq1 | privacy_prompt | en | 50 | 0.4703 [0.3305, 0.6101] | 0.4400 [0.3000, 0.5800] | 0.4316 [0.3021, 0.5635] | 4.393 [4.260, 4.527] |
+| rq1 | privacy_prompt | vi | 50 | 0.3526 [0.2230, 0.4813] | 0.3400 [0.2200, 0.4605] | 0.4894 [0.3678, 0.6068] | 4.140 [4.027, 4.243] |
