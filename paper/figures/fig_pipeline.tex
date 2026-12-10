@@ -1,13 +1,12 @@
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[node distance=4.5mm]
-  \path[use as bounding box] (-3.6,0.55) rectangle (3.6,-5.15);
+\begin{tikzpicture}[node distance=3.8mm]
   \node[normal,text width=48mm] (q) at (0,0) {1. Incoming query + subject IDs};
   \node[count,text width=48mm,below=of q] (t1) {2. Tier 1 Gate ($n_{\mathrm{eff}}$) $\rightarrow$ Policy $\pi$};
   \node[normal,text width=48mm,below=of t1] (rag) {3. Coarsened RAG generation};
   \node[count,text width=48mm,below=of rag] (aud) {4. Tier 2 Auditor + Soft Ledger ($k_{\mathrm{eff}}$)};
-  \node[safe,text width=27mm] (rel) at (-1.85,-4.35) {Release draft /\\sanitized text};
-  \node[risk,text width=27mm] (fb) at (1.85,-4.35) {Rewrite ($\le 3$) or\\safe fallback};
+  \node[safe,text width=29mm,below=6.5mm of aud,xshift=-17.5mm] (rel) {Release draft /\\sanitized text};
+  \node[risk,text width=29mm,below=6.5mm of aud,xshift=17.5mm] (fb) {Rewrite ($\le 3$) or\\safe fallback};
   \begin{scope}[on background layer]
     \node[boundary,fit=(t1)(aud)] {};
   \end{scope}

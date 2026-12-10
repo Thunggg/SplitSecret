@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  11 DEC 2026 00:10
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  11 DEC 2026 00:24
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1792,12 +1792,12 @@ Package rerunfilecheck Info: File `main.out' has not changed.
  ) 
 Here is how much of TeX's memory you used:
  38383 strings out of 467871
- 865049 string characters out of 5418860
+ 865022 string characters out of 5418860
  1453288 words of memory out of 5000000
- 65992 multiletter control sequences out of 15000+600000
- 722446 words of font info for 416 fonts, out of 8000000 for 9000
+ 65989 multiletter control sequences out of 15000+600000
+ 722576 words of font info for 418 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,12n,94p,2113b,941s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,12n,94p,2113b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
 nconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiK
@@ -1827,7 +1827,7 @@ utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn
 /utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/
 utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwv
 n/utmri8v.pfb>
-Output written on main.pdf (14 pages, 592971 bytes).
+Output written on main.pdf (14 pages, 592984 bytes).
 PDF statistics:
  846 PDF objects out of 1000 (max. 8388607)
  101 named destinations out of 1000 (max. 500000)

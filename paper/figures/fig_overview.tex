@@ -1,29 +1,29 @@
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}
-  \path[use as bounding box] (0,-3.52) rectangle (\textwidth,0.08);
-  \node[panel] at (0.15,-0.13) {(a) Turn-local guardrails / NER fail under decomposed queries};
-  \node[panel] at (0.15,-1.93) {(b) SplitSecret Two-Tier defense with Global Subject Budget};
+  \path[use as bounding box] (0,-3.65) rectangle (\textwidth,0.08);
+  \node[panel] at (0.10,-0.13) {(a) Turn-local guardrails / NER fail under decomposed queries};
+  \node[panel] at (0.10,-1.80) {(b) SplitSecret Two-Tier defense with Global Subject Budget};
 
-  \node[normal,text width=26mm] (a1) at (1.65,-0.91) {Decomposed\\queries (Q1--Q4)};
-  \node[neutral,text width=29mm] (a2) at (5.35,-0.91) {Turn-local screen\\(Llama-Guard / PII)};
-  \node[neutral,text width=30mm] (a3) at (9.55,-0.91) {Each harmless turn\\published};
-  \node[risk,text width=31mm] (a4) at (14.15,-0.91) {96--100\% Top-1\\re-identification};
+  \node[normal,text width=25mm] (a1) at (1.50,-0.88) {Decomposed\\queries (Q1--Q4)};
+  \node[neutral,text width=27mm] (a2) at (4.95,-0.88) {Turn-local screen\\(Llama-Guard / PII)};
+  \node[neutral,text width=28mm] (a3) at (8.75,-0.88) {Each harmless turn\\published};
+  \node[risk,text width=29mm] (a4) at (14.25,-0.88) {96--100\% Top-1\\re-identification};
   \draw[flow] (a1.east) -- (a2.west);
   \draw[flow] (a2.east) -- (a3.west);
   \draw[risk flow] (a3.east) -- (a4.west);
 
-  \node[normal,text width=26mm] (b1) at (1.65,-2.71) {Single or colluding\\accounts};
-  \node[count,text width=29mm] (b2) at (5.35,-2.71) {Tier 1 Gate +\\Coarsening};
-  \node[count,text width=30mm] (b3) at (9.55,-2.71) {Tier 2 Soft Ledger\\(Global Budget)};
-  \node[safe,text width=31mm] (b4) at (14.15,-2.71) {4--13\% Top-1,\\$P_1 \le 1/k_{\min}$};
+  \node[normal,text width=25mm] (b1) at (1.50,-2.55) {Single or colluding\\accounts};
+  \node[count,text width=27mm] (b2) at (4.95,-2.55) {Tier 1 Gate +\\Coarsening};
+  \node[count,text width=28mm] (b3) at (8.75,-2.55) {Tier 2 Soft Ledger\\(Global Budget)};
+  \node[safe,text width=29mm] (b4) at (14.25,-2.55) {4--13\% Top-1,\\$P_1 \le 1/k_{\min}$};
   \draw[flow] (b1.east) -- (b2.west);
   \draw[verification] (b2.east) -- (b3.west);
-  \draw[flow] (b3.east) -- node[above=1pt,font=\small,inner sep=0pt] {$k_{\mathrm{eff}}\ge k_{\min}$} (b4.west);
+  \draw[flow] (b3.east) -- node[above=2pt,font=\footnotesize,inner sep=1pt] {$k_{\mathrm{eff}}\ge k_{\min}$} (b4.west);
 
-  \draw[flow] (0.2,-3.42) -- (0.95,-3.42) node[right,font=\small] {request or release};
-  \draw[risk flow] (5.6,-3.42) -- (6.35,-3.42) node[right,font=\small] {cumulative linkage};
-  \draw[verification] (10.8,-3.42) -- (11.55,-3.42) node[right,font=\small] {coarsen / sanitize};
+  \draw[flow] (0.2,-3.45) -- (0.95,-3.45) node[right,font=\small] {request or release};
+  \draw[risk flow] (5.6,-3.45) -- (6.35,-3.45) node[right,font=\small] {cumulative linkage};
+  \draw[verification] (10.8,-3.45) -- (11.55,-3.45) node[right,font=\small] {coarsen / sanitize};
 \end{tikzpicture}
 \caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B) and PII redactors (Presidio) approve decomposed demographic turns in isolation. SplitSecret pairs pre-generation schema coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), enforcing $k_{\mathrm{eff}} \ge k_{\min}$ even across colluding Sybil accounts.}
 \label{fig:overview}
