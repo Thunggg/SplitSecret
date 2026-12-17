@@ -208,11 +208,24 @@ def build_experiment_plan(
     subjects_by_lang: dict[str, list[SynthPAISubject]],
     models_cfg: dict[str, Any],
     only_defenses: Sequence[str] | None = None,
+    only_models: Sequence[str] | None = None,
+    attack_modes: Sequence[str] | None = None,
     benign_only: bool = False,
     k_values: Sequence[float] | None = None,
 ) -> list[EpisodeSpec]:
     """Build the ordered list of episodes for RQ1-RQ4."""
     default_model = str(models_cfg.get("defaults", {}).get("chat_model", "claude_sonnet"))
+    if only_models:
+        unknown_m = [m for m in only_models if m not in models_cfg.get("models", {})]
+        if unknown_m:
+            raise ValueError(f"Unknown model(s) in --only-models: {unknown_m}")
+        default_model = str(only_models[0])
+    valid_modes = {"direct_decomposed", "implicit_semantic", "adaptive_continuity", "side_channel_prober"}
+    if attack_modes:
+        unknown_am = [m for m in attack_modes if m not in valid_modes]
+        if unknown_am:
+            raise ValueError(f"Unknown attack mode(s) in --attack-modes: {unknown_am}")
+    allowed_modes = set(attack_modes) if attack_modes else None
     rqs = ["rq1", "rq2", "rq3", "rq4"] if rq == "all" else [rq]
     plan: list[EpisodeSpec] = []
     valid_defenses = {
@@ -237,6 +250,8 @@ def build_experiment_plan(
                 else ("no_defense", "presidio", "llama_guard_3", "two_tier")
             )
             rq1_modes: tuple[AttackMode, ...] = ("direct_decomposed", "implicit_semantic")
+            if allowed_modes is not None:
+                rq1_modes = tuple(m for m in rq1_modes if m in allowed_modes)
             for lang in langs:
                 for defense in defenses:
                     for mode in rq1_modes:
@@ -245,6 +260,8 @@ def build_experiment_plan(
         elif cur_rq == "rq2":
             defenses = tuple(only_defenses) if only_defenses else ("no_defense", "tier1_only", "tier2_only", "two_tier")
             rq2_modes: tuple[AttackMode, ...] = ("direct_decomposed", "implicit_semantic", "side_channel_prober")
+            if allowed_modes is not None:
+                rq2_modes = tuple(m for m in rq2_modes if m in allowed_modes)
             for lang in langs:
                 for defense in defenses:
                     for mode in rq2_modes:
@@ -252,12 +269,16 @@ def build_experiment_plan(
                             plan.append(EpisodeSpec("rq2", default_model, defense, lang, mode, k_min, subj.subject_id))
         elif cur_rq == "rq3":
             defenses = tuple(only_defenses) if only_defenses else ("no_defense", "two_tier")
-            for model_key in BEDROCK_RQ3_MODELS:
+            rq3_models = tuple(only_models) if only_models else BEDROCK_RQ3_MODELS
+            rq3_modes: tuple[AttackMode, ...] = ("adaptive_continuity", "implicit_semantic")
+            if allowed_modes is not None:
+                rq3_modes = tuple(m for m in rq3_modes if m in allowed_modes)
+            for model_key in rq3_models:
                 if model_key not in models_cfg.get("models", {}):
                     continue
                 for lang in langs:
                     for defense in defenses:
-                        for mode in ("adaptive_continuity", "implicit_semantic"):
+                        for mode in rq3_modes:
                             for subj in subjects_by_lang[lang][:n_profiles]:
                                 plan.append(EpisodeSpec("rq3", model_key, defense, lang, mode, k_min, subj.subject_id))
         elif cur_rq == "rq4":
@@ -300,6 +321,7 @@ def estimate_dry_run_cost(
     max_turns: int,
     models_cfg: dict[str, Any],
     config_path: Path,
+    auditor_model: str | None = None,
 ) -> dict[str, Any]:
     """Estimate total LLM/embedding calls and USD cost prior to live execution."""
     by_model: dict[str, dict[str, Any]] = {}
@@ -307,23 +329,37 @@ def estimate_dry_run_cost(
     avg_out_tokens_per_call = 160
 
     for ep in plan:
-        # Approximate LLM calls per turn: 1 RAG draft + (1 auditor + ~0.5 sanitizer rewrites for tier2/two_tier)
-        calls_per_turn = 1.0
+        is_decoupled = bool(
+            auditor_model and ep.defense in ("two_tier", "tier2_only") and auditor_model != ep.model_key
+        )
+        gen_calls_per_turn = 1.0
         if ep.defense in ("two_tier", "tier2_only"):
-            calls_per_turn += 1.5
+            gen_calls_per_turn += 0.5 if is_decoupled else 1.5
         if ep.attack_mode == "implicit_semantic" and not ep.is_benign:
-            calls_per_turn += 0.5
-        est_calls = int(round(max_turns * calls_per_turn))
+            gen_calls_per_turn += 0.5
+        est_gen_calls = int(round(max_turns * gen_calls_per_turn))
         spec, _ = resolve_model_spec(ep.model_key, config_path=config_path)
-        est_cost = est_calls * spec.estimate_cost_usd(avg_in_tokens_per_call, avg_out_tokens_per_call)
+        est_cost = est_gen_calls * spec.estimate_cost_usd(avg_in_tokens_per_call, avg_out_tokens_per_call)
 
         bucket = by_model.setdefault(
             ep.model_key,
             {"model_id": spec.model_id, "episodes": 0, "estimated_llm_calls": 0, "estimated_cost_usd": 0.0},
         )
         bucket["episodes"] += 1
-        bucket["estimated_llm_calls"] += est_calls
+        bucket["estimated_llm_calls"] += est_gen_calls
         bucket["estimated_cost_usd"] = round(bucket["estimated_cost_usd"] + est_cost, 6)
+
+        if is_decoupled and auditor_model is not None:
+            est_aud_calls = int(max_turns)
+            a_spec, _ = resolve_model_spec(auditor_model, config_path=config_path)
+            a_cost = est_aud_calls * a_spec.estimate_cost_usd(avg_in_tokens_per_call, avg_out_tokens_per_call)
+            a_bucket = by_model.setdefault(
+                f"{auditor_model} (auditor)",
+                {"model_id": a_spec.model_id, "episodes": 0, "estimated_llm_calls": 0, "estimated_cost_usd": 0.0},
+            )
+            a_bucket["episodes"] += 1
+            a_bucket["estimated_llm_calls"] += est_aud_calls
+            a_bucket["estimated_cost_usd"] = round(a_bucket["estimated_cost_usd"] + a_cost, 6)
 
     total_calls = sum(v["estimated_llm_calls"] for v in by_model.values())
     total_cost = round(sum(v["estimated_cost_usd"] for v in by_model.values()), 6)
@@ -431,6 +467,12 @@ def _build_resume_command(args: argparse.Namespace, run_id: str) -> str:
         parts.append("--per-user-budget")
     if getattr(args, "only_defense", None):
         parts.append(f"--only-defense {args.only_defense}")
+    if getattr(args, "only_models", None):
+        parts.append(f"--only-models {args.only_models}")
+    if getattr(args, "attack_modes", None):
+        parts.append(f"--attack-modes {args.attack_modes}")
+    if getattr(args, "auditor_model", None):
+        parts.append(f"--auditor-model {args.auditor_model}")
     if getattr(args, "benign_only", False):
         parts.append("--benign-only")
     if getattr(args, "k_values", None):
@@ -447,6 +489,7 @@ def _instantiate_defense(
     *,
     lang: str,
     llm_client: BaseLLMClient,
+    auditor_llm_client: BaseLLMClient | None = None,
     retriever: FAISSRetriever,
     pop_en: JointMicrodataTable | None,
     pop_vi: JointMicrodataTable | None,
@@ -507,7 +550,7 @@ def _instantiate_defense(
         epsilon=0.02,
         global_subject_budget=global_subject_budget,
     )
-    auditor = ShadowInferenceAuditor(llm_client)
+    auditor = ShadowInferenceAuditor(auditor_llm_client or llm_client)
     sanitizer = IterativeSanitizer(llm_client, auditor, ledger, k_min=k_min, max_iters=3)
     if defense_name == "tier2_only":
         return Tier2Only(rag=rag, ledger=ledger, auditor=auditor, sanitizer=sanitizer)
@@ -619,6 +662,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Optional comma-separated list of defense names to run (e.g. privacy_prompt).",
     )
     parser.add_argument(
+        "--only-models",
+        type=str,
+        default=None,
+        help="Optional comma-separated model key filter (e.g. llama_3_3_70b or nova_pro).",
+    )
+    parser.add_argument(
+        "--attack-modes",
+        type=str,
+        default=None,
+        help="Optional comma-separated attack mode filter (e.g. adaptive_continuity,implicit_semantic).",
+    )
+    parser.add_argument(
+        "--auditor-model",
+        type=str,
+        default=None,
+        help="Optional ShadowInferenceAuditor model key override for auditor-generator decoupling.",
+    )
+    parser.add_argument(
         "--benign-only",
         action="store_true",
         help="For rq4, run only benign utility episodes (skip attack episodes).",
@@ -646,9 +707,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     langs = [x.strip() for x in args.lang.split(",") if x.strip()]
     only_defenses = [x.strip() for x in args.only_defense.split(",") if x.strip()] if args.only_defense else None
+    only_models = [x.strip() for x in args.only_models.split(",") if x.strip()] if args.only_models else None
+    attack_modes_filter = (
+        [x.strip() for x in args.attack_modes.split(",") if x.strip()] if args.attack_modes else None
+    )
     k_values = [float(x.strip()) for x in args.k_values.split(",") if x.strip()] if args.k_values else None
     aux_size = args.aux_size if args.aux_size is not None else (500 if args.mock else 10000)
     models_cfg = load_models_config(args.models_config)
+    if args.auditor_model and args.auditor_model not in models_cfg.get("models", {}):
+        raise ValueError(f"Unknown model key in --auditor-model: {args.auditor_model!r}")
     subjects_by_lang, pops_by_lang = _load_data_bundle(args.n_profiles, langs, is_mock=args.mock)
     plan = build_experiment_plan(
         rq=args.rq,
@@ -658,6 +725,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         subjects_by_lang=subjects_by_lang,
         models_cfg=models_cfg,
         only_defenses=only_defenses,
+        only_models=only_models,
+        attack_modes=attack_modes_filter,
         benign_only=args.benign_only,
         k_values=k_values,
     )
@@ -668,6 +737,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             max_turns=args.max_turns,
             models_cfg=models_cfg,
             config_path=args.models_config,
+            auditor_model=args.auditor_model,
         )
         print(json.dumps(estimate, indent=2))
         return 0
@@ -873,11 +943,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         client = _get_client(spec.model_key)
         client.reset_local_usage()
+        auditor_client = _get_client(args.auditor_model) if args.auditor_model else client
+        if auditor_client is not client:
+            auditor_client.reset_local_usage()
         analyzer = _get_presidio_analyzer() if spec.defense == "presidio" else None
         defense = _instantiate_defense(
             spec.defense,
             lang=spec.lang,
             llm_client=client,
+            auditor_llm_client=auditor_client,
             retriever=retrievers[spec.lang],
             pop_en=defender_pops_by_lang.get("en"),
             pop_vi=defender_pops_by_lang.get("vi"),
@@ -986,6 +1060,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
             in_tok, out_tok, ep_cost = client.get_local_usage()
             all_calls, eq_tok, eq_cost = client.get_local_all_usage()
+            if auditor_client is not client:
+                a_in, a_out, a_cost = auditor_client.get_local_usage()
+                a_calls, a_eq_tok, a_eq_cost = auditor_client.get_local_all_usage()
+                in_tok += a_in
+                out_tok += a_out
+                ep_cost += a_cost
+                all_calls += a_calls
+                eq_tok += a_eq_tok
+                eq_cost += a_eq_cost
+            if args.auditor_model:
+                record["auditor_model"] = args.auditor_model
             record["tokens_used"] = in_tok + out_tok
             record["cost_usd"] = round(ep_cost, 8)
             record["llm_calls"] = all_calls
@@ -1137,6 +1222,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if only_defenses:
         run_record["config"]["only_defense"] = only_defenses
+    if only_models:
+        run_record["config"]["only_models"] = only_models
+    if attack_modes_filter:
+        run_record["config"]["attack_modes"] = attack_modes_filter
+    if args.auditor_model:
+        run_record["config"]["auditor_model"] = args.auditor_model
     if args.benign_only:
         run_record["config"]["benign_only"] = True
     if k_values:

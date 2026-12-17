@@ -1261,5 +1261,99 @@ def test_human_eval_prepare_and_analyze_blind_pipeline(tmp_path: Path) -> None:
     assert len(key["items"]) == 12
 
 
+def test_auditor_model_decoupling_and_filters(tmp_path: Path) -> None:
+    """Verify --auditor-model decouples ShadowInferenceAuditor from generator/rewriter and tracks usage."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments
+
+    from splitsecret.data.microdata import JointMicrodataTable
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    # 1. Direct _instantiate_defense wiring check: auditor vs generator/sanitizer clients
+    trace_p = tmp_path / "trace.jsonl"
+    gen_llm = run_e2e_experiments._make_mock_llm(
+        "llama_3_3_70b",
+        config_path=ROOT / "configs" / "models.yaml",
+        trace_path=trace_p,
+        cache_dir=tmp_path / "cache",
+    )
+    aud_llm = run_e2e_experiments._make_mock_llm(
+        "claude_sonnet",
+        config_path=ROOT / "configs" / "models.yaml",
+        trace_path=trace_p,
+        cache_dir=tmp_path / "cache",
+    )
+    pop = run_e2e_experiments._build_synthetic_microdata(60)
+    assert isinstance(pop, JointMicrodataTable)
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    ret.add_subjects(run_e2e_experiments._build_synthetic_fallback_subjects(2))
+    pipe = run_e2e_experiments._instantiate_defense(
+        "two_tier",
+        lang="en",
+        llm_client=gen_llm,
+        auditor_llm_client=aud_llm,
+        retriever=ret,
+        pop_en=pop,
+        pop_vi=None,
+        k_min=5.0,
+        guard_backend="mock",
+        db_path=":memory:",
+    )
+    assert pipe.sanitizer.auditor.llm_client.spec.key == "claude_sonnet"  # type: ignore[attr-defined]
+    assert pipe.sanitizer.llm_client.spec.key == "llama_3_3_70b"  # type: ignore[attr-defined]
+    pipe.ledger.close()
+
+    # 2. End-to-end --mock run with --only-models, --attack-modes, --auditor-model, --workers 2
+    assert (
+        run_e2e_experiments.main(
+            [
+                "--rq",
+                "rq3",
+                "--mock",
+                "--n-profiles",
+                "2",
+                "--lang",
+                "en",
+                "--max-turns",
+                "2",
+                "--only-defense",
+                "two_tier",
+                "--only-models",
+                "llama_3_3_70b",
+                "--attack-modes",
+                "adaptive_continuity",
+                "--auditor-model",
+                "claude_sonnet",
+                "--workers",
+                "2",
+                "--skip-judge",
+                "--output-root",
+                str(tmp_path),
+                "--run-id",
+                "decoupled_mock",
+            ]
+        )
+        == 0
+    )
+    ep_lines = (tmp_path / "decoupled_mock" / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(ep_lines) == 2
+    for ln in ep_lines:
+        row = json.loads(ln)
+        assert row["model"] == "llama_3_3_70b"
+        assert row["auditor_model"] == "claude_sonnet"
+        assert row["attack_mode"] == "adaptive_continuity"
+        assert row["llm_calls"] >= 4
+    rec = json.loads((tmp_path / "decoupled_mock" / "run_record.json").read_text(encoding="utf-8"))
+    assert rec["config"]["auditor_model"] == "claude_sonnet"
+    assert rec["config"]["only_models"] == ["llama_3_3_70b"]
+    assert rec["config"]["attack_modes"] == ["adaptive_continuity"]
+    assert set(rec["api_models"]) == {"claude_sonnet", "llama_3_3_70b"}
+
+
+
 
 

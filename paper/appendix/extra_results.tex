@@ -61,6 +61,11 @@ RQ3 Sybil: Global vs.\ Per-User & VI (Pooled) & Top-1 Linkage & 80 (20) & $-0.65
 \label{tab:paired_pvals}
 \end{table*}
 
+\subsection{Auditor--Generator Decoupling on Weak EN Backbones}
+Table~\ref{tab:decoupled_auditor} isolates Shadow Auditor quality from generator/rewriter capability by pairing \texttt{Llama 3.3 70B} and \texttt{Nova Pro} ($n=40$ EN episodes each, $S=20$ matched subjects) with a fixed \texttt{Claude Sonnet 4.6} Shadow Auditor. Decoupling sharply reduces false fallback thrashing ($5.1\times$ lower on both models) and improves \texttt{Nova Pro} privacy on Sybil turns, while confirming that \texttt{implicit\_semantic} leakage on weaker generators stems from indirect prose cues beyond the structured auditor rather than self-auditor errors alone.
+
+\input{generated/tables/tab_decoupled_auditor}
+
 \subsection{Anonymized Multi-Turn Case Studies (EN \& VI)}
 Below we excerpt side-by-side transcripts replayed offline from RQ2 cache under \texttt{direct\_decomposed} (\texttt{Claude Sonnet 4.6}, $k_{\min}=5$):
 

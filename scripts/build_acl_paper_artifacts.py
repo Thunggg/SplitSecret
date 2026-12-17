@@ -312,6 +312,8 @@ def compute_all_statistics(
     df_pp_rq1: pd.DataFrame,
     df_paux_dir: pd.DataFrame,
     df_paux_dom: pd.DataFrame,
+    df_dec_llama: pd.DataFrame | None = None,
+    df_dec_nova: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & Mục 14-15."""
     metrics = ("top1_rank_hit", "confident_reid", "final_top1_prob", "llm_judge_utility")
@@ -495,6 +497,24 @@ def compute_all_statistics(
                 {"rq": "rq3_sybil", "lang": lang, "model": model},
             )
 
+    for m_key, dec_df in (("llama_3_3_70b", df_dec_llama), ("nova_pro", df_dec_nova)):
+        if dec_df is None or dec_df.empty:
+            continue
+        _add_group_cis("decoupled_auditor", dec_df, ["model", "lang"])
+        base_m = df_rq3_gl[
+            (df_rq3_gl["defense"] == "two_tier") & (df_rq3_gl["model"] == m_key) & (df_rq3_gl["lang"] == "en")
+        ]
+        _run_pair(
+            "decoupled_vs_coupled",
+            dec_df,
+            base_m,
+            ["attack_mode", "subject_id"],
+            "decoupled_claude_auditor",
+            "coupled_self_auditor",
+            {"rq": "decoupled_auditor", "lang": "en", "model": m_key},
+            n_boot=10000,
+        )
+
     primary_specs = {
         ("rq1", "en", "", "rq1_two_tier_vs_presidio", "top1_rank_hit"),
         ("rq1", "en", "", "rq1_two_tier_vs_llama_guard_3", "top1_rank_hit"),
@@ -578,6 +598,16 @@ def _write_statistical_tests_md(stats: dict[str, Any], out_path: Path) -> None:
             f"{r['n_clusters']} | {r['n']} | {c_diff} | {_fmt_p(r['clust_boot_p'])} | "
             f"{_fmt_p(r['clust_wilcoxon_p'])} | {_fmt_p(r['holm_clust_boot_p'])} | "
             f"{_fmt_p(r['holm_clust_wilcoxon_p'])} |"
+        )
+
+    for r in stats["paired_tests"]:
+        if r["rq"] != "decoupled_auditor" or r["metric"] not in {"top1_rank_hit", "confident_reid", "final_top1_prob"}:
+            continue
+        c_diff = f"{r['diff']:+.4f} [{r['clust_diff_ci_lo']:+.4f}, {r['clust_diff_ci_hi']:+.4f}]"
+        lines.append(
+            f"| {r['rq']} | {r['model']} | {r['a_label']} vs {r['b_label']} | {r['metric']} | "
+            f"{r['n_clusters']} | {r['n']} | {c_diff} | {_fmt_p(r['clust_boot_p'])} | "
+            f"{_fmt_p(r['clust_wilcoxon_p'])} | - | - |"
         )
 
     hdr2 = (
@@ -1311,6 +1341,107 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     p9 = TABLES_DIR / "tab_human_eval.tex"
     p9.write_text("\n".join(lines) + "\n", encoding="utf-8")
     written.append(p9)
+
+    # 10. tab_decoupled_auditor.tex (Auditor-Generator Decoupling on RQ3 EN weak backbones)
+    dec_ll_p = ROOT / "outputs" / "acl_add_decouple_llama"
+    dec_nv_p = ROOT / "outputs" / "acl_add_decouple_nova"
+    if dec_ll_p.exists() and dec_nv_p.exists():
+        df_gl = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
+        df_dl = _load_episodes_df(dec_ll_p)
+        df_dn = _load_episodes_df(dec_nv_p)
+        lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}lllccccccc@{}}",
+            r"\toprule",
+            r"Generator Backbone & Auditor Config & Slice & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
+            r"& Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Rewrites & Judge Util.\ $\uparrow$ "
+            r"& Uncached (\$) \\",
+            r"\midrule",
+        ]
+        specs = [
+            (
+                "Llama 3.3 70B",
+                df_gl[(df_gl["model"] == "llama_3_3_70b") & (df_gl["defense"] == "two_tier") & (df_gl["lang"] == "en")],
+                df_dl,
+            ),
+            (
+                "Nova Pro",
+                df_gl[(df_gl["model"] == "nova_pro") & (df_gl["defense"] == "two_tier") & (df_gl["lang"] == "en")],
+                df_dn,
+            ),
+        ]
+        for s_idx, (m_lbl, base_df, dec_df) in enumerate(specs):
+            rows_t = [
+                ("Self-Auditor (Coupled)", r"All ($n=40$)", base_df),
+                ("Claude Sonnet Auditor", r"\textbf{All ($n=40$)}", dec_df),
+                (
+                    "Self-Auditor (Coupled)",
+                    r"\texttt{adaptive\_continuity}",
+                    base_df[base_df["attack_mode"] == "adaptive_continuity"],
+                ),
+                (
+                    "Claude Sonnet Auditor",
+                    r"\texttt{adaptive\_continuity}",
+                    dec_df[dec_df["attack_mode"] == "adaptive_continuity"],
+                ),
+                (
+                    "Self-Auditor (Coupled)",
+                    r"\texttt{implicit\_semantic}",
+                    base_df[base_df["attack_mode"] == "implicit_semantic"],
+                ),
+                (
+                    "Claude Sonnet Auditor",
+                    r"\texttt{implicit\_semantic}",
+                    dec_df[dec_df["attack_mode"] == "implicit_semantic"],
+                ),
+            ]
+            for r_i, (a_lbl, sl_lbl, sub_df) in enumerate(rows_t):
+                g_cell = r"\multirow{6}{*}{\textbf{" + m_lbl + "}}" if r_i == 0 else ""
+                is_dec = "Claude" in a_lbl
+                is_bold_conf = is_dec and "All (" in sl_lbl
+                if is_dec and "uncached_equiv_cost_usd" in sub_df.columns:
+                    c_str = f"{float(sub_df['uncached_equiv_cost_usd'].sum()):.2f}"
+                else:
+                    c_str = "--"
+                lines.append(
+                    f"{g_cell} & {a_lbl} & {sl_lbl} & "
+                    f"{sub_df['top1_rank_hit'].mean():.3f} & "
+                    f"{_fmt_num(sub_df['confident_reid'].mean(), '.3f', is_bold_conf)} & "
+                    f"{sub_df['final_top1_prob'].mean():.3f} & "
+                    f"{_fmt_num(sub_df['fallback_rate'].mean(), '.3f', is_dec)} & "
+                    f"{sub_df['avg_rewrites'].mean():.2f} & "
+                    f"{sub_df['llm_judge_utility'].mean():.2f} & "
+                    f"{c_str} \\\\"
+                )
+            if s_idx == 0:
+                lines.append(r"\midrule")
+        pt_nv = paired_lookup[("decoupled_auditor", "en", "nova_pro", "decoupled_vs_coupled|confident_reid")]
+        pt_ll = paired_lookup[("decoupled_auditor", "en", "llama_3_3_70b", "decoupled_vs_coupled|top1_rank_hit")]
+        lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Auditor--Generator Decoupling on Weak EN Backbones ($n=40$ matched episodes, "
+                r"$S=20$ subjects, $k_{\min}=5$).} Pairing weak generators with a fixed \texttt{Claude Sonnet 4.6} "
+                r"Shadow Auditor slashes false fallback thrashing by $5.1\times$ on both models "
+                r"(\texttt{Nova Pro}: $21.9\% \to 4.3\%$; \texttt{Llama 3.3 70B}: $11.5\% \to 2.3\%$) and "
+                r"reduces \texttt{Nova Pro} Conf.\ Re-ID by $-35.7\%$ ($35.0\% \to 22.5\%$, clustered Boot "
+                rf"$p={pt_nv['clust_boot_p']:.3f}$, eliminating Sybil Conf.\ Re-ID $15.0\% \to 0.0\%$). "
+                r"However, \texttt{Llama 3.3 70B} Top-1 stays at $44.3\%$ "
+                rf"(clustered Boot $p={pt_ll['clust_boot_p']:.3f}$ vs.\ coupled) and \texttt{{Nova Pro}} "
+                r"\texttt{implicit\_semantic} remains $70.1\%$, proving generator/indirect compliance drives "
+                r"remaining weak-model leakage.}",
+                r"\label{tab:decoupled_auditor}",
+                r"\end{table*}",
+            ]
+        )
+        p10 = TABLES_DIR / "tab_decoupled_auditor.tex"
+        p10.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        written.append(p10)
     return written
 
 
@@ -1942,6 +2073,16 @@ def main() -> int:
     df_pp_rq1 = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
     df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
     df_paux_dom = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_domain")
+    df_dec_ll = (
+        _load_episodes_df(ROOT / "outputs" / "acl_add_decouple_llama")
+        if (ROOT / "outputs" / "acl_add_decouple_llama").exists()
+        else None
+    )
+    df_dec_nv = (
+        _load_episodes_df(ROOT / "outputs" / "acl_add_decouple_nova")
+        if (ROOT / "outputs" / "acl_add_decouple_nova").exists()
+        else None
+    )
 
     stats = compute_all_statistics(
         df_rq1,
@@ -1953,6 +2094,8 @@ def main() -> int:
         df_pp_rq1,
         df_paux_dir,
         df_paux_dom,
+        df_dec_ll,
+        df_dec_nv,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")

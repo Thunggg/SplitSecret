@@ -106,6 +106,12 @@
 | rq3_sybil | vi | nova_pro | global_budget vs per_user | top1_rank_hit | 20 | 0.0394 | 0.5481 | -0.5087 [-0.6902, -0.3157] | 0.0010 | 0.0002 | *** |
 | rq3_sybil | vi | nova_pro | global_budget vs per_user | confident_reid | 20 | 0.0000 | 0.4500 | -0.4500 [-0.6500, -0.2500] | 0.0010 | 0.0027 | ** |
 | rq3_sybil | vi | nova_pro | global_budget vs per_user | llm_judge_utility | 20 | 2.4583 | 4.0918 | -1.6335 [-1.8668, -1.3668] | 0.0010 | <0.0001 | *** |
+| decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 40 | 0.4427 | 0.3771 | +0.0656 [-0.0760, +0.2084] | 0.4018 | 0.5461 | n.s. |
+| decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 40 | 0.3250 | 0.3500 | -0.0250 [-0.1500, +0.1000] | 0.8441 | 0.7055 | n.s. |
+| decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | llm_judge_utility | 40 | 3.7475 | 3.9742 | -0.2267 [-0.4809, +0.0358] | 0.0884 | 0.1148 | n.s. |
+| decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 40 | 0.3873 | 0.4475 | -0.0602 [-0.2079, +0.0916] | 0.4354 | 0.1572 | n.s. |
+| decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 40 | 0.2250 | 0.3500 | -0.1250 [-0.3000, +0.0500] | 0.2114 | 0.1655 | n.s. |
+| decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | llm_judge_utility | 40 | 3.4000 | 3.3625 | +0.0375 [-0.1208, +0.2042] | 0.6493 | 0.5964 | n.s. |
 
 ## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Table 10 Primary Tests)
 
@@ -125,6 +131,12 @@
 | rq3_sybil | en | global_budget vs per_user | top1_rank_hit | 20 | 80 | -0.1462 [-0.2386, -0.0465] | 0.0044 | 0.0094 | 0.0120 | 0.0189 |
 | rq3_sybil | en | global_budget vs per_user | confident_reid | 20 | 80 | -0.1375 [-0.2500, -0.0250] | 0.0246 | 0.0397 | 0.0246 | 0.0397 |
 | rq3_sybil | vi | global_budget vs per_user | top1_rank_hit | 20 | 80 | -0.6574 [-0.7569, -0.5488] | 0.0002 | <0.0001 | 0.0028 | 0.0007 |
+| decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 20 | 40 | +0.0656 [-0.0795, +0.2188] | 0.4216 | 0.5349 | - | - |
+| decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 20 | 40 | -0.0250 [-0.1500, +0.1250] | 0.8423 | 0.7389 | - | - |
+| decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | final_top1_prob | 20 | 40 | +0.0156 [-0.0979, +0.1416] | 0.8185 | 0.8721 | - | - |
+| decoupled_auditor | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 20 | 40 | -0.0602 [-0.2065, +0.0890] | 0.4246 | 0.2574 | - | - |
+| decoupled_auditor | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 20 | 40 | -0.1250 [-0.2750, +0.0500] | 0.1958 | 0.1655 | - | - |
+| decoupled_auditor | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | final_top1_prob | 20 | 40 | -0.1272 [-0.2857, +0.0437] | 0.1344 | 0.1769 | - | - |
 
 ## 2. Group-Level 95% Bootstrap CIs (RQ1 & RQ2 Main Defenses)
 
