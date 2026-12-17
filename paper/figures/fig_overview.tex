@@ -25,6 +25,6 @@
   \draw[risk flow] (5.6,-3.45) -- (6.35,-3.45) node[right,font=\small] {cumulative linkage};
   \draw[verification] (10.8,-3.45) -- (11.55,-3.45) node[right,font=\small] {coarsen / sanitize};
 \end{tikzpicture}
-\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B) and PII redactors (Presidio) approve decomposed demographic turns in isolation. SplitSecret pairs pre-generation schema coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), enforcing $k_{\mathrm{eff}} \ge k_{\min}$ even across colluding Sybil accounts.}
+\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B) and PII redactors (Presidio) approve decomposed demographic turns in isolation. SplitSecret pairs pre-generation schema coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), achieving $4$--$13\%$ Top-1 on \texttt{Claude Sonnet 4.6} ($P_1 \le 1/k_{\min}$) even across colluding Sybil accounts.}
 \label{fig:overview}
 \end{figure*}

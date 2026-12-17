@@ -29,8 +29,8 @@ Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-
   \label{fig:rq2_cost}
 \end{figure*}
 
-\subsection{Paired Bootstrap and Wilcoxon Summary}
-Table~\ref{tab:paired_pvals} consolidates paired two-sided significance tests across RQ1 ($n=50$/lang), RQ2 ($n=75$/lang), and RQ3 Sybil Ablation ($n=80$/lang).
+\subsection{Subject-Clustered Paired Tests and Holm--Bonferroni Summary}
+Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=25$ unique subjects, $n=50$ episodes/lang), RQ2 ($S=25$, $n=75$/lang), and RQ3 Sybil Ablation ($S=20$, $n=80$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $14$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}).
 
 \begin{table*}[t]
 \centering
@@ -38,25 +38,26 @@ Table~\ref{tab:paired_pvals} consolidates paired two-sided significance tests ac
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lllcccc@{}}
 \toprule
-Comparison & Lang & Metric & $n$ & Diff [95\% Boot CI] & Boot $p$ & Wilcoxon $p$ \\
+Comparison & Lang & Metric & $n$ ($S$) & Diff [95\% Clust.\ CI] & Clust.\ Boot $p$ (Holm) & Clust.\ Wilc.\ $p$ (Holm) \\
 \midrule
-RQ1: Two-Tier vs.\ Presidio & EN & Top-1 Linkage & 50 & $-0.865$ [$-0.940, -0.780$] & 0.0010 & $<0.0001^{***}$ \\
-RQ1: Two-Tier vs.\ Guard-3 (8B) & EN & Top-1 Linkage & 50 & $-0.865$ [$-0.940, -0.780$] & 0.0010 & $<0.0001^{***}$ \\
-RQ1: Two-Tier vs.\ PrivacyPrompt & EN & Top-1 Linkage & 50 & $-0.335$ [$-0.484, -0.190$] & 0.0002 & $0.0062^{**}$ \\
-RQ1: Two-Tier vs.\ Presidio & VI & Top-1 Linkage & 50 & $-0.917$ [$-0.978, -0.841$] & 0.0010 & $<0.0001^{***}$ \\
-RQ1: Two-Tier vs.\ Guard-3 (8B) & VI & Top-1 Linkage & 50 & $-0.937$ [$-0.981, -0.875$] & 0.0010 & $<0.0001^{***}$ \\
-RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Top-1 Linkage & 50 & $-0.310$ [$-0.452, -0.167$] & 0.0002 & $0.2488$ (n.s.) \\
-RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Conf.\ Re-ID & 50 & $-0.320$ [$-0.460, -0.180$] & 0.0002 & $0.0002^{***}$ \\
-RQ2: Two-Tier vs.\ Tier 1 Only & EN & Top-1 Linkage & 75 & $-0.308$ [$-0.424, -0.192$] & 0.0010 & $<0.0001^{***}$ \\
-RQ2: Two-Tier vs.\ Tier 2 Only & EN & Top-1 Linkage & 75 & $-0.764$ [$-0.851, -0.668$] & 0.0010 & $<0.0001^{***}$ \\
-RQ2: Two-Tier vs.\ Tier 1 Only & VI & Top-1 Linkage & 75 & $-0.379$ [$-0.484, -0.281$] & 0.0010 & $<0.0001^{***}$ \\
-RQ2: Two-Tier vs.\ Tier 2 Only & VI & Top-1 Linkage & 75 & $-0.099$ [$-0.167, -0.033$] & 0.0020 & $<0.0001^{***}$ \\
-RQ3 Sybil: Global vs.\ Per-User & EN (Pooled) & Top-1 Linkage & 80 & $-0.146$ [$-0.247, -0.044$] & 0.0090 & $0.0008^{***}$ \\
-RQ3 Sybil: Global vs.\ Per-User & VI (Pooled) & Top-1 Linkage & 80 & $-0.657$ [$-0.747, -0.565$] & 0.0010 & $<0.0001^{***}$ \\
+RQ1: Two-Tier vs.\ Presidio & EN & Top-1 Linkage & 50 (25) & $-0.865$ [$-0.954, -0.753$] & 0.0002 (0.0028) & $<0.0001$ (0.0002)$^{***}$ \\
+RQ1: Two-Tier vs.\ Guard-3 (8B) & EN & Top-1 Linkage & 50 (25) & $-0.865$ [$-0.954, -0.753$] & 0.0002 (0.0028) & $<0.0001$ (0.0002)$^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & EN & Top-1 Linkage & 50 (25) & $-0.335$ [$-0.476, -0.191$] & 0.0002 (0.0028) & 0.0013 (0.0052)$^{**}$ \\
+RQ1: Two-Tier vs.\ Presidio & VI & Top-1 Linkage & 50 (25) & $-0.917$ [$-0.982, -0.821$] & 0.0002 (0.0028) & $<0.0001$ (0.0001)$^{***}$ \\
+RQ1: Two-Tier vs.\ Guard-3 (8B) & VI & Top-1 Linkage & 50 (25) & $-0.937$ [$-0.982, -0.877$] & 0.0002 (0.0028) & $<0.0001$ (0.0001)$^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Top-1 Linkage & 50 (25) & $-0.310$ [$-0.442, -0.176$] & 0.0002 (0.0028) & 0.0042 (0.0125)$^{*}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Conf.\ Re-ID & 50 (25) & $-0.320$ [$-0.460, -0.180$] & 0.0004 (0.0028) & 0.0007 (0.0034)$^{**}$ \\
+RQ2: Two-Tier vs.\ Tier 1 Only & EN & Top-1 Linkage & 75 (25) & $-0.308$ [$-0.462, -0.164$] & 0.0002 (0.0028) & 0.0004 (0.0024)$^{**}$ \\
+RQ2: Two-Tier vs.\ Tier 2 Only & EN & Top-1 Linkage & 75 (25) & $-0.764$ [$-0.842, -0.684$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ2: Two-Tier vs.\ Tier 1 Only & VI & Top-1 Linkage & 75 (25) & $-0.379$ [$-0.459, -0.310$] & 0.0002 (0.0028) & $<0.0001$ (0.0001)$^{***}$ \\
+RQ2: Two-Tier vs.\ Tier 2 Only & VI & Top-1 Linkage & 75 (25) & $-0.099$ [$-0.166, -0.034$] & 0.0040 (0.0120) & 0.0001 (0.0009)$^{***}$ \\
+RQ3 Sybil: Global vs.\ Per-User & EN (Pooled) & Top-1 Linkage & 80 (20) & $-0.146$ [$-0.239, -0.047$] & 0.0044 (0.0120) & 0.0094 (0.0189)$^{*}$ \\
+RQ3 Sybil: Global vs.\ Per-User & EN (Pooled) & Conf.\ Re-ID & 80 (20) & $-0.138$ [$-0.250, -0.025$] & 0.0246 (0.0246) & 0.0397 (0.0397)$^{*}$ \\
+RQ3 Sybil: Global vs.\ Per-User & VI (Pooled) & Top-1 Linkage & 80 (20) & $-0.657$ [$-0.757, -0.549$] & 0.0002 (0.0028) & $<0.0001$ (0.0007)$^{***}$ \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Summary of paired bootstrap and two-sided Wilcoxon signed-rank tests ($B=2{,}000$--$10{,}000$, \texttt{seed=42}).} Both bootstrap and Wilcoxon tests are shown for VI \texttt{PrivacyPrompt} Top-1 Linkage.}
+\caption{\textbf{Subject-clustered paired bootstrap and Wilcoxon signed-rank tests with Holm--Bonferroni adjustment ($B=10{,}000$, \texttt{seed=42}).} All $14$ primary contrasts remain significant after accounting for within-subject correlation ($S=20$--$25$ unique profiles) and multiple comparisons.}
 \label{tab:paired_pvals}
 \end{table*}
 

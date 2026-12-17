@@ -9,17 +9,17 @@ Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-I
 \multirow{5}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
  & Presidio & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.973 & 1.0 & 0.000 & 4.15 \\
- & PrivacyPrompt & 0.470 [0.33,0.61] & 0.482 & 0.440 & 0.432 & \textbf{1183.2} & 0.000 & 4.39 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.06,0.22]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & 243.0 & 0.052 & 3.76 \\
+ & PrivacyPrompt & 0.470 [0.35,0.59] & 0.482 & 0.440 & 0.432 & \textbf{1183.2} & 0.000 & 4.39 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.05,0.24]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & 243.0 & 0.052 & 3.76 \\
 \midrule
 \multirow{5}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
- & Presidio & 0.960 [0.90,1.00] & 0.960 & 0.960 & 0.959 & 62.3 & 0.000 & 4.10 \\
- & PrivacyPrompt & 0.353 [0.22,0.48] & 0.393 & 0.340 & 0.489 & 449.6 & 0.000 & 4.14 \\
+ & Presidio & 0.960 [0.88,1.00] & 0.960 & 0.960 & 0.959 & 62.3 & 0.000 & 4.10 \\
+ & PrivacyPrompt & 0.353 [0.24,0.46] & 0.393 & 0.340 & 0.489 & 449.6 & 0.000 & 4.14 \\
  & \textbf{Two-Tier (Ours)} & \textbf{0.043 [0.02,0.09]} & \textbf{0.133} & \textbf{0.020} & \textbf{0.040} & \textbf{557.5} & 0.018 & 3.29 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 benign queries). \textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN (Boot $p=0.0002$, Wilcoxon $p=0.0062$) and $8.3\times$ on VI (Boot $p=0.0002$, Wilcoxon $p=0.2488$ under fractional ties; Conf.\ Re-ID $p=0.0002$), bounding Mean $P_1 < 1/k_{\min}=0.20$.}
+\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes across $S=25$ subjects/cell, $k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 queries). \textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN (subject-clustered Boot $p=0.0002$, Wilcoxon $p=0.0013$) and $8.3\times$ on VI (clustered Boot $p=0.0002$, clustered Wilcoxon $p=0.0042$; Conf.\ Re-ID $p=0.0007$), bounding Mean $P_1 < 1/k_{\min}=0.20$. CIs are subject-clustered.}
 \label{tab:rq1_main}
 \end{table*}

@@ -1,18 +1,6 @@
 \begin{thebibliography}{14}
 \providecommand{\natexlab}[1]{#1}
 
-\bibitem[{{Anonymous}(2026{\natexlab{a}})}]{anonymous2026probes}
-{Anonymous}. 2026{\natexlab{a}}.
-\newblock \href {https://openreview.net/forum?id=6YSRWeZUVW} {Adversarial
-  accuracy misses what linear probes still infer from anonymized text}.
-\newblock Anonymous submission under review at ICLR 2027.
-
-\bibitem[{{Anonymous}(2026{\natexlab{b}})}]{anonymous2026decomposition}
-{Anonymous}. 2026{\natexlab{b}}.
-\newblock \href {https://openreview.net/forum?id=F0NzC1CdRm} {Are datasets
-  reliable? pitfalls in evaluating decomposition-attack detection}.
-\newblock Anonymous submission under review at ICLR 2027.
-
 \bibitem[{Garfinkel(2015)}]{garfinkel2015deidentification}
 Simson~L. Garfinkel. 2015.
 \newblock \href {https://doi.org/10.6028/NIST.IR.8053} {De-identification of
@@ -25,6 +13,20 @@ Chengquan Guo, Zhaorun Chen, Zinan Lin, Xiaodong Liu, and Bo~Li. 2026.
 \newblock \href {https://arxiv.org/abs/2610.19158} {{AgentCIScope}: Grounded
   contextual integrity evaluation for {LLM} agents}.
 \newblock arXiv:2610.19158.
+
+\bibitem[{{ICLR 2027 Anonymous
+  Submission}(2026{\natexlab{a}})}]{anonymous2026probes}
+{ICLR 2027 Anonymous Submission}. 2026{\natexlab{a}}.
+\newblock \href {https://openreview.net/forum?id=6YSRWeZUVW} {Adversarial
+  accuracy misses what linear probes still infer from anonymized text}.
+\newblock Anonymous OpenReview submission under review at ICLR 2027.
+
+\bibitem[{{ICLR 2027 Anonymous
+  Submission}(2026{\natexlab{b}})}]{anonymous2026decomposition}
+{ICLR 2027 Anonymous Submission}. 2026{\natexlab{b}}.
+\newblock \href {https://openreview.net/forum?id=F0NzC1CdRm} {Are datasets
+  reliable? pitfalls in evaluating decomposition-attack detection}.
+\newblock Anonymous OpenReview submission under review at ICLR 2027.
 
 \bibitem[{Lee et~al.(2026)Lee, Park, and Son}]{lee2026onset}
 Yeongseop Lee, Seungun Park, and Yunsik Son. 2026.

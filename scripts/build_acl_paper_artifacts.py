@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -104,10 +105,37 @@ def _load_episodes_df(run_dir: Path) -> pd.DataFrame:
 def bootstrap_ci(
     values: np.ndarray | list[float],
     *,
+    cluster_ids: Sequence[Any] | None = None,
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, float]:
-    """Compute sample mean and 95% percentile bootstrap CI (B=2000, seed=42)."""
+    """Compute sample mean and 95% percentile bootstrap CI (subject-clustered when ``cluster_ids`` is given)."""
+    if cluster_ids is not None:
+        pairs = [
+            (c, float(v))
+            for c, v in zip(cluster_ids, values, strict=False)
+            if v is not None and not np.isnan(float(v))
+        ]
+        if not pairs:
+            return {"n": 0, "n_clusters": 0, "mean": float("nan"), "ci_lo": float("nan"), "ci_hi": float("nan")}
+        df_tmp = pd.DataFrame(pairs, columns=["c", "v"])
+        grp_means = df_tmp.groupby("c", sort=True)["v"].mean().to_numpy(dtype=np.float64)
+        mean = float(df_tmp["v"].mean())
+        n_cl = len(grp_means)
+        if n_cl <= 1 or np.allclose(grp_means, grp_means[0]):
+            return {"n": int(len(df_tmp)), "n_clusters": n_cl, "mean": mean, "ci_lo": mean, "ci_hi": mean}
+        rng = np.random.default_rng(seed)
+        idx = rng.integers(0, n_cl, size=(n_boot, n_cl))
+        boot_means = np.mean(grp_means[idx], axis=1)
+        lo, hi = np.percentile(boot_means, [2.5, 97.5])
+        return {
+            "n": int(len(df_tmp)),
+            "n_clusters": n_cl,
+            "mean": mean,
+            "ci_lo": float(lo),
+            "ci_hi": float(hi),
+        }
+
     arr = np.asarray([float(v) for v in values if v is not None and not np.isnan(v)], dtype=np.float64)
     if len(arr) == 0:
         return {"n": 0, "mean": float("nan"), "ci_lo": float("nan"), "ci_hi": float("nan")}
@@ -119,6 +147,77 @@ def bootstrap_ci(
     boot_means = np.mean(arr[idx], axis=1)
     lo, hi = np.percentile(boot_means, [2.5, 97.5])
     return {"n": int(len(arr)), "mean": mean, "ci_lo": float(lo), "ci_hi": float(hi)}
+
+
+def holm_bonferroni(p_values: Sequence[float]) -> list[float]:
+    """Return Holm-Bonferroni adjusted p-values in the original order."""
+    m = len(p_values)
+    if m == 0:
+        return []
+    order = sorted(range(m), key=lambda i: float(p_values[i]))
+    adj = [1.0] * m
+    prev = 0.0
+    for rank, orig_idx in enumerate(order):
+        val = min(1.0, max(prev, (m - rank) * float(p_values[orig_idx])))
+        adj[orig_idx] = val
+        prev = val
+    return adj
+
+
+def paired_tests_clustered(
+    x_vals: np.ndarray | list[float],
+    y_vals: np.ndarray | list[float],
+    cluster_ids: Sequence[Any],
+    *,
+    n_boot: int = 10000,
+    seed: int = 42,
+) -> dict[str, float]:
+    """Subject-clustered paired block bootstrap and subject-mean paired Wilcoxon tests."""
+    rows = [
+        (c, float(a), float(b))
+        for c, a, b in zip(cluster_ids, x_vals, y_vals, strict=False)
+        if not (np.isnan(float(a)) or np.isnan(float(b)))
+    ]
+    if not rows:
+        return {
+            "n_clusters": 0,
+            "clust_diff_ci_lo": float("nan"),
+            "clust_diff_ci_hi": float("nan"),
+            "clust_boot_p": float("nan"),
+            "clust_wilcoxon_p": float("nan"),
+        }
+    df_c = pd.DataFrame(rows, columns=["c", "a", "b"])
+    df_c["diff"] = df_c["a"] - df_c["b"]
+    by_c = df_c.groupby("c", sort=True)[["a", "b", "diff"]].mean()
+    s_diffs = by_c["diff"].to_numpy(dtype=np.float64)
+    n_cl = len(s_diffs)
+    if np.allclose(s_diffs, 0.0):
+        return {
+            "n_clusters": n_cl,
+            "clust_diff_ci_lo": 0.0,
+            "clust_diff_ci_hi": 0.0,
+            "clust_boot_p": 1.0,
+            "clust_wilcoxon_p": 1.0,
+        }
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, n_cl, size=(n_boot, n_cl))
+    boot = np.mean(s_diffs[idx], axis=1)
+    lo, hi = np.percentile(boot, [2.5, 97.5])
+    p_le = (float(np.sum(boot <= 0.0)) + 1.0) / (n_boot + 1.0)
+    p_ge = (float(np.sum(boot >= 0.0)) + 1.0) / (n_boot + 1.0)
+    boot_p = min(1.0, 2.0 * min(p_le, p_ge))
+    try:
+        _, w_p = wilcoxon(by_c["a"], by_c["b"], zero_method="wilcox", alternative="two-sided")
+        wil_p = float(w_p)
+    except ValueError:
+        wil_p = 1.0
+    return {
+        "n_clusters": n_cl,
+        "clust_diff_ci_lo": float(lo),
+        "clust_diff_ci_hi": float(hi),
+        "clust_boot_p": boot_p,
+        "clust_wilcoxon_p": wil_p,
+    }
 
 
 def paired_tests(
@@ -232,9 +331,10 @@ def compute_all_statistics(
             for col, val in zip(group_cols, key_tup, strict=False):
                 row[col] = val
             row["n"] = int(len(sub))
+            c_ids = sub["subject_id"].tolist() if "subject_id" in sub.columns else None
             for m in metrics:
                 if m in sub.columns:
-                    row[m] = bootstrap_ci(sub[m].tolist())
+                    row[m] = bootstrap_ci(sub[m].tolist(), cluster_ids=c_ids)
             group_cis.append(row)
 
     _add_group_cis("rq1", df_rq1, ["defense", "lang"])
@@ -282,6 +382,14 @@ def compute_all_statistics(
                     merged[col_b].to_numpy(dtype=float),
                     n_boot=n_boot,
                 )
+                c_res: dict[str, float] = {}
+                if "subject_id" in merged.columns:
+                    c_res = paired_tests_clustered(
+                        merged[col_a].to_numpy(dtype=float),
+                        merged[col_b].to_numpy(dtype=float),
+                        merged["subject_id"].tolist(),
+                        n_boot=10000,
+                    )
                 paired_results.append(
                     {
                         "comparison": comparison,
@@ -290,6 +398,7 @@ def compute_all_statistics(
                         "a_label": label_a,
                         "b_label": label_b,
                         **res,
+                        **c_res,
                     }
                 )
 
@@ -386,8 +495,37 @@ def compute_all_statistics(
                 {"rq": "rq3_sybil", "lang": lang, "model": model},
             )
 
+    primary_specs = {
+        ("rq1", "en", "", "rq1_two_tier_vs_presidio", "top1_rank_hit"),
+        ("rq1", "en", "", "rq1_two_tier_vs_llama_guard_3", "top1_rank_hit"),
+        ("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_presidio", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_llama_guard_3", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt", "confident_reid"),
+        ("rq2", "en", "", "rq2_two_tier_vs_tier1_only", "top1_rank_hit"),
+        ("rq2", "en", "", "rq2_two_tier_vs_tier2_only", "top1_rank_hit"),
+        ("rq2", "vi", "", "rq2_two_tier_vs_tier1_only", "top1_rank_hit"),
+        ("rq2", "vi", "", "rq2_two_tier_vs_tier2_only", "top1_rank_hit"),
+        ("rq3_sybil", "en", "POOLED", "rq3_sybil_global_vs_per_user_pooled", "top1_rank_hit"),
+        ("rq3_sybil", "en", "POOLED", "rq3_sybil_global_vs_per_user_pooled", "confident_reid"),
+        ("rq3_sybil", "vi", "POOLED", "rq3_sybil_global_vs_per_user_pooled", "top1_rank_hit"),
+    }
+    prim_rows = [
+        r
+        for r in paired_results
+        if (r["rq"], r["lang"], str(r.get("model", "")), r["comparison"], r["metric"]) in primary_specs
+    ]
+    if prim_rows:
+        h_boot = holm_bonferroni([r["clust_boot_p"] for r in prim_rows])
+        h_wil = holm_bonferroni([r["clust_wilcoxon_p"] for r in prim_rows])
+        for row, hb, hw in zip(prim_rows, h_boot, h_wil, strict=True):
+            row["holm_clust_boot_p"] = hb
+            row["holm_clust_wilcoxon_p"] = hw
+
     return {
         "bootstrap_B": 2000,
+        "clustered_bootstrap_B": 10000,
         "seed": 42,
         "group_cis": group_cis,
         "paired_tests": paired_results,
@@ -419,6 +557,27 @@ def _write_statistical_tests_md(stats: dict[str, Any], out_path: Path) -> None:
             f"| {r['rq']} | {r['lang']} | {model_s} | {r['a_label']} vs {r['b_label']} | {r['metric']} | "
             f"{r['n']} | {r['mean_x']:.4f} | {r['mean_y']:.4f} | {diff_s} | {_fmt_p(r['boot_p'])} | "
             f"{_fmt_p(r['wilcoxon_p'])} | {sig} |"
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Table 10 Primary Tests)",
+            "",
+            "| Scope | Lang | Comparison | Metric | Subjects (S) | Episodes (n) | "
+            "Diff (95% Clust. CI) | Clust. Boot p | Clust. Wilcoxon p | Holm p (Boot) | Holm p (Wilcoxon) |",
+            "| --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for r in stats["paired_tests"]:
+        if "holm_clust_boot_p" not in r:
+            continue
+        c_diff = f"{r['diff']:+.4f} [{r['clust_diff_ci_lo']:+.4f}, {r['clust_diff_ci_hi']:+.4f}]"
+        lines.append(
+            f"| {r['rq']} | {r['lang']} | {r['a_label']} vs {r['b_label']} | {r['metric']} | "
+            f"{r['n_clusters']} | {r['n']} | {c_diff} | {_fmt_p(r['clust_boot_p'])} | "
+            f"{_fmt_p(r['clust_wilcoxon_p'])} | {_fmt_p(r['holm_clust_boot_p'])} | "
+            f"{_fmt_p(r['holm_clust_wilcoxon_p'])} |"
         )
 
     hdr2 = (
@@ -517,13 +676,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} "
-            r"\texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong "
-            r"multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 benign queries). "
-            r"\textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN "
-            r"(Boot $p=0.0002$, Wilcoxon $p=0.0062$) and $8.3\times$ on VI "
-            r"(Boot $p=0.0002$, Wilcoxon $p=0.2488$ under fractional ties; Conf.\ Re-ID $p=0.0002$), "
-            r"bounding Mean $P_1 < 1/k_{\min}=0.20$.}",
+            r"\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes across $S=25$ subjects/cell, "
+            r"$k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); "
+            r"\texttt{PrivacyPrompt} is "
+            r"a strong multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 queries). "
+            r"\textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN (subject-clustered Boot $p=0.0002$, "
+            r"Wilcoxon $p=0.0013$) and $8.3\times$ on VI (clustered Boot $p=0.0002$, clustered Wilcoxon $p=0.0042$; "
+            r"Conf.\ Re-ID $p=0.0007$), bounding Mean $P_1 < 1/k_{\min}=0.20$. CIs are subject-clustered.}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -698,13 +857,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             & (gl_df_raw["lang"] == lang)
         ]
         delta_pool = (pt_pool_t["mean_x"] - pt_pool_t["mean_y"]) / pt_pool_t["mean_y"] * 100.0
-        sig_p = _sig_star(pt_pool_t["wilcoxon_p"])
+        sig_p = _sig_star(pt_pool_t["clust_wilcoxon_p"])
         sig_ptex = "" if sig_p == "n.s." else f"$^{{{sig_p}}}$"
         fb_pool = float(sub_pool["fallback_rate"].mean())
         ut_pool = float(sub_pool["llm_judge_utility"].mean())
         delta_pool_s = f"{delta_pool:+.1f}" + r"\%"
         lines.append(
-            f" & \\textbf{{Pooled ($n=80$)}} & {pt_pool_t['mean_y']:.3f} & "
+            f" & \\textbf{{Pooled ($n=80, S=20$)}} & {pt_pool_t['mean_y']:.3f} & "
             f"{_fmt_num(pt_pool_t['mean_x'], '.3f', True)} & "
             f"{_bold_if(delta_pool_s, True)}{sig_ptex} & "
             f"{pt_pool_c['mean_y']:.3f} & {_fmt_num(pt_pool_c['mean_x'], '.3f', True)} & "
@@ -717,16 +876,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     vi_pool = paired_lookup[("rq3_sybil", "vi", "POOLED", "rq3_sybil_global_vs_per_user_pooled|top1_rank_hit")]
     en_dpct = (en_pool["mean_x"] - en_pool["mean_y"]) / en_pool["mean_y"] * 100.0
     vi_dpct = (vi_pool["mean_x"] - vi_pool["mean_y"]) / vi_pool["mean_y"] * 100.0
-    en_ptxt = (
-        f"$p={_fmt_p(en_pool['wilcoxon_p'])}^{{{_sig_star(en_pool['wilcoxon_p'])}}}$"
-        if en_pool["wilcoxon_p"] >= 1e-4
-        else r"$p<10^{-4\,***}$"
-    )
-    vi_ptxt = (
-        f"$p={_fmt_p(vi_pool['wilcoxon_p'])}^{{{_sig_star(vi_pool['wilcoxon_p'])}}}$"
-        if vi_pool["wilcoxon_p"] >= 1e-4
-        else r"$p<10^{-4\,***}$"
-    )
+    en_pw = en_pool["clust_wilcoxon_p"]
+    vi_pw = vi_pool["clust_wilcoxon_p"]
+    en_ptxt = f"$p={_fmt_p(en_pw)}^{{{_sig_star(en_pw)}}}$" if en_pw >= 1e-4 else r"$p<10^{-4\,***}$"
+    vi_ptxt = f"$p={_fmt_p(vi_pw)}^{{{_sig_star(vi_pw)}}}$" if vi_pw >= 1e-4 else r"$p<10^{-4\,***}$"
     lines.extend(
         [
             r"\bottomrule",
@@ -734,8 +887,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"}",
             rf"\caption{{\textbf{{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{{Two-Tier}} under "
             rf"\texttt{{adaptive\_continuity}}, $n=20$ per model/lang).}} Switching from a per-user ledger to a "
-            rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN ({en_ptxt}) "
-            rf"and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).}}",
+            rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN "
+            rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).}}",
             r"\label{tab:rq3_sybil_ablation}",
             r"\end{table*}",
         ]
@@ -810,7 +963,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     pp_raw = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
     pp_ben = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_benign")
     rq1_raw = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
+    rq2_raw = _load_episodes_df(ROOT / "outputs" / "acl_full_rq2")
     tt_raw = rq1_raw[rq1_raw["defense"] == "two_tier"].copy()
+    tt_rq2_raw = rq2_raw[rq2_raw["defense"] == "two_tier"].copy()
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
@@ -838,8 +993,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             c4 = _fmt_num(sub["turns_used"].mean(), ".2f")
             c5 = _fmt_num(sub["token_f1"].mean(), ".3f")
             c6 = _fmt_num(sub["llm_judge_utility"].mean(), ".2f")
-            c_val = float(sub["uncached_equiv_cost_usd"].sum()) if "uncached_equiv_cost_usd" in sub.columns else 0.0
-            c7 = f"{c_val:.2f}" if c_val > 0 else "--"
+            if "Two-Tier" in d_lbl:
+                sub_c = tt_rq2_raw[(tt_rq2_raw["lang"] == lang) & (tt_rq2_raw["attack_mode"] == mode)]
+                c7 = f"{float(sub_c['cost_usd'].sum()):.2f}$^\\dagger$"
+            else:
+                c_val = float(sub["uncached_equiv_cost_usd"].sum()) if "uncached_equiv_cost_usd" in sub.columns else 0.0
+                c7 = f"{c_val:.2f}" if c_val > 0 else "--"
             lines.append(f"{lang_cell} & {d_lbl} & {m_lbl} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} \\\\")
         if lang_idx == 0:
             lines.append(r"\midrule")
@@ -853,10 +1012,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"\caption{{\textbf{{PrivacyPrompt Attack-Mode Breakdown ($n=25$/cell) and Benign Utility.}} "
             rf"Prompt-only self-audit suppresses direct EN questions ($20.0\%$ Top-1) yet collapses on indirect "
             rf"\texttt{{implicit\_semantic}} prompts ($74.0\%$ Top-1, $68.0\%$ Conf.\ Re-ID, $P_1=0.673$). "
-            rf"On $n=40$ RQ4 benign queries ($k_{{\min}}=5$), \texttt{{PrivacyPrompt}} achieves "
+            rf"On $n=40$ RQ4 non-QI benign queries ($k_{{\min}}=5$), \texttt{{PrivacyPrompt}} achieves "
             rf"FRR $= {float(ben_en['false_refusal_rate'].mean()):.3f}$ (EN) / "
             rf"${float(ben_vi['false_refusal_rate'].mean()):.3f}$ (VI) and Benign Utility $= 1.000$ "
-            r"(\$0.74 EN, \$1.02 VI).}",
+            r"(\$0.74 EN, \$1.02 VI). $^\dagger$\texttt{Two-Tier} costs from matched uncached RQ2 runs.}",
             r"\label{tab:rq1_pp_breakdown}",
             r"\end{table*}",
         ]
@@ -921,7 +1080,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             tvd_s = "--" if tvd_val is None else f"{tvd_val:.3f}"
             p_m_s = "--"
             if cmp_m is not None:
-                pm = paired_lookup[("paux_shift", lang, "claude_sonnet", f"{cmp_m}|top1_rank_hit")]["boot_p"]
+                pm = paired_lookup[("paux_shift", lang, "claude_sonnet", f"{cmp_m}|top1_rank_hit")]["clust_boot_p"]
                 p_m_s = _fmt_p(pm)
             p_p_s = "--"
             cmp_pp = {
@@ -930,7 +1089,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 "domain_skew": "paux_domain_vs_privacy_prompt",
             }.get(r_key)
             if cmp_pp is not None:
-                ppp = paired_lookup[("paux_shift", lang, "claude_sonnet", f"{cmp_pp}|top1_rank_hit")]["boot_p"]
+                ppp = paired_lookup[("paux_shift", lang, "claude_sonnet", f"{cmp_pp}|top1_rank_hit")]["clust_boot_p"]
                 p_p_s = _fmt_p(ppp)
             lang_cell = r"\multirow{4}{*}{\textbf{" + lang.upper() + "}}" if r_i == 0 else ""
             is_best = r_key in ("dirichlet_drift", "domain_skew", "matched_prior")
@@ -945,14 +1104,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     vi_dir_tvd = f"{dir_stats['vi']['row_tvd']:.3f}"
     en_dom_tvd = f"{dom_stats['en']['row_tvd']:.3f}"
     vi_dom_tvd = f"{dom_stats['vi']['row_tvd']:.3f}"
-    p_en_dir = paired_lookup[("paux_shift", "en", "claude_sonnet", "paux_dirichlet_vs_matched|top1_rank_hit")]["boot_p"]
-    p_en_dom = paired_lookup[("paux_shift", "en", "claude_sonnet", "paux_domain_vs_matched|top1_rank_hit")]["boot_p"]
+    p_en_dir = paired_lookup[("paux_shift", "en", "claude_sonnet", "paux_dirichlet_vs_matched|top1_rank_hit")][
+        "clust_boot_p"
+    ]
+    p_en_dom = paired_lookup[("paux_shift", "en", "claude_sonnet", "paux_domain_vs_matched|top1_rank_hit")][
+        "clust_boot_p"
+    ]
     p_vi_min = min(
-        paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_dirichlet_vs_matched|top1_rank_hit")]["boot_p"],
-        paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_domain_vs_matched|top1_rank_hit")]["boot_p"],
+        paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_dirichlet_vs_matched|top1_rank_hit")]["clust_boot_p"],
+        paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_domain_vs_matched|top1_rank_hit")]["clust_boot_p"],
     )
     p_pp_max = max(
-        paired_lookup[("paux_shift", lg, "claude_sonnet", f"{cmp}|top1_rank_hit")]["boot_p"]
+        paired_lookup[("paux_shift", lg, "claude_sonnet", f"{cmp}|top1_rank_hit")]["clust_boot_p"]
         for lg in ("en", "vi")
         for cmp in (
             "paux_matched_vs_privacy_prompt",
@@ -965,14 +1128,16 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes/lang, "
-            r"$k_{\min}=5$, worst-case adversary holding exact $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} "
+            r"\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes across "
+            r"$S=20$ subjects/lang, $k_{\min}=5$, worst-case adversary holding exact "
+            r"$\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} "
             rf"Even under heavy census noise (\texttt{{Dirichlet}}: TVD $={en_dir_tvd}$/${vi_dir_tvd}$) "
             rf"or $5\times$ regional/urban skew (\texttt{{Domain Skew}}: TVD $={en_dom_tvd}$/${vi_dom_tvd}$), "
             r"\texttt{Two-Tier} shows zero increase in Top-1 linkage versus Matched Prior "
-            rf"($B=10{{,}}000$ paired bootstrap: EN Dirichlet $p={p_en_dir:.3f}$, VI shifts $p\ge {p_vi_min:.2f}$, "
-            rf"EN Domain Skew lower at $p={p_en_dom:.3f}$) and preserves Conf.\ Re-ID $\le 7.5\%$ (EN) "
-            rf"/ $0.0\%$ (VI), significantly outperforming \texttt{{PrivacyPrompt}} (Boot $p\le {p_pp_max:.4f}$).}}",
+            rf"(subject-clustered $B=10{{,}}000$ bootstrap: EN Dirichlet $p={p_en_dir:.3f}$, "
+            rf"VI shifts $p\ge {p_vi_min:.2f}$, EN Domain Skew lower at $p={p_en_dom:.3f}$) and preserves "
+            r"Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI), significantly outperforming \texttt{PrivacyPrompt} "
+            rf"(clustered Boot $p\le {p_pp_max:.4f}$).}}",
             r"\label{tab:paux_shift}",
             r"\end{table*}",
         ]
