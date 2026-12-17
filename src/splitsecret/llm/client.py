@@ -53,6 +53,7 @@ _RETRYABLE_ERROR_CODES = frozenset(
         "TooManyRequestsException",
         "ServiceUnavailableException",
         "ModelTimeoutException",
+        "ModelErrorException",
         "InternalServerException",
         "ModelNotReadyException",
         "RequestLimitExceeded",

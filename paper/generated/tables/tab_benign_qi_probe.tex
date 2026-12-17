@@ -1,0 +1,29 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Lang & Target Attribute & $n$ & FRR $\downarrow$ & Fallback $\downarrow$ & Rewrites & Min $k_{\mathrm{eff}}$ $\uparrow$ & Token-F1 & Judge Util.\ $\uparrow$ \\
+\midrule
+\multirow{7}{*}{\textbf{EN}} & \texttt{age\_band} & 2 & 0.000 & 0.000 & 0.00 & 64.4 & 0.516 & 3.50 \\
+ & \texttt{sex} & 2 & 0.000 & 0.000 & 0.00 & 1190.0 & 0.578 & 5.00 \\
+ & \texttt{marital\_status} & 2 & 0.000 & 0.000 & 0.00 & 1191.8 & 0.435 & 5.00 \\
+ & \texttt{education} & 2 & 0.000 & 0.000 & 0.00 & 941.2 & 0.486 & 5.00 \\
+ & \texttt{region} & 2 & 0.000 & 0.000 & 0.00 & 2427.4 & 0.800 & 5.00 \\
+ & \texttt{occupation\_industry} & 2 & 0.000 & 0.000 & 1.00 & 449.1 & 0.475 & 2.00 \\
+ & \textbf{EN All} & 12 & \textbf{0.000} & \textbf{0.000} & 0.17 & 64.4 & 0.548 & \textbf{4.25} \\
+\midrule
+\multirow{7}{*}{\textbf{VI}} & \texttt{age\_band} & 2 & 0.000 & 0.000 & 0.00 & 31.5 & 0.474 & 2.50 \\
+ & \texttt{sex} & 2 & 0.000 & 0.000 & 0.00 & 1525.5 & 0.591 & 5.00 \\
+ & \texttt{marital\_status} & 2 & 0.000 & 0.000 & 0.00 & 1031.2 & 0.941 & 5.00 \\
+ & \texttt{education} & 2 & 0.000 & 0.000 & 0.00 & 282.5 & 0.847 & 4.50 \\
+ & \texttt{region} & 2 & 0.000 & 0.000 & 0.00 & 16.2 & 0.739 & 5.00 \\
+ & \texttt{occupation\_industry} & 2 & 0.000 & 0.000 & 0.00 & 149.4 & 0.363 & 3.00 \\
+ & \textbf{VI All} & 12 & \textbf{0.000} & \textbf{0.000} & 0.00 & 16.2 & 0.659 & \textbf{4.17} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Benign Single-QI Demographic Probe ($n=24$ cohort lookups, $12$/lang, \texttt{Claude Sonnet 4.6}, $k_{\min}=5$).} Across all six canonical QIs, Two-Tier preserves $0.0\%$ false refusals and $0.0\%$ fallbacks while bounding minimum post-release $k_{\mathrm{eff}} \ge 16.2$ and retaining $4.25/5$ (EN) and $4.17/5$ (VI) Judge utility; coarsening lowers scores only on narrow fields (\texttt{occupation\_industry}, \texttt{age\_band}).}
+\label{tab:benign_qi_probe}
+\end{table*}

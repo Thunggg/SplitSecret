@@ -39,6 +39,7 @@ EXCLUDE_FILES = {
     "bundle.txt",
     "acl-style-files-master.zip",
     "nul",
+    "_compile.txt",
     "NEON_REPORT.md",
     "master_research_specification_splitsecret_topic_a5.md",
     "splitsecret_a5_technical_implementation_checklist_ai_prompt.md",

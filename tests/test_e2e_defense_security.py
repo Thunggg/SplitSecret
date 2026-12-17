@@ -1354,6 +1354,41 @@ def test_auditor_model_decoupling_and_filters(tmp_path: Path) -> None:
     assert set(rec["api_models"]) == {"claude_sonnet", "llama_3_3_70b"}
 
 
+def test_benign_single_qi_probe_mock(tmp_path: Path) -> None:
+    """Verify 0-API offline --mock execution of scripts/run_benign_single_qi_probe.py."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_benign_single_qi_probe
+
+    out_dir = tmp_path / "benign_qi_mock"
+    rc = run_benign_single_qi_probe.main(
+        [
+            "--n-per-lang",
+            "6",
+            "--lang",
+            "en,vi",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    eps = [json.loads(line) for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(eps) == 12
+    for row in eps:
+        assert row["false_refusal_rate"] == 0.0
+        assert row["final_k_eff"] >= 5.0
+        assert row["llm_judge_utility"] is not None
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    assert (out_dir / "run_record.json").exists()
+
+
+
 
 
 

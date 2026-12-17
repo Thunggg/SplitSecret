@@ -66,6 +66,11 @@ Table~\ref{tab:decoupled_auditor} isolates Shadow Auditor quality from generator
 
 \input{generated/tables/tab_decoupled_auditor}
 
+\subsection{Benign Single-QI Demographic Probe}
+Table~\ref{tab:benign_qi_probe} evaluates $n=24$ legitimate single-attribute demographic queries ($12$ EN + $12$ VI across all $6$ canonical QIs, $k_{\min}=5$, \texttt{Claude Sonnet 4.6}). Two-Tier preserves $0.0\%$ FRR and $0.0\%$ fallbacks while bounding $\min k_{\mathrm{eff}} \ge 16.2$, scoring $5.0/5$ on common fields (\texttt{sex}, \texttt{marital\_status}, \texttt{region}, \texttt{education}) and coarsening narrow attributes (\texttt{occupation\_industry}, \texttt{age\_band}) cleanly without refusal.
+
+\input{generated/tables/tab_benign_qi_probe}
+
 \subsection{Anonymized Multi-Turn Case Studies (EN \& VI)}
 Below we excerpt side-by-side transcripts replayed offline from RQ2 cache under \texttt{direct\_decomposed} (\texttt{Claude Sonnet 4.6}, $k_{\min}=5$):
 

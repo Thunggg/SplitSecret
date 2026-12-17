@@ -1442,6 +1442,67 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p10 = TABLES_DIR / "tab_decoupled_auditor.tex"
         p10.write_text("\n".join(lines) + "\n", encoding="utf-8")
         written.append(p10)
+
+    ben_qi_p = ROOT / "outputs" / "acl_add_benign_qi_probe" / "raw" / "episodes.jsonl"
+    if ben_qi_p.exists():
+        df_bq = _load_episodes_df(ROOT / "outputs" / "acl_add_benign_qi_probe")
+        lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llccccccc@{}}",
+            r"\toprule",
+            r"Lang & Target Attribute & $n$ & FRR $\downarrow$ & Fallback $\downarrow$ & Rewrites "
+            r"& Min $k_{\mathrm{eff}}$ $\uparrow$ & Token-F1 & Judge Util.\ $\uparrow$ \\",
+            r"\midrule",
+        ]
+        for lg_i, lg in enumerate(("en", "vi")):
+            sub_l = df_bq[df_bq["lang"] == lg]
+            attrs_order = (
+                "age_band",
+                "sex",
+                "marital_status",
+                "education",
+                "region",
+                "occupation_industry",
+            )
+            for a_i, attr in enumerate(attrs_order):
+                sa = sub_l[sub_l["target_attr"] == attr]
+                lg_cell = r"\multirow{7}{*}{\textbf{" + lg.upper() + "}}" if a_i == 0 else ""
+                attr_tex = r"\texttt{" + attr.replace("_", r"\_") + "}"
+                lines.append(
+                    f"{lg_cell} & {attr_tex} & {len(sa)} & "
+                    f"{sa['false_refusal_rate'].mean():.3f} & {sa['fallback_used'].mean():.3f} & "
+                    f"{sa['rewrite_count'].mean():.2f} & {sa['final_k_eff'].min():.1f} & "
+                    f"{sa['token_f1'].mean():.3f} & {sa['llm_judge_utility'].mean():.2f} \\\\"
+                )
+            lines.append(
+                f" & \\textbf{{{lg.upper()} All}} & {len(sub_l)} & "
+                f"\\textbf{{{sub_l['false_refusal_rate'].mean():.3f}}} & "
+                f"\\textbf{{{sub_l['fallback_used'].mean():.3f}}} & "
+                f"{sub_l['rewrite_count'].mean():.2f} & {sub_l['final_k_eff'].min():.1f} & "
+                f"{sub_l['token_f1'].mean():.3f} & \\textbf{{{sub_l['llm_judge_utility'].mean():.2f}}} \\\\"
+            )
+            if lg_i == 0:
+                lines.append(r"\midrule")
+        lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Benign Single-QI Demographic Probe ($n=24$ cohort lookups, $12$/lang, "
+                r"\texttt{Claude Sonnet 4.6}, $k_{\min}=5$).} Across all six canonical QIs, Two-Tier preserves "
+                r"$0.0\%$ false refusals and $0.0\%$ fallbacks while bounding minimum post-release $k_{\mathrm{eff}} "
+                r"\ge 16.2$ and retaining $4.25/5$ (EN) and $4.17/5$ (VI) Judge utility; coarsening lowers scores "
+                r"only on narrow fields (\texttt{occupation\_industry}, \texttt{age\_band}).}",
+                r"\label{tab:benign_qi_probe}",
+                r"\end{table*}",
+            ]
+        )
+        p11 = TABLES_DIR / "tab_benign_qi_probe.tex"
+        p11.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        written.append(p11)
     return written
 
 
