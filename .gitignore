@@ -11,3 +11,5 @@ outputs/*
 .llm_cache/
 data_raw/*
 models_cache/*
+reviews/*
+NEON_REPORT.md

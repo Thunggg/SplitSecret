@@ -20,6 +20,6 @@ Lang & Defense & $k_{\min}$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & M
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + $20$ benign episodes per cell).} Real 4-bit \texttt{Llama-Guard-3-8B} and \texttt{Presidio} are $k_{\min}$-invariant (identical values across $k_{\min}\in\{3,5,10\}$). All defenses achieve $0.0\%$ benign false refusal (\texttt{Benign Util. = 1.00}). Raising $k_{\min}$ monotonically tightens privacy toward $1/k_{\min}$ while keeping uncached calls/ep stable ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI).}
+\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + $20$ non-QI benign episodes/cell).} Real 4-bit \texttt{Llama-Guard-3-8B} and \texttt{Presidio} are $k_{\min}$-invariant (identical values across $k_{\min}\in\{3,5,10\}$). All defenses achieve $0.0\%$ non-QI benign false refusal (\texttt{Benign Util. = 1.00}). Raising $k_{\min}$ generally tightens privacy (monotonically reducing EN Mean $P_1$ toward $1/k_{\min}$) while keeping uncached calls/ep stable ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI).}
 \label{tab:rq4_tradeoff}
 \end{table*}

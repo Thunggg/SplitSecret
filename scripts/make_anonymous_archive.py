@@ -25,12 +25,23 @@ EXCLUDE_DIRS = {
     ".llm_cache",
     "data_raw",
     "models_cache",
+    "reviews",
+    "ai-review",
+    "audits",
+    "figure_previews",
+    "reference_figures",
 }
+EXCLUDE_PATH_PREFIXES = (
+    "paper/audit/",
+    "docs/e2e_plan/",
+)
 EXCLUDE_FILES = {
     "bundle.txt",
     "acl-style-files-master.zip",
     "nul",
     "NEON_REPORT.md",
+    "master_research_specification_splitsecret_topic_a5.md",
+    "splitsecret_a5_technical_implementation_checklist_ai_prompt.md",
 }
 INCLUDE_HUMAN_EVAL_FILES = (
     Path("outputs/acl_add_human_eval/blind_items.json"),
@@ -73,8 +84,15 @@ def main() -> int:
         for p in sorted(ROOT.rglob("*"))
         if p.is_file()
         and not (set(p.relative_to(ROOT).parts) & EXCLUDE_DIRS)
+        and not p.relative_to(ROOT).as_posix().startswith(EXCLUDE_PATH_PREFIXES)
         and p.name not in EXCLUDE_FILES
+        and not p.name.endswith("_ai_prompt.md")
         and p.suffix.lower() not in EXCLUDE_SUFFIXES
+        and not (
+            p.suffix.lower() == ".png"
+            and p.parts[-3:-1] == ("generated", "figures")
+            and p.with_suffix(".pdf").exists()
+        )
         and not p.name.endswith(".egg-info")
         and ".egg-info" not in p.as_posix()
     ]

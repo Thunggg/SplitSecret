@@ -20,6 +20,6 @@ Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-I
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong multi-turn self-audit prompt baseline ($0.0\%$ benign FRR across $n=40$ RQ4 benign episodes). \textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN ($p=0.0062$, Conf.\ Re-ID $p<10^{-4}$) and $8.3\times$ on VI (Conf.\ Re-ID $p=0.0002$), bounding Mean $P_1 < 1/k_{\min}=0.20$.}
+\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 benign queries). \textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN (Boot $p=0.0002$, Wilcoxon $p=0.0062$) and $8.3\times$ on VI (Boot $p=0.0002$, Wilcoxon $p=0.2488$ under fractional ties; Conf.\ Re-ID $p=0.0002$), bounding Mean $P_1 < 1/k_{\min}=0.20$.}
 \label{tab:rq1_main}
 \end{table*}

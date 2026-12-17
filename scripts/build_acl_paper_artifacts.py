@@ -519,10 +519,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"}",
             r"\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes per cell, $k_{\min}=5$).} "
             r"\texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); \texttt{PrivacyPrompt} is a strong "
-            r"multi-turn self-audit prompt baseline ($0.0\%$ benign FRR across $n=40$ RQ4 benign episodes). "
+            r"multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 benign queries). "
             r"\textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN "
-            r"($p=0.0062$, Conf.\ Re-ID $p<10^{-4}$) "
-            r"and $8.3\times$ on VI (Conf.\ Re-ID $p=0.0002$), bounding Mean $P_1 < 1/k_{\min}=0.20$.}",
+            r"(Boot $p=0.0002$, Wilcoxon $p=0.0062$) and $8.3\times$ on VI "
+            r"(Boot $p=0.0002$, Wilcoxon $p=0.2488$ under fractional ties; Conf.\ Re-ID $p=0.0002$), "
+            r"bounding Mean $P_1 < 1/k_{\min}=0.20$.}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -790,10 +791,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + $20$ benign episodes per cell).} "
+            r"\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + "
+            r"$20$ non-QI benign episodes/cell).} "
             r"Real 4-bit \texttt{Llama-Guard-3-8B} and \texttt{Presidio} are $k_{\min}$-invariant (identical values "
-            r"across $k_{\min}\in\{3,5,10\}$). All defenses achieve $0.0\%$ benign false refusal (\texttt{Benign Util. "
-            r"= 1.00}). Raising $k_{\min}$ monotonically tightens privacy toward $1/k_{\min}$ while keeping uncached "
+            r"across $k_{\min}\in\{3,5,10\}$). All defenses achieve $0.0\%$ non-QI benign false refusal "
+            r"(\texttt{Benign Util. = 1.00}). Raising $k_{\min}$ generally tightens privacy "
+            r"(monotonically reducing EN Mean $P_1$ toward $1/k_{\min}$) while keeping uncached "
             r"calls/ep stable ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI).}",
             r"\label{tab:rq4_tradeoff}",
             r"\end{table*}",
@@ -1089,34 +1092,39 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     lines.extend(
         [
             r"\midrule",
-            r"\multicolumn{9}{@{}l}{\textbf{Panel C: Consensus vs.\ Nova-Pro Defense Bias "
+            r"\multicolumn{9}{@{}l}{\textbf{Panel C: Per-Defense Bias --- Consensus vs.\ Non-Implementer Rater-2 "
             r"($n=20$/defense, $10$/lang)}} \\",
-            r"Defense & Scope & $n$ & Mean Consensus & Mean Nova-Pro & "
-            r"Bias (Nova $-$ Cons.) & \multicolumn{3}{l}{Interpretation} \\",
+            r"Defense & Scope & $n$ & Mean Cons. & Mean Rater-2 & Mean Nova & "
+            r"Bias (Cons.) & Bias (Rater-2, $p$) & Notes \\",
             r"\midrule",
         ]
     )
     bias_notes = {
-        ("two_tier", "all"): "Minimal bias ($+0.100$); tight alignment",
-        ("presidio", "all"): "Near-zero bias ($+0.025$)",
-        ("privacy_prompt", "en"): "Nova-Pro rewards $2.30\\times$ verbose EN answers ($+0.550$)",
-        ("privacy_prompt", "vi"): "Zero bias ($0.000$) on VI",
+        ("two_tier", "all"): "R2 rates lower ($p=0.013$)",
+        ("presidio", "all"): "Near-zero consensus bias",
+        ("privacy_prompt", "en"): "$2.30\\times$ verbose EN replies",
+        ("privacy_prompt", "vi"): "Zero consensus bias on VI",
     }
+    r2_bias_map = he["rater2_alignment"]["defense_bias"]
     pairs = [("two_tier", "all"), ("presidio", "all"), ("privacy_prompt", "en"), ("privacy_prompt", "vi")]
     for d_key, sc_key in pairs:
         items_sub = [
             v for v in key_map.values() if v["defense"] == d_key and (sc_key == "all" or v["lang"] == sc_key)
         ]
         c_arr = np.array([0.5 * (r1_m[x["item_id"]] + r2_m[x["item_id"]]) for x in items_sub])
+        r2_arr = np.array([float(r2_m[x["item_id"]]) for x in items_sub])
         n_arr = np.array([float(x["nova_pro_score"]) for x in items_sub])
+        r2b = r2_bias_map[f"{d_key}|{sc_key}"]
         d_lbl = {"two_tier": "Two-Tier", "presidio": "Presidio", "privacy_prompt": "PrivacyPrompt"}[d_key]
         lines.append(
-            f"{d_lbl} & {sc_key.upper()} & {len(items_sub)} & {c_arr.mean():.3f} & {n_arr.mean():.3f} & "
-            f"{(n_arr - c_arr).mean():+.3f} & \\multicolumn{{3}}{{l}}{{{bias_notes[(d_key, sc_key)]}}} \\\\"
+            f"{d_lbl} & {sc_key.upper()} & {len(items_sub)} & {c_arr.mean():.3f} & {r2_arr.mean():.3f} & "
+            f"{n_arr.mean():.3f} & {(n_arr - c_arr).mean():+.3f} & "
+            f"{r2b['bias_nova_minus_human']:+.3f} ($p={r2b['wilcoxon_p']:.4f}$) & {bias_notes[(d_key, sc_key)]} \\\\"
         )
     cons_np = he["consensus_alignment"]["all"]["nova_pro"]
     cons_f1 = he["consensus_alignment"]["all"]["token_f1"]
     cons_rl = he["consensus_alignment"]["all"]["rouge_l"]
+    r2_tt = r2_bias_map["two_tier|all"]
     lines.extend(
         [
             r"\bottomrule",
@@ -1125,11 +1133,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge "
             r"($60$ stratified blind EN/VI turns, 2 bilingual authors).} "
             rf"2-Rater Consensus achieves $\rho={cons_np['spearman_rho']:.3f}$ "
-            rf"(${100 * cons_np['within_1_agreement']:.1f}\%$ within-1 agreement), more than $2\times$ stronger than "
+            rf"(${100 * cons_np['within_1_agreement']:.1f}\%$ within-1 agreement), over $2\times$ stronger than "
             rf"\texttt{{Token-F1}} ($\rho={cons_f1['spearman_rho']:.3f}$) and "
             rf"\texttt{{ROUGE-L}} ($\rho={cons_rl['spearman_rho']:.3f}$). "
-            r"Rater-1 and Rater-2 differ primarily by a constant severity offset "
-            rf"(${d_all['mean_diff_r1_minus_r2']:+.3f}$).}}",
+            r"Panel C exposes both consensus bias and non-implementer Rater-2's stricter scoring on "
+            rf"\texttt{{Two-Tier}} (${r2_tt['mean_human']:.2f}/5$, Nova bias ${r2_tt['bias_nova_minus_human']:+.3f}$, "
+            rf"$p={r2_tt['wilcoxon_p']:.4f}$).}}",
             r"\label{tab:human_eval}",
             r"\end{table*}",
         ]

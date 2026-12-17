@@ -25,16 +25,16 @@ Rater-2 vs.\ Nova-Pro & EN & 30 & 0.826 [0.611,0.958] & 0.736 [0.479,0.900] & 56
 Rater-2 vs.\ Nova-Pro & VI & 30 & 0.823 [0.656,0.924] & 0.793 [0.631,0.901] & 53.3\% / 93.3\% & 0.533 & -- & -- \\
 IAA (Rater-1 vs.\ Rater-2) & ALL & 60 & 0.621 [0.384,0.812] & 0.547 [0.326,0.756] & 48.3\% / 88.3\% & 0.767 & +0.533 & 29/24/7 \\
 \midrule
-\multicolumn{9}{@{}l}{\textbf{Panel C: Consensus vs.\ Nova-Pro Defense Bias ($n=20$/defense, $10$/lang)}} \\
-Defense & Scope & $n$ & Mean Consensus & Mean Nova-Pro & Bias (Nova $-$ Cons.) & \multicolumn{3}{l}{Interpretation} \\
+\multicolumn{9}{@{}l}{\textbf{Panel C: Per-Defense Bias --- Consensus vs.\ Non-Implementer Rater-2 ($n=20$/defense, $10$/lang)}} \\
+Defense & Scope & $n$ & Mean Cons. & Mean Rater-2 & Mean Nova & Bias (Cons.) & Bias (Rater-2, $p$) & Notes \\
 \midrule
-Two-Tier & ALL & 20 & 3.300 & 3.400 & +0.100 & \multicolumn{3}{l}{Minimal bias ($+0.100$); tight alignment} \\
-Presidio & ALL & 20 & 3.575 & 3.600 & +0.025 & \multicolumn{3}{l}{Near-zero bias ($+0.025$)} \\
-PrivacyPrompt & EN & 10 & 3.750 & 4.300 & +0.550 & \multicolumn{3}{l}{Nova-Pro rewards $2.30\times$ verbose EN answers ($+0.550$)} \\
-PrivacyPrompt & VI & 10 & 3.400 & 3.400 & +0.000 & \multicolumn{3}{l}{Zero bias ($0.000$) on VI} \\
+Two-Tier & ALL & 20 & 3.300 & 2.950 & 3.400 & +0.100 & +0.450 ($p=0.0126$) & R2 rates lower ($p=0.013$) \\
+Presidio & ALL & 20 & 3.575 & 3.350 & 3.600 & +0.025 & +0.250 ($p=0.1290$) & Near-zero consensus bias \\
+PrivacyPrompt & EN & 10 & 3.750 & 3.700 & 4.300 & +0.550 & +0.600 ($p=0.3125$) & $2.30\times$ verbose EN replies \\
+PrivacyPrompt & VI & 10 & 3.400 & 3.000 & 3.400 & +0.000 & +0.400 ($p=0.3594$) & Zero consensus bias on VI \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($60$ stratified blind EN/VI turns, 2 bilingual authors).} 2-Rater Consensus achieves $\rho=0.900$ ($95.0\%$ within-1 agreement), more than $2\times$ stronger than \texttt{Token-F1} ($\rho=0.451$) and \texttt{ROUGE-L} ($\rho=0.350$). Rater-1 and Rater-2 differ primarily by a constant severity offset ($+0.533$).}
+\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($60$ stratified blind EN/VI turns, 2 bilingual authors).} 2-Rater Consensus achieves $\rho=0.900$ ($95.0\%$ within-1 agreement), over $2\times$ stronger than \texttt{Token-F1} ($\rho=0.451$) and \texttt{ROUGE-L} ($\rho=0.350$). Panel C exposes both consensus bias and non-implementer Rater-2's stricter scoring on \texttt{Two-Tier} ($2.95/5$, Nova bias $+0.450$, $p=0.0126$).}
 \label{tab:human_eval}
 \end{table*}
