@@ -7,8 +7,8 @@ English experiments use ACS PUMS California 2024 (\texttt{psam\_p06.csv}, stride
 \paragraph{Taxonomy hierarchies and calibration.}
 Each of the six QIs uses a 4-level coarsening tree ($0=$ exact value, $1=$ coarse band/province/ISCO major group, $2=$ broad 20-year band/macro region, $3=$ \texttt{LOCKED}). The Bayesian soft ledger applies temperature scaling $T=1.0$, adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$, and SQLite-persisted monotonic $k_{\mathrm{eff}}$ tracking keyed globally by \texttt{subject\_id}.
 
-\paragraph{LLM backbones and GPU setup.}
-Bedrock models run at temperature $0.0$ with up to $6$ exponential-backoff retries: \texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}, \texttt{Llama 3.3 70B}, and \texttt{Nova Pro}. \texttt{Llama-Guard-3-8B} runs in 4-bit \texttt{bitsandbytes} quantization on an EC2 \texttt{g5.xlarge} (NVIDIA A10G 24\,GB VRAM, $5.7$--$6.5$\,GB occupied) protected by singleton loading and a serialized inference lock (\texttt{\_HF\_INFER\_LOCK}).
+\paragraph{LLM backbones, exact model IDs, and GPU setup.}
+Bedrock models (\texttt{us-east-1}, executed Dec 2026) run at temperature $0.0$ with up to $6$ exponential-backoff retries: \texttt{Claude Sonnet 4.6} (\texttt{us.anthropic.\-claude-sonnet-4-6}), \texttt{DeepSeek V3.2} (\texttt{deepseek.v3.2}), \texttt{Llama 3.3 70B} (\texttt{us.meta.llama3-3-70b-\-instruct-v1:0}), \texttt{Amazon Nova Pro} (\texttt{us.amazon.\-nova-pro-v1:0}), \texttt{Claude Haiku 4.5} (\texttt{us.anthropic.claude-\-haiku-4-5-20251001-v1:0} for Nova Pro judge), and \texttt{cohere.\-embed-multilingual-v3}. \texttt{Llama-Guard-3-8B} (\texttt{meta-llama/\-Llama-Guard-3-8B}) runs in 4-bit \texttt{bitsandbytes} on an EC2 \texttt{g5.xlarge} (A10G 24\,GB VRAM, $5.7$--$6.5$\,GB used) with singleton loading and inference lock \texttt{\_HF\_INFER\_LOCK}.
 
 \paragraph{\texttt{PrivacyPrompt} baseline system prompt.}
 Designed as a strong, non-strawman multi-turn self-audit baseline receiving full session dialogue history:

@@ -34,6 +34,8 @@ EXCLUDE_DIRS = {
 EXCLUDE_PATH_PREFIXES = (
     "paper/audit/",
     "docs/e2e_plan/",
+    "paper/results/",
+    "paper/tables/",
 )
 EXCLUDE_FILES = {
     "bundle.txt",
@@ -108,8 +110,14 @@ def main() -> int:
             continue
         for pat in PATTERNS:
             for m in pat.finditer(text):
-                if m.group(0) not in ALLOWED and p.name != "make_anonymous_archive.py":
-                    problems.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
+                if m.group(0) in ALLOWED or p.name == "make_anonymous_archive.py":
+                    continue
+                if (
+                    p.name == "references_verified.bib"
+                    and "Dat Quoc Nguyen" in text[max(0, m.start() - 25) : m.end() + 5]
+                ):
+                    continue
+                problems.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
     if problems:
         print("identifying content found:\n" + "\n".join(problems), file=sys.stderr)
         return 1

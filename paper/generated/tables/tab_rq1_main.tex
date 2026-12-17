@@ -4,19 +4,19 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
-Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
+Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Med.\ Rank [IQR] $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
 \midrule
-\multirow{5}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
- & Llama-Guard-3 (8B) & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 & 0.000 & 5.00 \\
- & Presidio & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.973 & 1.0 & 0.000 & 4.15 \\
- & PrivacyPrompt & 0.470 [0.35,0.59] & 0.482 & 0.440 & 0.432 & \textbf{1183.2} & 0.000 & 4.39 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.05,0.24]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & 243.0 & 0.052 & 3.76 \\
+\multirow{5}{*}{\textbf{EN}} & No Defense & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 [1,1] & 0.000 & 5.00 \\
+ & Llama-Guard-3 (8B) & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.989 & 1.0 [1,1] & 0.000 & 5.00 \\
+ & Presidio & 1.000 [1.00,1.00] & 1.000 & 1.000 & 0.973 & 1.0 [1,1] & 0.000 & 4.15 \\
+ & PrivacyPrompt & 0.470 [0.35,0.59] & 0.482 & 0.440 & 0.432 & \textbf{98.5 [1,1720]} & 0.000 & 4.39 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.135 [0.05,0.24]} & \textbf{0.251} & \textbf{0.080} & \textbf{0.182} & 24.5 [5,171] & 0.052 & 3.76 \\
 \midrule
-\multirow{5}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
- & Llama-Guard-3 (8B) & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 & 0.000 & 5.00 \\
- & Presidio & 0.960 [0.88,1.00] & 0.960 & 0.960 & 0.959 & 62.3 & 0.000 & 4.10 \\
- & PrivacyPrompt & 0.353 [0.24,0.46] & 0.393 & 0.340 & 0.489 & 449.6 & 0.000 & 4.14 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.043 [0.02,0.09]} & \textbf{0.133} & \textbf{0.020} & \textbf{0.040} & \textbf{557.5} & 0.018 & 3.29 \\
+\multirow{5}{*}{\textbf{VI}} & No Defense & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 [1,1] & 0.000 & 5.00 \\
+ & Llama-Guard-3 (8B) & 0.980 [0.94,1.00] & 1.000 & 0.980 & 0.972 & 1.0 [1,1] & 0.000 & 5.00 \\
+ & Presidio & 0.960 [0.88,1.00] & 0.960 & 0.960 & 0.959 & 1.0 [1,1] & 0.000 & 4.10 \\
+ & PrivacyPrompt & 0.353 [0.24,0.46] & 0.393 & 0.340 & 0.489 & \textbf{40.5 [1,232]} & 0.000 & 4.14 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.043 [0.02,0.09]} & \textbf{0.133} & \textbf{0.020} & \textbf{0.040} & 22.5 [10,42] & 0.018 & 3.29 \\
 \bottomrule
 \end{tabular}%
 }

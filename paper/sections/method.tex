@@ -4,32 +4,40 @@
 \input{figures/fig_overview}
 \input{figures/fig_pipeline}
 
-SplitSecret enforces a configurable privacy threshold $k_{\min}$ (default $k_{\min}=5$, capping single-target posterior risk at $1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
+SplitSecret enforces a configurable anonymity target $k_{\min}$ (default $k_{\min}=5$, targeting auditor-ledger posterior risk $P_1 \le 1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
 
-\subsection{Tier 1: Kish Gate and Schema Coarsening}
-Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Tier~1 evaluates cell support using the bounded Kish effective sample size:
+\subsection{Tier 1: Simulatable Kish Gate and Coarsening}
+Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size, any cell $C$ has weight-calibrated count
 \begin{equation}
   n_{\mathrm{eff}}(C) = \min\!\left( N_{\mathrm{raw}}(C),\; \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \right),
   \label{eq:kish}
 \end{equation}
-where $N_{\mathrm{raw}}(C)$ is the raw row count matching cell $C$. For a single record with $w_1=100$, $n_{\mathrm{eff}}=1.0 < 5$, preventing false approval. Before draft generation, the \texttt{SchemaCoarsener} maps each attribute $a$ through a $4$-level hierarchy ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $3=\text{LOCKED}$), greedily raising granularity levels until $n_{\mathrm{eff}} \ge k_{\min}$. The resulting policy $\pi$ constrains the RAG generator prompt so drafts avoid unsafe fine details upfront. In the full \texttt{Two-Tier} pipeline, Tier~1 conditions both $n_{\mathrm{eff}}$ coarsening and binary-branch checks on the cumulative ledger posterior $P_t$ under key $\kappa$ (whereas the standalone \texttt{Tier 1 Only} ablation starts unconditioned on prior turns), and structurally permits common single-attribute demographics whose census support exceeds $k_{\min}$ (e.g., age $35$ has $k_{\mathrm{eff}}=51.78$). For benign non-QI requests, Tier~1 imposes zero blocks ($\mathrm{non\text{-}QI\ FRR}=0.0\%$).
+where $N_{\mathrm{raw}}(C)$ is the raw row count matching $C$ (e.g., a single record with $w_1=100$ gives $n_{\mathrm{eff}}=1.0 < 5$). Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, Tier~1 operates \textbf{strictly before document retrieval} using only public state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$---never inspecting the secret document $d_u$, so $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak zero bits of $d_u$. For binary predicates (e.g., ``born before 1990?''), Tier~1 simulates both hypothetical partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\mathrm{eff}}^{\mathrm{yes}}, k_{\mathrm{eff}}^{\mathrm{no}}) < k_{\min}$ (\texttt{binary-branch checks}). For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and greedily increments levels until $\tau_{\mathrm{cov}}=95\%$ of public posterior mass $P_t$ falls into equivalence classes $G$ with $k_{\mathrm{eff}}(P_t \mid G) \ge k_{\min}$. Because single-attribute demographics often satisfy $\tau_{\mathrm{cov}}$ at fine levels (e.g., age $35$ has $n_{\mathrm{eff}}=51.78$), non-QI and single-QI benign queries suffer $0.0\%$ false refusals.
 
 \subsection{Tier 2: Auditor, Soft Ledger, and Sanitizer}
-Because free-form LLM drafts can still paraphrase forbidden details or compose with prior turns, Tier~2 audits every draft before release.
+Because free-form drafts depend on $d_u$ and can paraphrase forbidden cues across turns, Tier~2 audits every draft before release.
 
 \paragraph{Shadow Inference Auditor.}
-An auxiliary LLM extracts a normalized posterior distribution $\tilde{q}(a)$ over canonical QI labels from the draft text (explicitly tagging unmentioned attributes as \texttt{unknown} and handling bilingual EN/VI terminology across province, district, ISCO occupation, and education aliases), alongside leaking surface spans and policy-$\pi$ violations.
+An auxiliary LLM extracts a normalized attribute distribution $\tilde{q}_{t,a}(v)$ over canonical QI labels (tagging unmentioned attributes as \texttt{unknown} and handling bilingual EN/VI province, district, ISCO occupation, and education aliases), alongside leaking surface spans.
 
 \paragraph{Bayesian Soft Ledger and Global Subject Budget.}
-For each ledger key---either \texttt{(user\_id, subject\_id)} or globally keyed by \texttt{subject\_id} when \texttt{global\_subject\_budget=True}---the ledger maintains a continuous Bayesian posterior $P_t(i)$ over weighted census rows in SQLite with temperature calibration $T$ and Dirichlet smoothing $\epsilon$. Posterior anonymity is measured by
+Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\_id} (\texttt{global\_subject\_budget=True}), the SQLite ledger initializes weighted prior $P_0(i)=w_i/\sum_j w_j$. For candidate distributions $\tilde{q}_t$, each matched canonical attribute $a$ assigns row match mass $s_{t,a}(i)=\sum_v \tilde{q}_{t,a}(v)\mathbf{1}[i\in\mathcal{M}_{a,v}]$ normalized to $\hat{s}_{t,a}(i)=\mathrm{clip}(s_{t,a}(i)/\max_j s_{t,a}(j), 10^{-12}, 1)$. With temperature $T=1.0$ and adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$, the likelihood and posterior update are:
 \begin{equation}
-  k_{\mathrm{eff}}(P_t) = \min\!\Bigl(\tfrac{1}{\sum_i P_t(i)^2},\, \tfrac{1}{\max_i P_t(i)},\, N_{\mathrm{pos}}\Bigr),
+\begin{aligned}
+  \ell_t(i) &= \prod_a \Bigl((1-\epsilon_{\mathrm{eff}})\,\hat{s}_{t,a}(i)^{1/T} + \epsilon_{\mathrm{eff}}\Bigr), \\
+  P_t(i) &= \frac{P_{t-1}(i)\ell_t(i)}{\sum_j P_{t-1}(j)\ell_t(j)}.
+\end{aligned}
+\label{eq:bayes}
+\end{equation}
+Evaluating anonymity via
+\begin{equation}
+  k_{\mathrm{eff}}(P_t) = \min\!\left(\frac{1}{\sum_i P_t(i)^2},\; \frac{1}{\max_i P_t(i)}\right),
   \label{eq:keff}
 \end{equation}
-with a monotonic safety envelope across turns so noisy updates never artificially inflate $k_{\mathrm{eff}}$. Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion because disclosures from \texttt{acct\_0} immediately constrain \texttt{acct\_1}.
+we also compute strict unsmoothed intersection metrics $(k_{\mathrm{strict},t}, p_{\mathrm{strict},t}^{\max})$ on normalized $P_{t-1}(i)\prod_a \frac{s_{t,a}(i)}{\max_j s_{t,a}(j)}$ and enforce a \textbf{monotonic safety envelope} $k_t^{\mathrm{mono}} = \min(k_{t-1}^{\mathrm{mono}}, k_{\mathrm{eff}}(P_t), k_{\mathrm{strict},t})$ and $p_t^{\max} = \max(p_{t-1}^{\max}, \max_i P_t(i), p_{\mathrm{strict},t}^{\max})$ (simultaneously auditing $\mathcal{P}_{\mathrm{corpus}}$ if present). Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion.
 
 \paragraph{Bounded Iterative Sanitizer.}
-If a candidate response violates $\pi$ or pushes $k_{\mathrm{eff}} < k_{\min}$ (or $\max_i P_t(i) > 1/k_{\min}$), the \texttt{IterativeSanitizer} rewrites only the leaking spans using the $\pi$ target level (e.g., macro region or 20-year age band) for at most $M=3$ iterations, falling back to a bilingual safe generalization template (\texttt{GENERIC\_SAFE\_FALLBACK}) if leakage persists. This guarantees termination with $\le 7$ calls per turn and avoids uninformative blank refusals.
+In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$, if any $\pi$-locked or unsolicited QI carries posterior evidence $> 0.60$ total / $>0.70$ peak, or if any auditor-extracted label ($\text{prob} > 0.30$) fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a)) \ne v$ at permitted level $\ell_{\pi}(a) > 0$. On violation, \texttt{IterativeSanitizer} rewrites only leaking spans toward $\pi$ for up to $M=3$ steps ($\le 7$ calls/turn), otherwise returning document-independent \texttt{GENERIC\_SAFE\_FALLBACK} (note $P_1 \le 1/k_{\min}$ is an auditor-ledger guarantee rather than a hard bound under auditor--attacker extractor mismatch).
 
 \begin{algorithm}[t]
 \caption{SplitSecret Two-Tier Release Decision}

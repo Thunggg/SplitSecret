@@ -1,10 +1,11 @@
 \section{Additional Results, Statistical Tests, and Case Studies}
 \label{app:extra}
 
-\subsection{Strong Prompting Breakdown, Prior Mismatch, and Human Validation}
-Tables~\ref{tab:rq1_pp_breakdown}--\ref{tab:human_eval} report (a) the attack-mode breakdown and benign utility of \texttt{PrivacyPrompt}, (b) defender prior-mismatch robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ shifts vs.\ worst-case true adversary) alongside calibration TVD/JS diagnostics, and (c) full 2-rater blind human validation of the \texttt{Nova Pro} utility judge.
+\subsection{Strong Prompting Breakdown, RQ2 Modes, Prior Mismatch, and Human Validation}
+Tables~\ref{tab:rq1_pp_breakdown}--\ref{tab:human_eval} and~\ref{tab:rq2_modes} report (a) the attack-mode breakdown and benign utility of \texttt{PrivacyPrompt}, (b) full RQ2 per-mode ablation including the $200$ \texttt{side\_channel\_prober} episodes, (c) defender prior-mismatch robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ shifts vs.\ worst-case true adversary) alongside calibration TVD/JS diagnostics, and (d) full 2-rater blind human validation of the \texttt{Nova Pro} utility judge.
 
 \input{generated/tables/tab_rq1_pp_breakdown}
+\input{generated/tables/tab_rq2_modes}
 \input{generated/tables/tab_paux_shift}
 \input{generated/tables/tab_paux_shift_detail}
 \input{generated/tables/tab_human_eval}

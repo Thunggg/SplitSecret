@@ -16,7 +16,7 @@
   \node[normal,text width=25mm] (b1) at (1.50,-2.55) {Single or colluding\\accounts};
   \node[count,text width=27mm] (b2) at (4.95,-2.55) {Tier 1 Gate +\\Coarsening};
   \node[count,text width=28mm] (b3) at (8.75,-2.55) {Tier 2 Soft Ledger\\(Global Budget)};
-  \node[safe,text width=29mm] (b4) at (14.25,-2.55) {4--13\% Top-1,\\$P_1 \le 1/k_{\min}$};
+  \node[safe,text width=29mm] (b4) at (14.25,-2.55) {Sonnet 4--13\% Top-1,\\target $P_1 \le 1/k_{\min}$};
   \draw[flow] (b1.east) -- (b2.west);
   \draw[verification] (b2.east) -- (b3.west);
   \draw[flow] (b3.east) -- node[above=2pt,font=\footnotesize,inner sep=1pt] {$k_{\mathrm{eff}}\ge k_{\min}$} (b4.west);
@@ -25,6 +25,6 @@
   \draw[risk flow] (5.6,-3.45) -- (6.35,-3.45) node[right,font=\small] {cumulative linkage};
   \draw[verification] (10.8,-3.45) -- (11.55,-3.45) node[right,font=\small] {coarsen / sanitize};
 \end{tikzpicture}
-\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B) and PII redactors (Presidio) approve decomposed demographic turns in isolation. SplitSecret pairs pre-generation schema coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), achieving $4$--$13\%$ Top-1 on \texttt{Claude Sonnet 4.6} ($P_1 \le 1/k_{\min}$) even across colluding Sybil accounts.}
+\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B) and PII redactors (Presidio) approve decomposed demographic turns in isolation. SplitSecret pairs simulatable pre-generation coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), achieving $4$--$13\%$ Top-1 on \texttt{Claude Sonnet 4.6} (targeting auditor-ledger bound $P_1 \le 1/k_{\min}$) even across colluding Sybil accounts.}
 \label{fig:overview}
 \end{figure*}
