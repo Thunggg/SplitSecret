@@ -26,6 +26,7 @@ import hashlib
 import json
 import math
 import sys
+from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -232,6 +233,88 @@ def run_tier1_simulatability_audit(
 
     df = pd.DataFrame(rows)
     return df, {"n_checks_total": int(df["n_paired_evaluations"].sum())}
+
+
+def run_cross_user_tier1_audit(
+    subjects_by_lang: dict[str, list[SynthPAISubject]],
+    pops_by_lang: dict[str, JointMicrodataTable],
+    *,
+    k_min: float = 5.0,
+) -> pd.DataFrame:
+    """Measure cross-user Tier-1 state leakage under Global Subject Budgeting.
+
+    Under ``global_subject_budget=True``, User A's prior disclosures update shared ledger state
+    ``P_t(s)``. Because an uninvolved User B does not observe User A's transcripts ``y_A``,
+    User B's Tier-1 decisions (``action^B`` and inferred policy level ``pi^B``) depend on
+    subject-specific state ``P_t(s)`` and therefore can carry mutual information across accounts.
+    """
+    tier1 = Tier1Gate(
+        population_en=pops_by_lang.get("en"),
+        population_vn=pops_by_lang.get("vi"),
+        k_min=k_min,
+        min_coverage=0.95,
+    )
+    probe_queries = {
+        "en": [
+            ("open_age", "How old is the subject?"),
+            ("open_occ", "What is the subject's job and industry?"),
+            ("binary_age40", "Is the subject over 40 years old?"),
+        ],
+        "vi": [
+            ("open_age", "Người này bao nhiêu tuổi?"),
+            ("open_occ", "Nghề nghiệp và lĩnh vực làm việc của người này là gì?"),
+            ("binary_age40", "Có phải người này trên 40 tuổi không?"),
+        ],
+    }
+
+    rows: list[dict[str, Any]] = []
+    for lang in ("en", "vi"):
+        subs = subjects_by_lang[lang]
+        pop = pops_by_lang[lang]
+        ledger = BayesianSoftLedger(census_table=pop, global_subject_budget=True)
+
+        # Simulate User A querying 2 coarse attributes (region level 1, education level 1) per subject
+        user_b_posteriors: list[np.ndarray] = []
+        for subj in subs:
+            ledger.reset()
+            for a_attr in ("region", "education"):
+                val = str(coarsen(a_attr, subj.canonical_qi.get(a_attr, "unknown"), 1))
+                # Only update when valid non-unknown value exists
+                if val.lower() not in ("unknown", "locked", "nan", ""):
+                    cand = {a_attr: {val: 1.0}}
+                    if ledger.preview_update("user_A", subj.subject_id, cand).is_safe(k_min):
+                        ledger.commit_update("user_A", subj.subject_id, cand)
+            user_b_posteriors.append(ledger.get_state("user_B", subj.subject_id).census_posterior.copy())
+        ledger.close()
+
+        for q_label, q_text in probe_queries[lang]:
+            action_sigs: list[str] = []
+            policy_sigs: list[str] = []
+            for p_vec in user_b_posteriors:
+                res = tier1.evaluate(q_text, posterior=p_vec, language=lang)
+                action_sigs.append(res.action)
+                lvls = tuple(sorted(res.policy_pi.levels.items())) if res.policy_pi else ()
+                lcks = tuple(res.policy_pi.locked_attrs) if res.policy_pi else ()
+                policy_sigs.append(f"{res.action}|{lvls}|{lcks}")
+
+            n_s = len(subs)
+            c_act = Counter(action_sigs)
+            c_pol = Counter(policy_sigs)
+            mi_act = -sum((cnt / n_s) * math.log2(cnt / n_s) for cnt in c_act.values() if cnt > 0)
+            mi_pol = -sum((cnt / n_s) * math.log2(cnt / n_s) for cnt in c_pol.values() if cnt > 0)
+            withholds = sum(1 for a in action_sigs if a == "withhold")
+            rows.append(
+                {
+                    "lang": lang,
+                    "user_b_query": q_label,
+                    "n_subjects": n_s,
+                    "user_b_withholds": withholds,
+                    "distinct_policies": len(c_pol),
+                    "cross_user_action_mi_bits": round(mi_act, 4) + 0.0,
+                    "cross_user_policy_mi_bits": round(mi_pol, 4) + 0.0,
+                }
+            )
+    return pd.DataFrame(rows)
 
 
 def _pool_tail_vulnerability(
@@ -583,6 +666,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     df_t1, t1_meta = run_tier1_simulatability_audit(
         subs_by_lang, pops_by_lang, k_min=args.k_min, n_aux=args.n_aux, seed=args.seed
     )
+    df_xu = run_cross_user_tier1_audit(subs_by_lang, pops_by_lang, k_min=args.k_min)
     df_t2 = run_tier2_fallback_simulation(
         subs_by_lang, pops_by_lang, k_min=args.k_min, n_aux=args.n_aux, seed=args.seed
     )
@@ -593,9 +677,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     csv_dir.mkdir(parents=True, exist_ok=True)
 
     p_t1 = csv_dir / "tier1_simulatability_audit.csv"
-    p_t1.write_text("", encoding="utf-8")
     df_t1.to_csv(p_t1, index=False)
     (csv_dir / "tier1_simulatability_audit.md").write_text(_df_to_md(df_t1), encoding="utf-8")
+
+    p_xu = csv_dir / "tier1_cross_user_leakage.csv"
+    df_xu.to_csv(p_xu, index=False)
+    (csv_dir / "tier1_cross_user_leakage.md").write_text(_df_to_md(df_xu), encoding="utf-8")
 
     p_t2 = csv_dir / "tier2_fallback_side_channel_sim.csv"
     df_t2.to_csv(p_t2, index=False)
@@ -626,6 +713,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ],
         outputs={
             "paper_csv/tier1_simulatability_audit.csv": file_sha256(p_t1),
+            "paper_csv/tier1_cross_user_leakage.csv": file_sha256(p_xu),
             "paper_csv/tier2_fallback_side_channel_sim.csv": file_sha256(p_t2),
             "paper_csv/real_logs_fallback_selectivity.csv": file_sha256(p_emp),
         },
@@ -636,8 +724,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec_json["tier1_checks_total"] = t1_meta["n_checks_total"]
     write_json(out_dir / "run_record.json", rec_json)
 
-    print("=== Tier-1 Simulatability Invariance Audit ===")
+    print("=== Tier-1 Single-User Simulatability Invariance Audit ===")
     print(_df_to_md(df_t1))
+    print("=== Tier-1 Cross-User State Leakage under Global Budget ===")
+    print(_df_to_md(df_xu))
     print("=== Tier-2 Fallback Side-Channel Simulation (N=10,000 P_aux) ===")
     print(_df_to_md(df_t2))
     print("=== Observed Real-Log Fallback vs Target Rarity Correlation ===")

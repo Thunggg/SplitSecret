@@ -6,13 +6,13 @@
 
 SplitSecret enforces a configurable anonymity target $k_{\min}$ (default $k_{\min}=5$, targeting auditor-ledger posterior risk $P_1 \le 1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
 
-\subsection{Tier 1: Simulatable Kish Gate and Coarsening}
-Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size, any cell $C$ has weight-calibrated count
+\subsection{Tier 1: Single-User Simulatable Kish Gate and Coarsening}
+Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size, any unweighted cell $C$ has weight-calibrated count
 \begin{equation}
   n_{\mathrm{eff}}(C) = \min\!\left( N_{\mathrm{raw}}(C),\; \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \right),
   \label{eq:kish}
 \end{equation}
-where $N_{\mathrm{raw}}(C)$ is the raw row count matching $C$ (e.g., a single record with $w_1=100$ gives $n_{\mathrm{eff}}=1.0 < 5$). Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, Tier~1 operates \textbf{strictly before document retrieval} using only public state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$---never inspecting the secret document $d_u$, so $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak zero bits of $d_u$. For binary predicates (e.g., ``born before 1990?''), Tier~1 simulates both hypothetical partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\mathrm{eff}}^{\mathrm{yes}}, k_{\mathrm{eff}}^{\mathrm{no}}) < k_{\min}$ (\texttt{binary-branch checks}). For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and greedily increments levels until $\tau_{\mathrm{cov}}=95\%$ of public posterior mass $P_t$ falls into equivalence classes $G$ with $k_{\mathrm{eff}}(P_t \mid G) \ge k_{\min}$. Because single-attribute demographics often satisfy $\tau_{\mathrm{cov}}$ at fine levels (e.g., age $35$ has $n_{\mathrm{eff}}=51.78$), non-QI and single-QI benign queries suffer $0.0\%$ false refusals.
+and for an equivalence class $G$ under cumulative posterior $P_t$, writing $\tilde{p}_i = P_t(i)/\sum_{j\in G}P_t(j)$ extends Eq.~\eqref{eq:kish} to $k_{\mathrm{eff}}(P_t \mid G) = \min(N_{\mathrm{raw}}(G),\, 1/\sum_{i\in G}\tilde{p}_i^2,\, 1/\max_{i\in G}\tilde{p}_i)$. Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, Tier~1 operates \textbf{strictly before document retrieval} using only ledger state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$---never inspecting $d_u$. Within a single-user session where the user observes all prior answers $y_{1..t}$, $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak $0.000$\,bits of $d_u$; under cross-account \texttt{global\_subject\_budget=True}, however, $P_t$ encodes User~A's prior disclosures, allowing a second User~B to infer up to $0.242$\,bits on VI \texttt{occupation} (Table~\ref{tab:p1_side_channel}). For binary predicates, Tier~1 simulates partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\mathrm{eff}}^{\mathrm{yes}}, k_{\mathrm{eff}}^{\mathrm{no}}) < k_{\min}$. For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and increments levels until $\tau_{\mathrm{cov}}=95\%$ of $P_t$ lies in classes $G$ with $k_{\mathrm{eff}}(P_t \mid G) \ge k_{\min}$, keeping non-QI and single-QI benign FRR at $0.0\%$.
 
 \subsection{Tier 2: Auditor, Soft Ledger, and Sanitizer}
 Because free-form drafts depend on $d_u$ and can paraphrase forbidden cues across turns, Tier~2 audits every draft before release.
@@ -49,7 +49,7 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \For{$m = 0$ \textbf{to} $M-1$}
   \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
   \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eq.~\eqref{eq:keff}
-  \If{$\mathrm{preview}.k_{\mathrm{eff}} \ge k_{\min}$ \textbf{and} $\neg\textsc{Violates}(y^{(m)}, \pi)$}
+  \If{$\neg\textsc{Violates}(y^{(m)}, \pi, \mathrm{preview})$}
     \State \textsc{LedgerCommit}($\kappa, \tilde{q}$); \Return $y^{(m)}$
   \EndIf
   \State $y^{(m+1)} \gets \textsc{Rewrite}(y^{(m)}, \mathrm{spans}, \pi)$

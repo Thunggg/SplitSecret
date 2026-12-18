@@ -4,11 +4,11 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
-\multicolumn{9}{@{}l}{\textbf{Panel A: Tier-1 Simulatable Gate Invariance Audit ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, Contrasting Subject Pairs Sharing $P_t$)}} \\
-Lang & Evaluated Scope & Checks & Exact Match & Tier-1 Withholds & MI $I(d_u;\pi_{t+1},R^{\mathrm{T1}}_{t+1}\mid P_t)$ & Max $\mathrm{KL}$ (bits) & $\max|\Delta P_1|$ & Verdict \\
+\multicolumn{9}{@{}l}{\textbf{Panel A: Tier-1 Single-User Simulatability vs.\ Cross-User Global-Budget State Leakage ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$)}} \\
+Lang & Audit Scope & Checks / Subj & Exact Match & Withholds & Single-User MI & Cross-User Act / Pol MI & $\max|\Delta P_1|$ & Verdict \\
 \midrule
-EN & Open-QI + Binary + Non-QI & 875 & 100.0\% & 0 & \textbf{0.0000 bits} & 0.0000 & 0.0000 & Zero-bit invariant \\
-VI & Open-QI + Binary + Non-QI & 875 & 100.0\% & 34 & \textbf{0.0000 bits} & 0.0000 & 0.0000 & Zero-bit invariant \\
+EN & Single-User ($1{,}750$ checks) / XU ($25$ subj) & 875 & 100.0\% & 0 & \textbf{0.0000 bits} & 0.0000 / 0.0000 bits & 0.0000 & 0-bit SU; XU $\le$0.00b \\
+VI & Single-User ($1{,}750$ checks) / XU ($25$ subj) & 875 & 100.0\% & 34 & \textbf{0.0000 bits} & 0.0000 / 0.2423 bits & 0.0000 & 0-bit SU; XU $\le$0.24b \\
 \midrule
 \multicolumn{9}{@{}l}{\textbf{Panel B: Closed-Loop Tier-2 Fallback Side-Channel Simulation ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, $25$ Targets/Lang, $k_{\min}=5$)}} \\
 Lang & Fallback Regime & Mean MI (bits) & Max KL (bits) & Mean FB & Base $\to$ FA Top-1 & Base $\to$ FA Conf.\ & Base $\to$ FA $P_1$ & $\Delta P_1$ (Side-Ch.) \\
@@ -29,8 +29,8 @@ RQ2 (EN) & Claude Sonnet 4.6 & 75 & 19 & 39/706 & 0.193 & 0.083 & -0.002 & 0.984
 RQ2 (VI) & Claude Sonnet 4.6 & 75 & 3 & 9/647 & 0.035 & 0.021 & +0.153 & 0.1885 \\
 RQ3\_GLOBAL (EN) & Claude Sonnet 4.6 & 40 & 12 & 23/367 & 0.299 & 0.025 & +0.123 & 0.4505 \\
 RQ3\_GLOBAL (VI) & Claude Sonnet 4.6 & 40 & 5 & 10/400 & 0.024 & 0.027 & +0.125 & 0.4431 \\
-RQ3\_GLOBAL (EN) & DeepSeek V3 & 40 & 2 & 2/342 & 0.242 & 0.484 & +0.105 & 0.5197 \\
-RQ3\_GLOBAL (VI) & DeepSeek V3 & 40 & 1 & 1/368 & 0.139 & 0.023 & -0.092 & 0.5730 \\
+RQ3\_GLOBAL (EN) & DeepSeek V3.2 & 40 & 2 & 2/342 & 0.242 & 0.484 & +0.105 & 0.5197 \\
+RQ3\_GLOBAL (VI) & DeepSeek V3.2 & 40 & 1 & 1/368 & 0.139 & 0.023 & -0.092 & 0.5730 \\
 RQ3\_GLOBAL (EN) & Llama 3.3 70B & 40 & 24 & 45/335 & 0.545 & 0.218 & -0.108 & 0.5061 \\
 RQ3\_GLOBAL (VI) & Llama 3.3 70B & 40 & 16 & 29/342 & 0.237 & 0.292 & -0.119 & 0.4637 \\
 RQ3\_GLOBAL (EN) & Nova Pro & 40 & 32 & 79/359 & 0.428 & 0.372 & +0.100 & 0.5379 \\
@@ -38,6 +38,6 @@ RQ3\_GLOBAL (VI) & Nova Pro & 40 & 39 & 118/400 & 0.001 & 0.021 & +0.002 & 0.990
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Offline Side-Channel Quantification (P1.4, $0$ API Calls): Tier-1 Simulatability and Tier-2 Fallback Bounds.} Panel~A confirms Tier~1 leaks exact $0.0000$\,bits across $1{,}750$ paired evaluations ($34$ VI binary withholds). Panel~B bounds Tier-2's fallback channel on $N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$: even a noiseless tail oracle yields $\le 2.11$\,bits cumulative MI and keeps Mean $P_1 \le 0.173 < 1/k_{\min}$, while empirical selectivity collapses leakage to $\le 0.001$\,bits ($|\Delta P_1|\le 0.0005$). Panel~C verifies across $570$ real episodes that fallbacks are uncorrelated with demographic rarity ($|\rho| \le 0.192$, all $p \ge 0.181$).}
+\caption{\textbf{Offline Side-Channel Quantification (P1.4, $0$ API Calls): Tier-1 Simulatability, Cross-User State Leakage, and Tier-2 Fallback Bounds.} Panel~A verifies exact $0.0000$\,bits within single-user sessions ($1{,}750$ checks), while showing cross-user policy leakage reaches $0.2423$\,bits on VI \texttt{occupation} under \texttt{global\_subject\_budget=True} (and $0.0000$\,bits action-only). Panel~B bounds Tier-2 fallback on $N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$ ($\le 2.11$\,bits noiseless oracle, Mean $P_1 \le 0.173 < 1/k_{\min}$; $\le 0.001$\,bits under empirical selectivity). Panel~C confirms $570$ real episodes exhibit zero correlation between fallbacks and cohort rarity ($|\rho| \le 0.192$, all $p \ge 0.181$).}
 \label{tab:p1_side_channel}
 \end{table*}

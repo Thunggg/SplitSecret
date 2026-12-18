@@ -1478,6 +1478,11 @@ def test_p1_side_channel_tier1_zero_bit_invariance() -> None:
     emp_rows = df_t2[df_t2["regime"] == "empirical_claude_like"]
     assert (emp_rows["mean_cum_mi_bits"] < 0.05).all()
 
+    df_xu = sc.run_cross_user_tier1_audit(subs_by_lang, pops_by_lang, k_min=5.0)
+    assert len(df_xu) == 6
+    assert (df_xu["cross_user_action_mi_bits"] >= 0.0).all()
+    assert (df_xu["cross_user_policy_mi_bits"] >= 0.0).all()
+
 
 
 

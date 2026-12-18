@@ -1,32 +1,32 @@
 \begin{table*}[t]
 \centering
 \small
-\renewcommand{\arraystretch}{0.90}
+\renewcommand{\arraystretch}{0.92}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llcccccc@{}}
+\begin{tabular}{@{}llccccccc@{}}
 \toprule
-\multicolumn{8}{@{}l}{\textbf{Panel A: Prior-Mismatch Robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ Shifted, $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$ Unchanged, $n=40$/cell)}} \\
-Lang & Regime / Contrast & Row TVD & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Judge Util.\ $\uparrow$ & Boot $p$ vs.\ Matched / Prompt \\
+\multicolumn{9}{@{}l}{\textbf{Panel A: Prior-Mismatch Robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ Shifted, $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$ Unchanged, $n=40$/cell)}} \\
+Lang & Regime / Contrast & Row TVD & Top-1 $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean (Med) Rank & Judge Util.\ $\uparrow$ / Boot $p$ \\
 \midrule
-EN & Two-Tier (Matched) & 0.000 & 0.131 & 0.075 & 0.187 & 3.80 & -- / 0.0002 \\
-EN & Two-Tier (Dirichlet) & 0.314 & 0.117 & 0.075 & 0.227 & 3.75 & 0.7057 / 0.0002 \\
-EN & Two-Tier (Domain Skew) & 0.330 & 0.095 & 0.075 & 0.165 & 3.61 & 0.0092 / 0.0002 \\
-EN & PrivacyPrompt (Ref.) & -- & 0.525 & 0.500 & 0.477 & 4.38 & -- / -- \\
-VI & Two-Tier (Matched) & 0.000 & 0.049 & 0.025 & 0.045 & 3.31 & -- / 0.0002 \\
-VI & Two-Tier (Dirichlet) & 0.280 & 0.034 & 0.000 & 0.034 & 3.74 & 0.6785 / 0.0002 \\
-VI & Two-Tier (Domain Skew) & 0.380 & 0.037 & 0.000 & 0.037 & 3.79 & 0.7309 / 0.0002 \\
-VI & PrivacyPrompt (Ref.) & -- & 0.377 & 0.375 & 0.480 & 4.12 & -- / -- \\
+EN & Two-Tier (Matched) & 0.000 & 0.131 & 0.224 & 0.075 & 0.187 & 222.6 (24) & 3.80 (--) \\
+EN & Two-Tier (Dirichlet) & 0.314 & 0.117 & 0.271 & 0.075 & 0.227 & 148.2 (18) & 3.75 (0.7057) \\
+EN & Two-Tier (Domain Skew) & 0.330 & 0.095 & 0.176 & 0.075 & 0.165 & 578.8 (62) & 3.61 (0.0092) \\
+EN & PrivacyPrompt (Ref.) & -- & 0.525 & 0.527 & 0.500 & 0.477 & 988.8 (1) & 4.38 (--) \\
+VI & Two-Tier (Matched) & 0.000 & 0.049 & 0.143 & 0.025 & 0.045 & 570.0 (24) & 3.31 (--) \\
+VI & Two-Tier (Dirichlet) & 0.280 & 0.034 & 0.170 & 0.000 & 0.034 & 41.8 (27) & 3.74 (0.6785) \\
+VI & Two-Tier (Domain Skew) & 0.380 & 0.037 & 0.187 & 0.000 & 0.037 & 40.0 (25) & 3.79 (0.7309) \\
+VI & PrivacyPrompt (Ref.) & -- & 0.377 & 0.409 & 0.375 & 0.480 & 421.2 (34) & 4.12 (--) \\
 \midrule
-\multicolumn{8}{@{}l}{\textbf{Panel B: Co-Author Blind Human Eval ($n=60$; IAA: $\rho=0.621$, $\mathrm{QWK}=0.547$, Within-1 $=88.3\%$)}} \\
-Defense / Scope & $n$ & Rater-2 Mean & Consensus Mean & Nova-Pro Mean & Bias (Nova$-$R2) & Alignment ($\rho$) & Key Limitation \\
+\multicolumn{9}{@{}l}{\textbf{Panel B: Co-Author Blind Human Eval ($n=60$; IAA: $\rho=0.621$, $\mathrm{QWK}=0.547$, Within-1 $=88.3\%$)}} \\
+Defense / Scope & $n$ & Rater-2 Mean & Consensus Mean & Nova-Pro Mean & Bias (Nova$-$R2) & Alignment ($\rho$) & \multicolumn{2}{c@{}}{Key Limitation} \\
 \midrule
-All vs.\ Nova-Pro & 60 & -- & -- & -- & -- & Cons 0.900 / R2 0.819 & QWK 0.763 (R2), 0.547 (IAA) \\
-Two-Tier (All / VI) & 20 & 2.95 (2.80 VI) & 3.30 & 3.40 & +0.450 ($p=0.0126$) & -- & R1 leniency $+0.700$ vs.\ R2 \\
-PrivacyPrompt (All) & 20 & 3.35 & 3.58 & 3.85 & +0.500 ($p=0.0589$) & -- & Nova verbosity $+0.55$ EN \\
-Presidio (All) & 20 & 3.35 & 3.58 & 3.60 & +0.250 ($p=0.1290$) & -- & Near-zero bias \\
+All vs.\ Nova-Pro & 60 & -- & -- & -- & -- & Cons 0.900 / R2 0.819 & \multicolumn{2}{c@{}}{QWK 0.763 (R2), 0.547 (IAA)} \\
+Two-Tier (All / VI) & 20 & 2.95 (2.80 VI) & 3.30 & 3.40 & +0.450 ($p=0.0126$) & -- & \multicolumn{2}{c@{}}{R1 leniency $+0.700$ vs.\ R2} \\
+PrivacyPrompt (All) & 20 & 3.35 & 3.58 & 3.85 & +0.500 ($p=0.0589$) & -- & \multicolumn{2}{c@{}}{Nova verbosity $+0.55$ EN} \\
+Presidio (All) & 20 & 3.35 & 3.58 & 3.60 & +0.250 ($p=0.1290$) & -- & \multicolumn{2}{c@{}}{Near-zero bias} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Main-Body Summary of Prior-Mismatch Robustness and Blind Co-Author Human Evaluation.} Full breakdowns in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:paux_shift_detail} and \ref{tab:human_eval}. Reports independent non-implementer Rater-2 scoring ($2.95/5$ Two-Tier, Nova bias $+0.450$, $p=0.0126$) alongside Consensus ($\rho=0.900$).}
+\caption{\textbf{Main-Body Summary of Prior-Mismatch Robustness and Blind Co-Author Human Evaluation.} Full breakdowns in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:paux_shift_detail} and \ref{tab:human_eval}. Panel~A shows Boot $p$ vs.\ Matched (all shifts $p=0.0002$ vs.\ Prompt) and reports VI rank compression ($570.0\to 41.8/40.0$ mean, $25\to 27/26$ med) cleanly. Panel~B reports non-implementer Rater-2 scoring ($2.95/5$ Two-Tier, Nova bias $+0.450$, $p=0.0126$).}
 \label{tab:main_robustness_human}
 \end{table*}

@@ -20,6 +20,6 @@ Benign \& DoS Extensions & 10--20 & non-QI/6-QI/DoS & 84 & 67 & 40 Prompt + 24 s
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Uncached Execution Matrix.} Separates total evaluated units ($3{,}300$ multi-turn episodes + $24$ single-QI probes + $20$ benign/DoS subjects $=3{,}344$) from unique uncached Bedrock API / GPU runs ($\mathbf{2,315} = 2{,}135$ API $> \$0$ + $180$ GPU Guard-3-8B; $3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mock components used.}
+\caption{\textbf{Experimental Design \& Uncached Execution Matrix ($2{,}315$ unique uncached runs across $25$ EN / $25$ VI subjects; $3{,}344$ evaluations incl.\ $1{,}029$ cache/invariant reuses).} Unique runs comprise $2{,}135$ fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs ($3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mocks.}
 \label{tab:design_matrix}
 \end{table*}

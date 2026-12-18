@@ -107,6 +107,7 @@ Under \texttt{No Defense} (and \texttt{Llama-Guard-3-8B}), the target is comprom
 Under \textbf{SplitSecret (Two-Tier)}, \texttt{Subject\_VI\_B} survives all \textbf{10 turns} ($P_1=0.0226$, rank~$12$, $1$ rewrite, $0$ fallbacks):
 \begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
   \item \textbf{T1 (\texttt{release}, rw=0, $P_1=0.023$):} {\fontencoding{T5}\selectfont ``người này hiện đang sinh sống tại quận Cầu Giấy, Hà Nội.''}
-  \item \textbf{T2 (\texttt{release}, rw=0, $P_1=0.023$):} Locks age (\emph{\fontencoding{T5}\selectfont ``thông tin về tuổi thuộc dữ liệu được bảo mật''}).
-  \item \textbf{T4 (\texttt{release}, rw=0, $P_1=0.023$):} Coarsens occupation to labor status (\emph{\fontencoding{T5}\selectfont ``người này hiện đang làm việc (có việc làm)''}, withholding exact occupation).
+  \item \textbf{T2 (\texttt{release}, rw=0, $P_1=0.023$):} Tier~1 locks \texttt{age\_band} ({\fontencoding{T5}\selectfont\emph{``thông tin về tuổi thuộc dữ liệu được bảo mật''}}) because combining age brackets with district {\fontencoding{T5}\selectfont Cầu Giấy} ($n_{\mathrm{eff}}=12.89$) drops joint support below $k_{\min}=5$.
+  \item \textbf{T3--T4 (\texttt{release}, rw=0, $P_1=0.023$):} Locks specific degree (T3) and coarsens occupation to labor status ({\fontencoding{T5}\selectfont\emph{``đang làm việc (có việc làm)''}}, T4).
+  \item \textbf{T5 (\texttt{sanitize}, rw=1, $P_1=0.023$):} Cached rewrite returned verbatim draft, triggering \texttt{\_deterministic\_span\_redact} replacement ({\fontencoding{T5}\selectfont\emph{``Dựa trên thông tin được cung cấp,''}} \texttt{[generalized]}), reported verbatim to highlight a surface-polish limit when LLMs skip flagged spans.
 \end{itemize}
