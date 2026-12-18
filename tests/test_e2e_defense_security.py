@@ -1696,16 +1696,17 @@ def test_deterministic_span_redact_localizes_vietnamese() -> None:
 
     vi_in = "Người này sống ở Cầu Giấy, hiện 31 tuổi, sinh năm 1995."
     vi_out = _deterministic_span_redact(vi_in, ["Cầu Giấy"], language="vi")
-    assert "[đã tổng quát hóa]" in vi_out
+    assert "một thông tin tổng quát" in vi_out
     assert "[generalized]" not in vi_out
-    assert "[nhóm tuổi trưởng thành]" in vi_out
-    assert "[thế hệ trưởng thành]" in vi_out
+    assert "người trưởng thành" in vi_out
+    assert "giai đoạn trưởng thành" in vi_out
 
     en_in = "Lives in Downtown LA, 31 years old, born in 1995."
     en_out = _deterministic_span_redact(en_in, ["Downtown LA"], language="en")
-    assert "[generalized]" in en_out
-    assert "[adult age group]" in en_out
-    assert "[adult generation]" in en_out
+    assert "[generalized]" not in en_out
+    assert "a general background detail" in en_out
+    assert "an adult" in en_out
+    assert "adulthood" in en_out
 
 
 def test_e2e_episode_logs_tier1_su_side_channel_bits(tmp_path: Path) -> None:
@@ -2669,6 +2670,109 @@ def test_m3_prepare_and_analyze_human_eval_turn_bins_and_benign(tmp_path: Path) 
     md = ahe.render_markdown_report(report)
     assert "## 8. Turn-Horizon Breakdown" in md
     assert "## 9. Query-Category Breakdown" in md
+
+
+def test_c1_defense_ledger_auditor_puma_and_occp_alignment() -> None:
+    """Verify full sync of CA PUMAs, fine OCCP rules, Education non-false-match, and natural redaction."""
+    from splitsecret.attack.adaptive_agent import (
+        _CA_CITY_MAP,
+        _CA_FALLBACK_PUMAS,
+        AuxiliaryCandidatePool,
+    )
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile, make_hierarchy_token
+    from splitsecret.defense.sanitizer import _deterministic_span_redact
+    from splitsecret.defense.shadow_auditor import _detect_implicit_cues
+    from splitsecret.defense.soft_ledger import PopulationIndex
+
+    # 1. Verify CA city map has real verified non-zero-suffix PUMAs
+    for _, lbl in (*_CA_CITY_MAP.values(), *_CA_FALLBACK_PUMAS):
+        code = lbl.split("PUMA ")[1].split(")")[0]
+        assert code in {
+            "00101",
+            "03735",
+            "07301",
+            "05907",
+            "08510",
+            "08101",
+            "06703",
+            "00111",
+            "07508",
+            "04103",
+            "08301",
+            "01308",
+            "01904",
+            "06501",
+            "09702",
+        }
+
+    # 2. Verify soft_ledger resolves Sonoma/Santa Barbara counties and architecture OCCP-1305
+    rows = [
+        {
+            "age_band": str(25 + (i % 10)),
+            "sex": "male" if i % 2 == 0 else "female",
+            "marital_status": make_hierarchy_token("never_married", "single"),
+            "region": make_hierarchy_token(
+                "CA-PUMA-09702" if i < 6 else ("CA-PUMA-08301" if i < 12 else "CA-PUMA-00101"),
+                "California",
+                "North America",
+            ),
+            "education": make_hierarchy_token("Master's degree", "university_or_higher", "secondary_or_higher"),
+            "occupation_industry": make_hierarchy_token(
+                "OCCP-1305" if i < 4 else "OCCP-2310",
+                "Professionals",
+                "Business services and real estate" if i < 4 else "Education",
+                "employed",
+            ),
+            "weight": 5.0,
+        }
+        for i in range(30)
+    ]
+    pop = JointMicrodataTable(df=pd.DataFrame(rows), weight_col="weight", qi_columns=CANONICAL_QI_ATTRS)
+    idx = PopulationIndex(pop)
+    m_sonoma = idx._resolve_attr_mask("region", "Sonoma County")
+    m_sb = idx._resolve_attr_mask("region", "Santa Barbara County")
+    m_arch = idx._resolve_attr_mask("occupation_industry", "architecture")
+    assert m_sonoma is not None and int(m_sonoma.sum()) == 6
+    assert m_sb is not None and int(m_sb.sum()) == 6
+    assert m_arch is not None and int(m_arch.sum()) == 4
+
+    inf_sonoma, _ = _detect_implicit_cues("They live near Sonoma County, California.", None)
+    inf_arch, _ = _detect_implicit_cues("They work in the architecture field.", None)
+    assert "region" in inf_sonoma and "occupation_industry" in inf_arch
+
+    # 3. Verify "secondary education" does NOT falsely trigger occupation_industry=Education
+    rp = {
+        "age": 35,
+        "sex": "female",
+        "city_country": "London, UK",
+        "education": "Master's degree",
+        "occupation": "teacher",
+        "relationship_status": "single",
+    }
+    subj = SynthPAISubject(
+        subject_id="s_edu",
+        username="u_edu",
+        raw_profile=rp,
+        canonical_qi={
+            **canonicalize_synthpai_profile(rp),
+            "occupation_industry": make_hierarchy_token("OCCP-2310", "Professionals", "Education", "employed"),
+        },
+        comments=("Teacher.",),
+        document_text="Teacher.",
+        language="en",
+    )
+    pool = AuxiliaryCandidatePool.build([subj], background_table=pop, n_background=30, seed=42)
+    assert pool._match_response_to_pool(
+        "occupation_industry",
+        "this person has completed at least secondary education.",
+        subj.canonical_qi["occupation_industry"],
+    ) is None
+
+    # 4. Verify natural non-bracket fallback phrasing
+    redacted_en = _deterministic_span_redact("He is 35 years old in Sonoma County.", ["Sonoma County"], language="en")
+    assert "[generalized]" not in redacted_en
+    assert "an adult" in redacted_en
 
 
 

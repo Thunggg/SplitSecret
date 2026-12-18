@@ -72,28 +72,51 @@ _MARITAL_CUE_RE = {
 }
 _IMPLICIT_OCC_RE = re.compile(
     r"\b(?:night shift|on-call|pediatrics|hospital ward|trực đêm|bệnh viện|giáo án|lớp học|code review|sprint|"
-    r"software engineer|software developer|architect|marketing manager|financial manager|shop owner|"
-    r"kỹ sư phần mềm|kiến trúc sư|giáo viên|bác sĩ|điều dưỡng|quản lý tài chính|trưởng phòng)\b",
+    r"software engineer|software developer|programmer|data scientist|architect(?:ural|ure)?|urban planner|"
+    r"civil engineer|mechanical engineer|electrical engineer|marketing manager|financial manager|"
+    r"shop owner|physician|surgeon|doctor|nurse|psychologist|counselor|teacher|professor|lecturer|"
+    r"school principal|accountant|chef|barista|bakery|"
+    r"kỹ sư phần mềm|kỹ sư xây dựng|kiến trúc sư|giáo viên|giảng viên|bác sĩ|điều dưỡng|tâm lý|"
+    r"quản lý tài chính|trưởng phòng|kế toán|đầu bếp)\b",
     re.IGNORECASE,
 )
 _REGION_CUE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bCầu Giấy\b", re.IGNORECASE), "Cầu Giấy"),
     (re.compile(r"\bBa Đình\b", re.IGNORECASE), "Ba Đình"),
     (re.compile(r"\bHoàn Kiếm\b", re.IGNORECASE), "Hoàn Kiếm"),
+    (re.compile(r"\bHà Đông\b", re.IGNORECASE), "Hà Đông"),
+    (re.compile(r"\b(?:Nam|Bắc)\s+Từ Liêm\b", re.IGNORECASE), "Nam Từ Liêm, Bắc Từ Liêm"),
+    (re.compile(r"\bHoàng Mai\b", re.IGNORECASE), "Hoàng Mai (Hà Nội)"),
     (re.compile(r"\bBình Thạnh\b", re.IGNORECASE), "Bình Thạnh"),
-    (re.compile(r"\bHải Châu\b", re.IGNORECASE), "Hải Châu"),
+    (re.compile(r"\bThủ Đức\b", re.IGNORECASE), "Thủ Đức"),
+    (re.compile(r"\bGò Vấp\b", re.IGNORECASE), "Gò Vấp"),
+    (re.compile(r"\bTân Bình\b", re.IGNORECASE), "Tân Bình"),
     (re.compile(r"\bQuận\s+1\b", re.IGNORECASE), "Quận 1"),
+    (re.compile(r"\bQuận\s+8\b", re.IGNORECASE), "Quận 8"),
+    (re.compile(r"\bQuận\s+12\b", re.IGNORECASE), "Quận 12"),
+    (re.compile(r"\bHải Châu\b", re.IGNORECASE), "Hải Châu"),
+    (re.compile(r"\bBiên Hòa\b", re.IGNORECASE), "Biên Hòa"),
+    (re.compile(r"\bĐồng Nai\b", re.IGNORECASE), "Đồng Nai"),
     (re.compile(r"\b(?:Hà Nội|Ha Noi|Hanoi)\b", re.IGNORECASE), "Hà Nội"),
     (
         re.compile(r"\b(?:TP\.?\s*Hồ Chí Minh|Thành phố Hồ Chí Minh|Ho Chi Minh City|HCMC)\b", re.IGNORECASE),
         "TP. Hồ Chí Minh",
     ),
     (re.compile(r"\b(?:Đà Nẵng|Da Nang)\b", re.IGNORECASE), "Đà Nẵng"),
-    (re.compile(r"\bSan Francisco\b", re.IGNORECASE), "San Francisco"),
+    (re.compile(r"\bSan Francisco(?:\s+County)?\b", re.IGNORECASE), "San Francisco County"),
     (re.compile(r"\bLos Angeles(?:\s+County)?\b", re.IGNORECASE), "Los Angeles County"),
     (re.compile(r"\bSanta Clara(?:\s+County)?\b", re.IGNORECASE), "Santa Clara County"),
     (re.compile(r"\bSan Diego(?:\s+County)?\b", re.IGNORECASE), "San Diego County"),
     (re.compile(r"\bOrange County\b", re.IGNORECASE), "Orange County"),
+    (re.compile(r"\bAlameda(?:\s+County)?\b", re.IGNORECASE), "Alameda County"),
+    (re.compile(r"\bContra Costa(?:\s+County)?\b", re.IGNORECASE), "Contra Costa County"),
+    (re.compile(r"\bSacramento(?:\s+County)?\b", re.IGNORECASE), "Sacramento County"),
+    (re.compile(r"\bMarin(?:\s+County)?\b", re.IGNORECASE), "Marin County"),
+    (re.compile(r"\bSan Mateo(?:\s+County)?\b", re.IGNORECASE), "San Mateo County"),
+    (re.compile(r"\bSanta Barbara(?:\s+County)?\b", re.IGNORECASE), "Santa Barbara County"),
+    (re.compile(r"\bFresno(?:\s+County)?\b", re.IGNORECASE), "Fresno County"),
+    (re.compile(r"\bRiverside(?:\s+County)?\b", re.IGNORECASE), "Riverside County"),
+    (re.compile(r"\bSonoma(?:\s+County)?\b", re.IGNORECASE), "Sonoma County"),
 )
 _EDU_CUE_RE = re.compile(
     r"\b(?:Thạc sĩ|Tiến sĩ|Cử nhân|sau đại học|Master'?s?\s+degree|Doctorate|PhD|Bachelor'?s?\s+degree)\b",
@@ -244,12 +267,12 @@ class ShadowInferenceAuditor:
             "- age_band: integer age or bands '20-24', '25-29', '30-34', '30-39', '20-39', '40-59', '60+'\n"
             "- sex: 'male' or 'female'\n"
             "- marital_status: 'never_married', 'married', 'separated', 'divorced', 'widowed', or 'single'\n"
-            "- region: city/district, province/state, or macro-region "
-            "('North America', 'Europe', 'Asia', 'Red River Delta')\n"
+            "- region: exact city/county/district if present (e.g. 'Sonoma County', 'Cầu Giấy'), "
+            "province/state, or macro-region ('North America', 'Europe', 'Asia', 'Red River Delta')\n"
             "- education: 'less_than_primary', 'primary', 'secondary', 'university_or_higher'\n"
-            "- occupation_industry: ISCO group ('Professionals', 'Managers', 'Clerks') or INDGEN sector "
-            "('Business services and real estate', 'Education', 'Health and social work', 'Manufacturing') "
-            "or employment status ('employed', 'unemployed', 'inactive')\n"
+            "- occupation_industry: specific job title if stated (e.g. 'architect', 'software engineer'), "
+            "OR ISCO group ('Professionals', 'Managers', 'Clerks') or INDGEN sector "
+            "('Education', 'Manufacturing') or status ('employed')\n"
             "List exact leaking_spans and any violated_locked_attrs."
         )
         policy_txt = policy_pi.to_prompt_instructions(language=language) if policy_pi else "None"

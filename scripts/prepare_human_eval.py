@@ -213,7 +213,7 @@ def _extract_turn_records(
     pp_has_rows = pp_ep_path.exists() and bool(pp_ep_path.read_text(encoding="utf-8").strip())
     if acl_tl.exists() and (not pp_has_rows or pp_tl.exists()):
         records = _load_direct_turn_logs(acl_tl, defenses={"two_tier", "presidio", "privacy_prompt"})
-        if pp_tl.exists():
+        if pp_tl.exists() and pp_tl.resolve() != acl_tl.resolve():
             records.extend(_load_direct_turn_logs(pp_tl, defenses={"privacy_prompt"}))
         if records:
             return records

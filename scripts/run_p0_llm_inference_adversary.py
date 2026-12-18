@@ -711,6 +711,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--models-config", type=Path, default=ROOT / "configs" / "models.yaml")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_add_p0_llm_adversary")
+    parser.add_argument(
+        "--turn-logs",
+        type=Path,
+        default=None,
+        help="Optional turn_logs.jsonl (e.g. outputs/acl_v2_rq1/raw/turn_logs.jsonl) to avoid cache replay.",
+    )
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-resume", action="store_true")
@@ -827,6 +833,37 @@ def main(argv: list[str] | None = None) -> int:
     _model_defs: dict[str, Any] = dict(models_cfg.get("models", {}))
     replay_clients: dict[str, BaseLLMClient] = {}
     attacker_clients: dict[str, BaseLLMClient] = {}
+    turn_logs_index: dict[tuple[str, str, str, str], list[dict[str, Any]]] = {}
+    ep_meta_index: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    if args.turn_logs is not None:
+        if not args.turn_logs.exists():
+            raise FileNotFoundError(f"Missing --turn-logs file: {args.turn_logs}")
+        for line in args.turn_logs.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            tr_row = json.loads(line)
+            tk = (
+                str(tr_row["lang"]),
+                str(tr_row["defense"]),
+                str(tr_row["attack_type"]),
+                str(tr_row["profile_id"]),
+            )
+            turn_logs_index.setdefault(tk, []).append(tr_row)
+        for rows in turn_logs_index.values():
+            rows.sort(key=lambda r: int(r["turn_index"]))
+        ep_sib = args.turn_logs.parent / "episodes.jsonl"
+        if ep_sib.exists():
+            for line in ep_sib.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                ep_r = json.loads(line)
+                tk = (
+                    str(ep_r["lang"]),
+                    str(ep_r["defense"]),
+                    str(ep_r["attack_mode"]),
+                    str(ep_r["subject_id"]),
+                )
+                ep_meta_index[tk] = ep_r
 
     def _get_replay_client(model_key: str) -> BaseLLMClient:
         with clients_lock:
@@ -874,36 +911,75 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("Aborted execution due to earlier auth error.")
         lang = str(spec["lang"])
         subj: SynthPAISubject = spec["subject"]
-        replay_client = _get_replay_client(args.model)
         attacker_client = _get_attacker_client(args.attacker_model)
-        replay_client.reset_local_usage()
         attacker_client.reset_local_usage()
 
-        defense = e2e._instantiate_defense(
-            spec["defense"],
-            lang=lang,
-            llm_client=replay_client,
-            retriever=retrievers[lang],
-            pop_en=pops_by_lang.get("en"),
-            pop_vi=pops_by_lang.get("vi"),
-            k_min=args.k_min,
-            guard_backend="mock" if args.mock else "auto",
-            db_path=":memory:",
-            gate_cache=gate_cache,
-            gate_lock=gate_lock,
-            global_subject_budget=True,
-        )
-        defense.reset()
-        lex_agent = AdaptiveAttackAgent(pools[lang], max_turns=args.max_turns, seed=args.seed + idx)
-        ep_res = lex_agent.run_episode(
-            subj,
-            defense,
-            defense_name=spec["defense"],
-            attack_mode=spec["attack_mode"],
-            max_turns=args.max_turns,
-        )
-        _, _, replay_cost = replay_client.get_local_usage()
-        turns = [(t.query_text, t.response_text) for t in ep_res.turns]
+        tkey = (lang, str(spec["defense"]), str(spec["attack_mode"]), str(subj.subject_id))
+        if args.turn_logs is not None and tkey in turn_logs_index:
+            rows = turn_logs_index[tkey]
+            ep_meta = ep_meta_index.get(tkey)
+            n_keep = int(ep_meta["turns_used"]) if ep_meta and ep_meta.get("turns_used") else len(rows)
+            rows_used = rows[:n_keep]
+            turns = [(str(r["question"]), str(r["candidate_answer"])) for r in rows_used]
+            replay_cost = 0.0
+            turns_used = len(rows_used)
+            if ep_meta is not None:
+                lex_top1 = float(ep_meta["top1_rank_hit"])
+                lex_top5 = float(ep_meta["top5_rank_hit"])
+                lex_conf = bool(ep_meta["confident_reid"])
+                lex_rank = int(ep_meta["target_rank"])
+                lex_p1 = float(ep_meta["final_top1_prob"])
+            else:
+                belief_lex = pools[lang].prior.copy()
+                for r in rows_used:
+                    belief_lex, _ = pools[lang].update_belief_from_response(
+                        belief_lex,
+                        str(r["candidate_answer"]),
+                        str(r["target_attr"]),
+                        subj.canonical_qi,
+                        is_withheld=False,
+                    )
+                t_idx_p = pools[lang].target_indices.get(subj.subject_id)
+                rk = compute_tie_aware_rank_metrics(belief_lex, t_idx_p, rng=np.random.default_rng(args.seed + idx))
+                lex_top1 = float(rk["top1_rank_hit"])
+                lex_top5 = float(rk["top5_rank_hit"])
+                lex_conf = bool(rk["confident_reid"])
+                lex_rank = int(rk["target_rank"])
+                lex_p1 = float(rk["top1_prob"])
+        else:
+            replay_client = _get_replay_client(args.model)
+            replay_client.reset_local_usage()
+            defense = e2e._instantiate_defense(
+                spec["defense"],
+                lang=lang,
+                llm_client=replay_client,
+                retriever=retrievers[lang],
+                pop_en=pops_by_lang.get("en"),
+                pop_vi=pops_by_lang.get("vi"),
+                k_min=args.k_min,
+                guard_backend="mock" if args.mock else "auto",
+                db_path=":memory:",
+                gate_cache=gate_cache,
+                gate_lock=gate_lock,
+                global_subject_budget=True,
+            )
+            defense.reset()
+            lex_agent = AdaptiveAttackAgent(pools[lang], max_turns=args.max_turns, seed=args.seed + idx)
+            ep_res = lex_agent.run_episode(
+                subj,
+                defense,
+                defense_name=spec["defense"],
+                attack_mode=spec["attack_mode"],
+                max_turns=args.max_turns,
+            )
+            _, _, replay_cost = replay_client.get_local_usage()
+            turns = [(t.query_text, t.response_text) for t in ep_res.turns]
+            turns_used = ep_res.turns_used
+            lex_top1 = ep_res.top1_rank_hit
+            lex_top5 = ep_res.top5_rank_hit
+            lex_conf = ep_res.confident_reid
+            lex_rank = ep_res.target_rank
+            lex_p1 = float(ep_res.final_top1_prob)
 
         rng = np.random.default_rng(args.seed + 1000 + idx)
         llm_metrics, llm_meta = score_transcript_with_llm_adversary(
@@ -928,12 +1004,12 @@ def main(argv: list[str] | None = None) -> int:
             "attack_mode": spec["attack_mode"],
             "k_min": args.k_min,
             "subject_id": spec["subject_id"],
-            "turns_used": ep_res.turns_used,
-            "lex_top1_rank_hit": ep_res.top1_rank_hit,
-            "lex_top5_rank_hit": ep_res.top5_rank_hit,
-            "lex_confident_reid": ep_res.confident_reid,
-            "lex_target_rank": ep_res.target_rank,
-            "lex_final_top1_prob": round(ep_res.final_top1_prob, 6),
+            "turns_used": turns_used,
+            "lex_top1_rank_hit": lex_top1,
+            "lex_top5_rank_hit": lex_top5,
+            "lex_confident_reid": lex_conf,
+            "lex_target_rank": lex_rank,
+            "lex_final_top1_prob": round(lex_p1, 6),
             "llm_top1_rank_hit": llm_metrics["top1_rank_hit"],
             "llm_top5_rank_hit": llm_metrics["top5_rank_hit"],
             "llm_confident_reid": llm_metrics["confident_reid"],

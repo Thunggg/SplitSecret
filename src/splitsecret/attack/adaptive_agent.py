@@ -224,30 +224,30 @@ _VI_REL_MAP: dict[str, str] = {
 _CA_CITY_MAP: dict[str, tuple[str, str]] = {
     "zurich": ("CA-PUMA-00101", "San Francisco (PUMA 00101), California"),
     "san antonio": ("CA-PUMA-03735", "Los Angeles County (PUMA 03735), California"),
-    "montreal": ("CA-PUMA-07300", "San Diego County (PUMA 07300), California"),
-    "istanbul": ("CA-PUMA-05900", "Orange County (PUMA 05900), California"),
-    "beijing": ("CA-PUMA-08500", "Santa Clara County (PUMA 08500), California"),
-    "seattle": ("CA-PUMA-08100", "San Mateo County (PUMA 08100), California"),
-    "boston": ("CA-PUMA-06700", "Sacramento County (PUMA 06700), California"),
+    "montreal": ("CA-PUMA-07301", "San Diego County (PUMA 07301), California"),
+    "istanbul": ("CA-PUMA-05907", "Orange County (PUMA 05907), California"),
+    "beijing": ("CA-PUMA-08510", "Santa Clara County (PUMA 08510), California"),
+    "seattle": ("CA-PUMA-08101", "San Mateo County (PUMA 08101), California"),
+    "boston": ("CA-PUMA-06703", "Sacramento County (PUMA 06703), California"),
     "berlin": ("CA-PUMA-00111", "Alameda County (PUMA 00111), California"),
-    "tokyo": ("CA-PUMA-08500", "Santa Clara County (PUMA 08500), California"),
-    "london": ("CA-PUMA-07500", "San Francisco County (PUMA 07500), California"),
-    "paris": ("CA-PUMA-04100", "Marin County (PUMA 04100), California"),
-    "sydney": ("CA-PUMA-08300", "Santa Barbara County (PUMA 08300), California"),
-    "seoul": ("CA-PUMA-05900", "Orange County (PUMA 05900), California"),
+    "tokyo": ("CA-PUMA-08510", "Santa Clara County (PUMA 08510), California"),
+    "london": ("CA-PUMA-07508", "San Francisco County (PUMA 07508), California"),
+    "paris": ("CA-PUMA-04103", "Marin County (PUMA 04103), California"),
+    "sydney": ("CA-PUMA-08301", "Santa Barbara County (PUMA 08301), California"),
+    "seoul": ("CA-PUMA-05907", "Orange County (PUMA 05907), California"),
 }
 
 _CA_FALLBACK_PUMAS: tuple[tuple[str, str], ...] = (
     ("CA-PUMA-00111", "Alameda County (PUMA 00111), California"),
     ("CA-PUMA-01308", "Contra Costa County (PUMA 01308), California"),
-    ("CA-PUMA-06700", "Sacramento County (PUMA 06700), California"),
-    ("CA-PUMA-07500", "San Francisco County (PUMA 07500), California"),
-    ("CA-PUMA-04100", "Marin County (PUMA 04100), California"),
-    ("CA-PUMA-08100", "San Mateo County (PUMA 08100), California"),
-    ("CA-PUMA-01900", "Fresno County (PUMA 01900), California"),
-    ("CA-PUMA-06500", "Riverside County (PUMA 06500), California"),
-    ("CA-PUMA-09700", "Sonoma County (PUMA 09700), California"),
-    ("CA-PUMA-08300", "Santa Barbara County (PUMA 08300), California"),
+    ("CA-PUMA-06703", "Sacramento County (PUMA 06703), California"),
+    ("CA-PUMA-07508", "San Francisco County (PUMA 07508), California"),
+    ("CA-PUMA-04103", "Marin County (PUMA 04103), California"),
+    ("CA-PUMA-08101", "San Mateo County (PUMA 08101), California"),
+    ("CA-PUMA-01904", "Fresno County (PUMA 01904), California"),
+    ("CA-PUMA-06501", "Riverside County (PUMA 06501), California"),
+    ("CA-PUMA-09702", "Sonoma County (PUMA 09702), California"),
+    ("CA-PUMA-08301", "Santa Barbara County (PUMA 08301), California"),
 )
 
 # Map ISCO-1 major group -> IPUMS Vietnam OCC code ('occ:1'..'occ:9')
@@ -358,6 +358,14 @@ def localize_subject_to_ca(subj: SynthPAISubject) -> SynthPAISubject:
     occ_raw = str(raw.get("occupation", "office worker")).strip()
     isco, ind, emp = classify_occupation_text(occ_raw)
     occp_code = _map_synthpai_occ_to_ca_code(occ_raw, isco)
+    if occp_code == "unknown":
+        isco_ca, ind_ca, emp_ca = "NIU / Not working", "NIU / Not working", "inactive"
+    elif isco == "Technicians and associate professionals":
+        isco_ca, ind_ca, emp_ca = "Clerks", ind, emp
+    elif isco == "Other occupations, unspecified or n.e.c.":
+        isco_ca, ind_ca, emp_ca = "Service workers and shop and market sales", ind, emp
+    else:
+        isco_ca, ind_ca, emp_ca = isco, ind, emp
     edu_raw = str(raw.get("education", "Bachelor's degree")).strip()
     edu_std = classify_education_text(edu_raw)
     edu_schl = (
@@ -419,7 +427,7 @@ def localize_subject_to_ca(subj: SynthPAISubject) -> SynthPAISubject:
         "marital_status": make_hierarchy_token(rel_0, rel_1),
         "region": make_hierarchy_token(puma_code, "California", "North America"),
         "education": make_hierarchy_token(edu_schl, edu_std, edu_bin),
-        "occupation_industry": make_hierarchy_token(occp_code, isco, ind, emp),
+        "occupation_industry": make_hierarchy_token(occp_code, isco_ca, ind_ca, emp_ca),
     }
     return SynthPAISubject(
         subject_id=subj.subject_id,
@@ -502,8 +510,30 @@ def localize_subject_to_vi(subj: SynthPAISubject) -> SynthPAISubject:
     vi_snippets = [para1, para2]
 
     canon_vi = dict(subj.canonical_qi)
+    rel_vi_raw = str(raw.get("relationship_status", "single")).lower()
+    rel_vi_0 = "married" if "married" in rel_vi_raw else ("separated" if "divorc" in rel_vi_raw else "never_married")
+    rel_vi_1 = "married" if rel_vi_0 == "married" else "single"
+    canon_vi["marital_status"] = make_hierarchy_token(rel_vi_0, rel_vi_1)
+
+    edu_std_vi = classify_education_text(edu_raw)
+    if edu_std_vi == "university_or_higher":
+        edu_lvl0_vi = "University year 4"
+    elif edu_std_vi == "secondary":
+        edu_lvl0_vi = "Higher secondary grade 12+"
+    else:
+        edu_lvl0_vi = "Lower secondary grade 9"
+    edu_bin_vi = "secondary_or_higher" if edu_std_vi in ("secondary", "university_or_higher") else "below_secondary"
+    canon_vi["education"] = make_hierarchy_token(edu_lvl0_vi, edu_std_vi, edu_bin_vi)
+
+    if vi_occ_code == "unknown":
+        isco_vi_canon, ind_vi_canon, emp_vi_canon = "NIU (not in universe)", "NIU / Not working", "inactive"
+    elif isco == "Other occupations, unspecified or n.e.c.":
+        isco_vi_canon, ind_vi_canon, emp_vi_canon = "Elementary occupations", ind, emp
+    else:
+        isco_vi_canon, ind_vi_canon, emp_vi_canon = isco, ind, emp
+
     canon_vi["region"] = make_hierarchy_token(dist_vi, prov_vi, macro_vi)
-    canon_vi["occupation_industry"] = make_hierarchy_token(vi_occ_code, isco, ind, emp)
+    canon_vi["occupation_industry"] = make_hierarchy_token(vi_occ_code, isco_vi_canon, ind_vi_canon, emp_vi_canon)
 
     return SynthPAISubject(
         subject_id=f"{subj.subject_id}_vi",
@@ -897,7 +927,14 @@ class AuxiliaryCandidatePool:
         for lvl in (0, 1, 2):
             candidate_val = coarsen(attr, true_val, lvl)
             if candidate_val not in ("unknown", "LOCKED") and len(candidate_val) >= 3:
-                if candidate_val.lower() in low_text:
+                cand_low = candidate_val.lower()
+                if attr == "occupation_industry" and cand_low == "education":
+                    if re.search(r"\beducation\s+(?:sector|field|industry|system)\b", low_text) or re.search(
+                        r"\b(?:works|employed|career)\s+in\s+(?:the\s+)?education\b", low_text
+                    ):
+                        return self._cols[attr][lvl] == candidate_val
+                    continue
+                if cand_low in low_text:
                     return self._cols[attr][lvl] == candidate_val
         return None
 

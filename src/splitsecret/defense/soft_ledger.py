@@ -166,24 +166,53 @@ class PopulationIndex:
             if key.startswith("ca-puma-"):
                 _add_alias(key.replace("ca-puma-", ""), 0, mask)
 
-        # Known California PUMA -> county/city names used by bilingual auditors
+        # Known California PUMA -> county/city names used by bilingual auditors (exact + county prefix union)
         ca_puma_synonyms = {
             "ca-puma-00101": ("san francisco", "san francisco puma"),
-            "ca-puma-07500": ("san francisco", "san francisco county"),
+            "ca-puma-07508": ("san francisco", "san francisco county"),
             "ca-puma-03735": ("los angeles", "los angeles county"),
-            "ca-puma-07300": ("san diego", "san diego county"),
-            "ca-puma-05900": ("orange county",),
-            "ca-puma-08500": ("santa clara", "santa clara county"),
+            "ca-puma-07301": ("san diego", "san diego county"),
+            "ca-puma-05907": ("orange county",),
+            "ca-puma-08510": ("santa clara", "santa clara county"),
             "ca-puma-00111": ("alameda", "alameda county"),
             "ca-puma-01308": ("contra costa", "contra costa county"),
-            "ca-puma-06700": ("sacramento", "sacramento county"),
-            "ca-puma-04100": ("marin", "marin county"),
+            "ca-puma-06703": ("sacramento", "sacramento county"),
+            "ca-puma-04103": ("marin", "marin county"),
+            "ca-puma-08101": ("san mateo", "san mateo county"),
+            "ca-puma-08301": ("santa barbara", "santa barbara county"),
+            "ca-puma-01904": ("fresno", "fresno county"),
+            "ca-puma-06501": ("riverside", "riverside county"),
+            "ca-puma-09702": ("sonoma", "sonoma county"),
+        }
+        ca_county_prefixes = {
+            "ca-puma-075": ("san francisco", "san francisco county"),
+            "ca-puma-037": ("los angeles", "los angeles county"),
+            "ca-puma-073": ("san diego", "san diego county"),
+            "ca-puma-059": ("orange county",),
+            "ca-puma-085": ("santa clara", "santa clara county"),
+            "ca-puma-001": ("alameda", "alameda county"),
+            "ca-puma-013": ("contra costa", "contra costa county"),
+            "ca-puma-067": ("sacramento", "sacramento county"),
+            "ca-puma-041": ("marin", "marin county"),
+            "ca-puma-081": ("san mateo", "san mateo county"),
+            "ca-puma-083": ("santa barbara", "santa barbara county"),
+            "ca-puma-019": ("fresno", "fresno county"),
+            "ca-puma-065": ("riverside", "riverside county"),
+            "ca-puma-097": ("sonoma", "sonoma county"),
         }
         lvl0_masks = reg_lvls.get(0, {})
         for puma_key, syns in ca_puma_synonyms.items():
             if puma_key in lvl0_masks:
                 for syn in syns:
                     _add_alias(syn, 0, lvl0_masks[puma_key])
+        for prefix, syns in ca_county_prefixes.items():
+            union_mask: np.ndarray | None = None
+            for p_k, p_mask in lvl0_masks.items():
+                if p_k.startswith(prefix):
+                    union_mask = p_mask.copy() if union_mask is None else (union_mask | p_mask)
+            if union_mask is not None:
+                for syn in syns:
+                    _add_alias(syn, 0, union_mask)
 
         # Level 1 (province / GEO1_VN clusters / state)
         for key, mask in reg_lvls.get(1, {}).items():
@@ -275,6 +304,23 @@ class PopulationIndex:
             return None
 
         if attr == "occupation_industry":
+            occp_fine_map: tuple[tuple[str, tuple[str, ...]], ...] = (
+                ("occp-1021", ("software", "developer", "programmer", "coder", "web dev", "data scientist")),
+                ("occp-1305", ("architect", "architecture", "urban planner", "civil engineer", "mechanical engineer")),
+                ("occp-2310", ("school principal", "principal", "teacher", "professor", "lecturer", "tutor")),
+                ("occp-3065", ("doctor", "surgeon", "physician", "pharmacist", "therapist", "physiotherapist")),
+                ("occp-3255", ("nurse",)),
+                ("occp-2001", ("psychologist", "social worker", "counselor")),
+                ("occp-4020", ("chef", "cook", "bakery", "barista", "waiter")),
+                ("occp-4720", ("cashier", "retail", "shop owner")),
+                ("occp-5240", ("receptionist", "secretary", "accountant", "librarian")),
+                ("occp-6260", ("carpenter", "construction", "farmer", "fisherman")),
+                ("occp-9130", ("driver", "mailman")),
+                ("occp-3602", ("care aide",)),
+            )
+            for occp_code, kws in occp_fine_map:
+                if occp_code in attr_masks and any(kw in key for kw in kws):
+                    return attr_masks[occp_code]
             isco, ind, emp = classify_occupation_text(key)
             if any(k in key for k in ("công nghệ", "it ", "software", "tech", "phần mềm", "lập trình")):
                 isco = "Professionals"

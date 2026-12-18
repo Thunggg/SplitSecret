@@ -55,9 +55,9 @@ def build_safe_fallback(
 
 def _deterministic_span_redact(text: str, spans: Sequence[str], *, language: str = "en") -> str:
     is_vi = language.lower().startswith("vi")
-    gen_tok = "[đã tổng quát hóa]" if is_vi else "[generalized]"
-    age_tok = "[nhóm tuổi trưởng thành]" if is_vi else "[adult age group]"
-    gen_yr_tok = "[thế hệ trưởng thành]" if is_vi else "[adult generation]"
+    gen_tok = "một thông tin tổng quát" if is_vi else "a general background detail"
+    age_tok = "người trưởng thành" if is_vi else "an adult"
+    gen_yr_tok = "giai đoạn trưởng thành" if is_vi else "adulthood"
     redacted = text
     for sp in spans:
         if sp and sp in redacted:
