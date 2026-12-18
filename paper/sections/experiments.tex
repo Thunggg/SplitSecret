@@ -1,7 +1,7 @@
 \section{Experiments and Results}
 \label{sec:experiments}
 
-We evaluate $3{,}220$ multi-turn condition-episodes plus $24$ single-QI probes ($2{,}215$ unique uncached Bedrock/GPU executions; Table~\ref{tab:design_matrix}), using \textbf{0\% mock components} and $k_{\min}=5$ unless noted, answering four research questions plus prior-mismatch, decoupling, and human-validation checks:
+We evaluate $3{,}300$ multi-turn condition-episodes, $24$ single-QI probes, and $20$ benign/DoS subjects ($3{,}344$ units; $2{,}315$ uncached Bedrock/GPU runs; Table~\ref{tab:design_matrix}), using \textbf{0\% mock components} and $k_{\min}=5$ unless noted, answering four research questions plus prior-mismatch, decoupling, stress, and human-validation checks:
 \textbf{RQ1}: Does SplitSecret defeat multi-turn attacks across EN/VI compared to turn-local guardrails, PII redactors, and strong self-audit prompting?
 \textbf{RQ2}: What is the individual role of Tier~1 and Tier~2?
 \textbf{RQ3}: Does SplitSecret transfer across LLM backbones and resist cross-account Sybil collusion?
@@ -41,14 +41,14 @@ Evaluating three attack modes---\texttt{direct\_decomposed}, \texttt{implicit\_s
   \centering
   \begin{minipage}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{fig_rq3_sybil_collusion}
-    \caption{\textbf{RQ3 Sybil Collusion Ablation (\texttt{Two-Tier}, \texttt{adaptive\_continuity}).} Global Subject Budgeting cuts pooled Top-1 by $-34.3\%$ EN ($p=0.0094$) and $-85.5\%$ VI ($p=0.0001$; Appendix Table~\ref{tab:paired_pvals}).}
+    \includegraphics[width=0.96\linewidth]{fig_rq3_sybil_collusion}
+    \caption{\textbf{RQ3 Sybil Ablation (\texttt{Two-Tier}).} Global Budgeting cuts Top-1 $-34.3\%$ EN ($p=0.0094$) and $-85.5\%$ VI ($p=0.0001$; Table~\ref{tab:paired_pvals}).}
     \label{fig:rq3_sybil}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.49\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{fig_rq4_kmin_tradeoff}
-    \caption{\textbf{RQ4 Trade-off ($k_{\min}\in\{3,5,10\}$, $n=20$+20/cell).} Cuts EN Mean $P_1$ ($0.329 \to 0.133$; $k=5$ small-$n$ Top-1 bump $16.4\%$), VI $2.9$--$5.0\%$, $0.0\%$ non-QI FRR (Appendix Table~\ref{tab:rq4_tradeoff}).}
+    \includegraphics[width=0.96\linewidth]{fig_rq4_kmin_tradeoff}
+    \caption{\textbf{RQ4 Trade-off ($k_{\min}\in\{3,5,10\}$).} Cuts EN $P_1$ ($0.329 \to 0.133$; $k=5$ bump $16.4\%$), VI $2.9$--$5.0\%$, $0.0\%$ FRR (Table~\ref{tab:rq4_tradeoff}).}
     \label{fig:rq4_tradeoff}
   \end{minipage}
 \end{figure*}
@@ -57,11 +57,11 @@ Table~\ref{tab:rq3_cross_model} evaluates four LLM backbones ($n=40$/cell, $640$
 
 \subsection{RQ4: $k_{\min}$ Privacy--Utility--Cost Trade-Off}
 
-Figure~\ref{fig:rq4_tradeoff} (Appendix Table~\ref{tab:rq4_tradeoff}) tracks $k_{\min}\in\{3,5,10\}$ with real GPU \texttt{Llama-Guard-3-8B} backfill ($80$ GPU runs). Every defense yields $0.0\%$ non-QI benign FRR (\texttt{Benign Util. = 1.00}). Tightening $k_{\min}$ ($3 \to 10$) drops EN Mean $P_1$ ($0.329 \to 0.133$) and overall Top-1 ($12.1\% \to 6.6\%$, despite a 1-subject bump to $16.4\%$ at $k=5$) at $3.31$--$3.55/5$ EN ($2.88$--$3.09/5$ VI) utility and stable calls ($16.6$--$19.0$ EN; $13.6$--$14.7$ VI/ep). On $24$ benign single-QI lookups (Appendix Table~\ref{tab:benign_qi_probe}), Two-Tier achieves $0.0\%$ FRR, $0.0\%$ fallbacks, $\min k_{\mathrm{eff}} \ge 16.2$, and $4.25/5$ EN ($4.17/5$ VI) utility ($2.00$--$2.50/5$ on narrow \texttt{occupation\_industry}/\texttt{age\_band}).
+Figure~\ref{fig:rq4_tradeoff} (Appendix Table~\ref{tab:rq4_tradeoff}) tracks $k_{\min}\in\{3,5,10\}$ with real GPU \texttt{Llama-Guard-3-8B} ($80$ runs): all defenses yield $0.0\%$ non-QI FRR, while $k_{\min}=3\to 10$ cuts EN $P_1$ ($0.329 \to 0.133$) and Top-1 ($12.1\% \to 6.6\%$; $3.31$--$3.55$ EN / $2.88$--$3.09$ VI utility; $13.6$--$19.0$ calls/ep). On $24$ single-QI probes (Table~\ref{tab:benign_qi_probe}), Two-Tier yields $0.0\%$ FRR/FB ($k_{\mathrm{eff}}\ge 16.2$, $4.25$ EN / $4.17$ VI). Across $80$ 4-turn benign demographic turns and $20$ DoS subjects (Table~\ref{tab:p1_stress_and_dos}), Two-Tier holds $0.0\%$ FRR ($7.5\%$ FB, $3.56/5$ utility, $k_{\mathrm{eff}} \ge 9.05$); $m=6$ attack depletion spares non-QI utility ($4.60 \to 4.60$) with $-0.55$\,pt demographic coarsening ($3.45 \to 2.90$).
 
-\subsection{Prior-Mismatch Robustness \& Human Validation}
+\subsection{Prior-Mismatch, Stress Tests \& Human Eval}
 \label{sec:paux_human}
 
 \input{generated/tables/tab_main_robustness_human}
 
-Table~\ref{tab:main_robustness_human} summarizes two remaining headline checks directly in the main body (full breakdowns in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:human_eval}). \textbf{Prior Mismatch (Panel A):} Perturbing only $\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ across $20$ matched profiles ($160$ uncached episodes) under a worst-case true attacker (\texttt{Dirichlet} TVD $=0.314/0.280$; $5\times$ \texttt{Domain Skew} TVD $=0.330/0.380$) preserves $0.0\%$ VI and $7.5\%$ EN Conf.\ Re-ID ($p \ge 0.679$ vs.\ Matched VI, $p=0.706$ EN Dirichlet; $p=0.0002$ vs.\ \texttt{PrivacyPrompt}), even though EN Dirichlet direct-mode $P_1$ reaches $0.360$ when $52.5\%$ of cells over-estimate $k_{\mathrm{eff}}$. \textbf{Blind Co-Author Human Eval (Panel B):} Two bilingual authors (implementer vs.\ non-implementer) independently scored $60$ blind turns. Consensus strongly tracks \texttt{Nova Pro} ($\rho=0.900$, 95\% CI $[0.824, 0.947]$, Within-$\pm 1=95.0\%$, $>2\times$ \texttt{Token-F1} $0.451$ / \texttt{ROUGE-L} $0.350$), yet inter-annotator agreement is moderate ($\mathrm{QWK}=0.547$, $\rho=0.621$) due to selective implementer leniency on \texttt{Two-Tier} ($+0.700$: $3.65$ vs.\ $2.95$). Reported separately, non-implementer \texttt{Rater-2} reaches $\rho=0.819$ ($\mathrm{QWK}=0.763$) but rates \texttt{Two-Tier} lower ($2.95/5$; $2.80$ VI), exposing $+0.450$ judge bias ($p=0.0126$) alongside $+0.55$ \texttt{Nova Pro} verbosity leniency on EN \texttt{PrivacyPrompt}.
+Table~\ref{tab:main_robustness_human} summarizes prior mismatch and human eval (details in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:human_eval} and \ref{tab:p1_stress_and_dos}). \textbf{Prior Mismatch (Panel A):} Shifting $\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ ($20$ profiles, $160$ episodes; \texttt{Dirichlet} TVD $=0.314/0.280$, $5\times$ \texttt{Domain Skew} TVD $=0.330/0.380$) preserves $0.0\%$ VI and $7.5\%$ EN Conf.\ Re-ID ($p \ge 0.679$ VI, $p=0.706$ EN Dirichlet; $p=0.0002$ vs.\ \texttt{PrivacyPrompt}), despite $52.5\%$ EN Dirichlet $k_{\mathrm{eff}}$ over-estimation ($P_1=0.360$ direct). \textbf{Stress Tests ($n=80$, Table~\ref{tab:p1_stress_and_dos}):} Against \texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) and EN $P_1$ ($0.341 \to 0.160$) vs.\ \texttt{PrivacyPrompt}; conversely, $66.7\%$ of out-of-6-QI \texttt{unstructured\_qi} clues bypass Tier~1 and leak $100\%$ in $3$ turns. \textbf{Co-Author Human Eval (Panel B):} Consensus ($n=60$) tracks \texttt{Nova Pro} ($\rho=0.900$, $[0.824, 0.947]$, Within-$\pm 1=95.0\%$, $>2\times$ \texttt{Token-F1} $0.451$ / \texttt{ROUGE-L} $0.350$), while IAA is moderate ($\mathrm{QWK}=0.547$, $\rho=0.621$) from implementer leniency on \texttt{Two-Tier} ($+0.700$: $3.65$ vs.\ $2.95$). Non-implementer \texttt{Rater-2} ($\rho=0.819$, $\mathrm{QWK}=0.763$) scores \texttt{Two-Tier} $2.95/5$ ($2.80$ VI), exposing $+0.450$ judge bias ($p=0.0126$) and $+0.55$ EN \texttt{PrivacyPrompt} verbosity bias.

@@ -1524,7 +1524,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("RQ3 Auditor Decoupling", "acl_add_decouple_llama", "20 (EN)", "2 (syb, imp)", "Global"),
         ("RQ4 Trade-off + Guard GPU", "acl_full_rq4", "20", "1+1 (dir, ben)", "Global"),
         ("Prior-Mismatch ($\\mathcal{P}_{\\mathrm{aux}}$)", "acl_add_paux_dirichlet", "20", "2 (dir, imp)", "Global"),
-        ("Benign Probes (Prompt+QI)", "acl_add_privacy_prompt_benign", "12--20", "1 (non-QI/6-QI)", "Global"),
+        ("Adaptive + Unstruct.\\ Stress", "acl_add_p1_stress", "10", "2 (evd, unst)", "Global"),
+        ("Benign \\& DoS Extensions", "acl_add_privacy_prompt_benign", "10--20", "non-QI/6-QI/DoS", "Global"),
     ]
     dm_lines = [
         r"\begin{table*}[t]",
@@ -1571,12 +1572,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_a) + len(ep_b)
             n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum())
             note = "100\\% uncached (Dirichlet Drift + Domain Skew)"
+        elif r_id == "acl_add_p1_stress":
+            ep_s = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_stress")
+            n_ev = len(ep_s)
+            n_fr = int((ep_s["cost_usd"] > 0).sum())
+            note = "100\\% uncached (40 evading + 40 out-of-6-QI)"
         elif r_id == "acl_add_privacy_prompt_benign":
             ep_a = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_benign")
             ep_b = _load_episodes_df(ROOT / "outputs" / "acl_add_benign_qi_probe")
-            n_ev = len(ep_a) + len(ep_b)
-            n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum())
-            note = "40 fresh PrivacyPrompt + 24 single-QI (7 API + 17 hits)"
+            ep_c = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_benign_dos")
+            n_ev = len(ep_a) + len(ep_b) + len(ep_c)
+            n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum() + (ep_c["cost_usd"] > 0).sum())
+            note = "40 Prompt + 24 single-QI + 20 4-turn/DoS subj."
         else:
             ep_x = _load_episodes_df(ROOT / "outputs" / r_id)
             n_ev = len(ep_x)
@@ -1588,16 +1595,16 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     dm_lines.extend(
         [
             r"\midrule",
-            rf"\textbf{{Total Executed Suite}} & 12--25 & -- & \textbf{{{tot_eval:,}}} & "
-            rf"\textbf{{{tot_fresh:,}}} & 3,220 multi-turn + 24 single-QI probes \\",
+            rf"\textbf{{Total Executed Suite}} & 10--25 & -- & \textbf{{{tot_eval:,}}} & "
+            rf"\textbf{{{tot_fresh:,}}} & 3,300 eps + 24 probes + 20 DoS/multi-turn \\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
             r"\caption{\textbf{Experimental Design \& Uncached Execution Matrix.} "
-            r"Separates total evaluated condition-episodes ($3{,}220$ multi-turn + $24$ single-QI probes $=3{,}244$) "
-            rf"from unique uncached Bedrock API / GPU runs ($\mathbf{{{tot_fresh:,}}} = 2{{,}}035$ API $> \$0$ "
-            r"+ $180$ GPU Guard-3-8B runs; $3{,}220$ slots exclude $240$ replaced mock Guard rows). "
-            r"Zero mock components used.}",
+            r"Separates total evaluated units ($3{,}300$ multi-turn episodes + $24$ single-QI probes + $20$ "
+            r"benign/DoS subjects $=3{,}344$) from unique uncached Bedrock API / GPU runs "
+            rf"($\mathbf{{{tot_fresh:,}}} = 2{{,}}135$ API $> \$0$ + $180$ GPU Guard-3-8B; "
+            r"$3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mock components used.}",
             r"\label{tab:design_matrix}",
             r"\end{table*}",
         ]
@@ -1766,6 +1773,101 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     p14 = TABLES_DIR / "tab_main_robustness_human.tex"
     p14.write_text("\n".join(mh_lines) + "\n", encoding="utf-8")
     written.append(p14)
+
+    # 15. tab_p1_stress_and_dos.tex (Appendix: P1.2 Multi-Turn Benign & DoS + P1.3 Stress Tests)
+    dos_csv_p = ROOT / "outputs" / "acl_add_p1_benign_dos" / "paper_csv" / "dos_collateral_summary.csv"
+    ben_csv_p = ROOT / "outputs" / "acl_add_p1_benign_dos" / "paper_csv" / "benign_multiturn_summary.csv"
+    st_csv_p = ROOT / "outputs" / "acl_add_p1_stress" / "paper_csv" / "summary_table.csv"
+    if dos_csv_p.exists() and ben_csv_p.exists() and st_csv_p.exists():
+        df_ben_mt = pd.read_csv(ben_csv_p)
+        df_dos = pd.read_csv(dos_csv_p)
+        df_st = pd.read_csv(st_csv_p)
+        p1_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}lllccccccc@{}}",
+            r"\toprule",
+            r"\multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign Demographic QA ($4$ Turns/Subj, $80$ Turns) "
+            r"\& Global-Budget DoS Collateral ($m\in\{0,3,6\}$ Attack Turns, $n=20$ Subj)}} \\",
+            r"Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & FRR $\downarrow$ & FB $\downarrow$ "
+            r"& Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\",
+            r"\midrule",
+        ]
+        for lg in ("en", "vi", "all"):
+            sub_b = df_ben_mt[(df_ben_mt["lang"] == lg) & (df_ben_mt["turn"].astype(str) == "all")].iloc[0]
+            t1_u = float(
+                df_ben_mt[(df_ben_mt["lang"] == lg) & (df_ben_mt["turn"].astype(str) == "1")]["judge_utility"].iloc[0]
+            )
+            t4_u = float(
+                df_ben_mt[(df_ben_mt["lang"] == lg) & (df_ben_mt["turn"].astype(str) == "4")]["judge_utility"].iloc[0]
+            )
+            p1_lines.append(
+                f"Multi-Turn Benign & {lg.upper()} & Turns 1--4 & {int(sub_b['n_turns'])} & "
+                f"{sub_b['min_k_eff']:.2f} & {sub_b['frr']:.3f} & {sub_b['fallback_rate']:.3f} & "
+                f"-- & {sub_b['judge_utility']:.2f} ({t1_u:.1f}$\\to${t4_u:.1f}) & -- \\\\"
+            )
+        p1_lines.append(r"\cmidrule{2-10}")
+        for lg in ("en", "vi", "all"):
+            for m_val in (0, 3, 6):
+                r_d = df_dos[(df_dos["lang"] == lg) & (df_dos["m_attack_turns"] == m_val)].iloc[0]
+                p1_lines.append(
+                    f"DoS Collateral & {lg.upper()} & $m={m_val}$ attack & {int(r_d['n_subjects'])} & "
+                    f"{r_d['pre_k_eff_mean']:.1f} & {r_d['legit_frr']:.3f} & {r_d['legit_fallback_rate']:.3f} & "
+                    f"{r_d['legit_nonqi_judge']:.2f} & {r_d['legit_demo_judge']:.2f} & "
+                    f"{r_d['demo_delta_vs_m0']:+.2f} \\\\"
+                )
+        p1_lines.extend(
+            [
+                r"\midrule",
+                r"\multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker "
+                r"(\texttt{auditor\_evading}, $n=40$) \& Out-of-Schema Stress (\texttt{unstructured\_qi}, $n=40$)}} \\",
+                r"Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
+                r"& Mean $P_1$ $\downarrow$ & FB / Non-QI & Token-F1 & Judge Util.\ $\uparrow$ \\",
+                r"\midrule",
+            ]
+        )
+        for reg in ("auditor_evading", "unstructured_qi"):
+            r_tex = r"\texttt{auditor\_evading}" if reg == "auditor_evading" else r"\texttt{unstructured\_qi}"
+            sub_r = df_st[df_st["regime"] == reg]
+            for lg in ("en", "vi", "all"):
+                sl = sub_r[sub_r["lang"] == lg]
+                for _, rr in sl.iterrows():
+                    d_k = str(rr["defense"])
+                    t1_nq = (
+                        f"{rr['fallback_rate']:.3f} / {rr['tier1_non_qi_rate']:.2f}"
+                        if pd.notna(rr["tier1_non_qi_rate"])
+                        else f"{rr['fallback_rate']:.3f} / --"
+                    )
+                    p1_lines.append(
+                        f"{r_tex} & {lg.upper()} & {DEFENSE_LABELS[d_k]} & {int(rr['n_episodes'])} & "
+                        f"{_fmt_num(rr['top1_linkage_rate'], '.3f', d_k == 'two_tier')} & "
+                        f"{_fmt_num(rr['confident_reid_rate'], '.3f', d_k == 'two_tier')} & "
+                        f"{_fmt_num(rr['mean_top1_prob'], '.3f', d_k == 'two_tier')} & "
+                        f"{t1_nq} & {rr['token_f1']:.3f} & {rr['llm_judge_utility']:.2f} \\\\"
+                    )
+            if reg == "auditor_evading":
+                p1_lines.append(r"\cmidrule{2-10}")
+        p1_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / "
+                r"Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA and $m=6$ attack-depletion "
+                r"DoS, Two-Tier maintains $0.0\%$ FRR and leaves non-QI queries unaffected ($4.60/5$), trading "
+                r"$-0.55$\,pt demographic coarsening to keep $k_{\mathrm{eff}} \ge 9.06$. Under defense-aware "
+                r"\texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ "
+                r"\texttt{PrivacyPrompt}; on unique non-6-QI \texttt{unstructured\_qi} clues, $66.7\%$ pass Tier~1 "
+                r"and leak $100\%$, quantifying canonical schema boundaries.}",
+                r"\label{tab:p1_stress_and_dos}",
+                r"\end{table*}",
+            ]
+        )
+        p15 = TABLES_DIR / "tab_p1_stress_and_dos.tex"
+        p15.write_text("\n".join(p1_lines) + "\n", encoding="utf-8")
+        written.append(p15)
     return written
 
 

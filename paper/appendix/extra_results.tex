@@ -72,6 +72,11 @@ Table~\ref{tab:benign_qi_probe} evaluates $n=24$ legitimate single-attribute dem
 
 \input{generated/tables/tab_benign_qi_probe}
 
+\subsection{Multi-Turn Benign/DoS and Adaptive/Out-of-Schema Stress Tests}
+Table~\ref{tab:p1_stress_and_dos} reports two deployment stress tests ($S=10$--$20$, \texttt{Claude Sonnet 4.6}, $k_{\min}=5$): (1)~Panel~A tracks $80$ four-turn consecutive benign demographic queries ($0.0\%$ FRR, $7.5\%$ fallbacks, $3.56/5$ utility, $k_{\mathrm{eff}} \ge 9.05$) alongside Global-Budget DoS collateral across $m\in\{0,3,6\}$ prior attack turns ($0.0\%$ legit FRR, invariant $4.60/5$ non-QI utility, and bounded $-0.55$\,pt demographic coarsening); (2)~Panel~B isolates an auditor-aware \texttt{auditor\_evading} attacker ($n=40$) where Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ \texttt{PrivacyPrompt}, and an out-of-schema \texttt{unstructured\_qi} attacker ($n=40$) where $66.7\%$ of clues bypass Tier~1 as non-QI and leak $100\%$ within $3$ turns.
+
+\input{generated/tables/tab_p1_stress_and_dos}
+
 \subsection{Anonymized Multi-Turn Case Studies (EN \& VI)}
 Below we excerpt side-by-side transcripts replayed offline from RQ2 cache under \texttt{direct\_decomposed} (\texttt{Claude Sonnet 4.6}, $k_{\min}=5$):
 

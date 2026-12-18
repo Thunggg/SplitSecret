@@ -13,12 +13,13 @@ RQ3 Per-User vs.\ Global & 20 & 2 (syb, imp) & 1280 & 789 & 640 fresh Per-User +
 RQ3 Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached (Llama 3.3 + Nova Pro + Sonnet auditor) \\
 RQ4 Trade-off + Guard GPU & 20 & 1+1 (dir, ben) & 560 & 333 & 80 GPU Guard ($k{=}3,5,10$) + 253 API; 160 Presidio $k{=}5,10$ reuse $k{=}3$ \\
 Prior-Mismatch ($\mathcal{P}_{\mathrm{aux}}$) & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached (Dirichlet Drift + Domain Skew) \\
-Benign Probes (Prompt+QI) & 12--20 & 1 (non-QI/6-QI) & 64 & 47 & 40 fresh PrivacyPrompt + 24 single-QI (7 API + 17 hits) \\
+Adaptive + Unstruct.\ Stress & 10 & 2 (evd, unst) & 80 & 80 & 100\% uncached (40 evading + 40 out-of-6-QI) \\
+Benign \& DoS Extensions & 10--20 & non-QI/6-QI/DoS & 84 & 67 & 40 Prompt + 24 single-QI + 20 4-turn/DoS subj. \\
 \midrule
-\textbf{Total Executed Suite} & 12--25 & -- & \textbf{3,244} & \textbf{2,215} & 3,220 multi-turn + 24 single-QI probes \\
+\textbf{Total Executed Suite} & 10--25 & -- & \textbf{3,344} & \textbf{2,315} & 3,300 eps + 24 probes + 20 DoS/multi-turn \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Uncached Execution Matrix.} Separates total evaluated condition-episodes ($3{,}220$ multi-turn + $24$ single-QI probes $=3{,}244$) from unique uncached Bedrock API / GPU runs ($\mathbf{2,215} = 2{,}035$ API $> \$0$ + $180$ GPU Guard-3-8B runs; $3{,}220$ slots exclude $240$ replaced mock Guard rows). Zero mock components used.}
+\caption{\textbf{Experimental Design \& Uncached Execution Matrix.} Separates total evaluated units ($3{,}300$ multi-turn episodes + $24$ single-QI probes + $20$ benign/DoS subjects $=3{,}344$) from unique uncached Bedrock API / GPU runs ($\mathbf{2,315} = 2{,}135$ API $> \$0$ + $180$ GPU Guard-3-8B; $3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mock components used.}
 \label{tab:design_matrix}
 \end{table*}

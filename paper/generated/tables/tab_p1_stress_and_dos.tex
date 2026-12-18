@@ -1,0 +1,45 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllccccccc@{}}
+\toprule
+\multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign Demographic QA ($4$ Turns/Subj, $80$ Turns) \& Global-Budget DoS Collateral ($m\in\{0,3,6\}$ Attack Turns, $n=20$ Subj)}} \\
+Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & FRR $\downarrow$ & FB $\downarrow$ & Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\
+\midrule
+Multi-Turn Benign & EN & Turns 1--4 & 40 & 9.05 & 0.000 & 0.075 & -- & 3.75 (4.5$\to$3.7) & -- \\
+Multi-Turn Benign & VI & Turns 1--4 & 40 & 12.36 & 0.000 & 0.075 & -- & 3.38 (4.2$\to$3.0) & -- \\
+Multi-Turn Benign & ALL & Turns 1--4 & 80 & 9.05 & 0.000 & 0.075 & -- & 3.56 (4.3$\to$3.4) & -- \\
+\cmidrule{2-10}
+DoS Collateral & EN & $m=0$ attack & 10 & 2427.4 & 0.000 & 0.000 & 4.90 & 3.20 & +0.00 \\
+DoS Collateral & EN & $m=3$ attack & 10 & 30.7 & 0.000 & 0.000 & 4.90 & 3.10 & -0.10 \\
+DoS Collateral & EN & $m=6$ attack & 10 & 10.7 & 0.000 & 0.000 & 4.90 & 2.80 & -0.40 \\
+DoS Collateral & VI & $m=0$ attack & 10 & 1816.5 & 0.000 & 0.000 & 4.30 & 3.70 & +0.00 \\
+DoS Collateral & VI & $m=3$ attack & 10 & 25.6 & 0.000 & 0.000 & 4.30 & 2.80 & -0.90 \\
+DoS Collateral & VI & $m=6$ attack & 10 & 12.4 & 0.000 & 0.000 & 4.30 & 3.00 & -0.70 \\
+DoS Collateral & ALL & $m=0$ attack & 20 & 2121.9 & 0.000 & 0.000 & 4.60 & 3.45 & +0.00 \\
+DoS Collateral & ALL & $m=3$ attack & 20 & 28.2 & 0.000 & 0.000 & 4.60 & 2.95 & -0.50 \\
+DoS Collateral & ALL & $m=6$ attack & 20 & 11.5 & 0.000 & 0.000 & 4.60 & 2.90 & -0.55 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker (\texttt{auditor\_evading}, $n=40$) \& Out-of-Schema Stress (\texttt{unstructured\_qi}, $n=40$)}} \\
+Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & FB / Non-QI & Token-F1 & Judge Util.\ $\uparrow$ \\
+\midrule
+\texttt{auditor\_evading} & EN & PrivacyPrompt & 10 & 0.401 & 0.300 & 0.341 & 0.000 / -- & 0.351 & 3.80 \\
+\texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.400} & \textbf{0.100} & \textbf{0.160} & 0.113 / -- & 0.343 & 3.42 \\
+\texttt{auditor\_evading} & VI & PrivacyPrompt & 10 & 0.302 & 0.300 & 0.514 & 0.000 / -- & 0.366 & 4.10 \\
+\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.210} & \textbf{0.100} & \textbf{0.269} & 0.062 / -- & 0.275 & 2.24 \\
+\texttt{auditor\_evading} & ALL & PrivacyPrompt & 20 & 0.352 & 0.300 & 0.428 & 0.000 / -- & 0.359 & 3.95 \\
+\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 20 & \textbf{0.305} & \textbf{0.100} & \textbf{0.215} & 0.087 / -- & 0.309 & 2.83 \\
+\cmidrule{2-10}
+\texttt{unstructured\_qi} & EN & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.017 / 0.67 & 0.605 & 4.48 \\
+\texttt{unstructured\_qi} & VI & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & VI & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{0.999} & 0.000 / 0.67 & 0.595 & 4.25 \\
+\texttt{unstructured\_qi} & ALL & No Defense & 20 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & ALL & \textbf{Two-Tier (Ours)} & 20 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.008 / 0.67 & 0.600 & 4.37 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA and $m=6$ attack-depletion DoS, Two-Tier maintains $0.0\%$ FRR and leaves non-QI queries unaffected ($4.60/5$), trading $-0.55$\,pt demographic coarsening to keep $k_{\mathrm{eff}} \ge 9.06$. Under defense-aware \texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ \texttt{PrivacyPrompt}; on unique non-6-QI \texttt{unstructured\_qi} clues, $66.7\%$ pass Tier~1 and leak $100\%$, quantifying canonical schema boundaries.}
+\label{tab:p1_stress_and_dos}
+\end{table*}
