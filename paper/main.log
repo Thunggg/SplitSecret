@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  18 DEC 2026 15:11
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  18 DEC 2026 16:01
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1324,7 +1324,7 @@ Underfull \hbox (badness 5105) in paragraph at lines 14--15
 
 Underfull \hbox (badness 3657) in paragraph at lines 15--16
 \T1/ptm/b/n/10.95 (+20) RQ2): \T1/ptm/m/n/10.95 (+20) Across $\OT1/cmr/m/n/10.9
-5 2[]759$ \T1/ptm/m/n/10.95 (+20) unique un-cached
+5 2[]929$ \T1/ptm/m/n/10.95 (+20) unique un-cached
  []
 
 
@@ -1553,13 +1553,13 @@ Underfull \hbox (badness 3291) in paragraph at lines 16--17
 
 
 Underfull \hbox (badness 2065) in paragraph at lines 16--17
-\T1/ptm/m/n/10.95 (+20) splits to-tal-ing $\OT1/cmr/m/n/10.95 2[]759$ \T1/ptm/m
+\T1/ptm/m/n/10.95 (+20) splits to-tal-ing $\OT1/cmr/m/n/10.95 2[]929$ \T1/ptm/m
 /n/10.95 (+20) unique un-cached ex-e-cu-
  []
 
 
 Underfull \hbox (badness 1466) in paragraph at lines 16--17
-\T1/ptm/m/n/10.95 (+20) tions ($\OT1/cmr/m/n/10.95 2[]579$ \T1/ptm/m/n/10.95 (+
+\T1/ptm/m/n/10.95 (+20) tions ($\OT1/cmr/m/n/10.95 2[]749$ \T1/ptm/m/n/10.95 (+
 20) Bedrock API calls + $\OT1/cmr/m/n/10.95 180$ \T1/ptm/m/n/10.95 (+20) GPU
  []
 
@@ -1633,13 +1633,7 @@ Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 (hyperref)                removing `math shift' on input line 47.
 
-[6] (generated/tables/tab_main_validations_summary.tex)
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-)
+[6] (generated/tables/tab_main_validations_summary.tex))
 (sections/discussion.tex
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
@@ -1988,6 +1982,9 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [14]
+
+Package lineno Warning: Line number reference failed, re-run to get it right.
+
 (generated/tables/tab_p2_hybrid_open_qi.tex)) [15
 
 ] [16 <./generated/figures/fig_rq1_main_comparison.pdf>] [17 <./generated/figur
@@ -1997,17 +1994,21 @@ es/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_rq4_kmin_tradeoff.pdf>]
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
 Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: CA6F047C300D472501026A0D72B80D50;7532.
  ) 
 Here is how much of TeX's memory you used:
- 38571 strings out of 467871
- 870390 string characters out of 5418860
- 1550533 words of memory out of 5000000
+ 38572 strings out of 467871
+ 870405 string characters out of 5418860
+ 1550556 words of memory out of 5000000
  66080 multiletter control sequences out of 15000+600000
- 724671 words of font info for 445 fonts, out of 8000000 for 9000
+ 724669 words of font info for 445 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,12n,94p,2332b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,12n,94p,2364b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
 nconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiK
@@ -2037,170 +2038,9 @@ a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr
 8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri
 8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utm
 ri8v.pfb>
-Output written on main.pdf (20 pages, 683172 bytes).
+Output written on main.pdf (20 pages, 683646 bytes).
 PDF statistics:
  1007 PDF objects out of 1200 (max. 8388607)
  129 named destinations out of 1000 (max. 500000)
  79617 words of extra memory for PDF output out of 89155 (max. 10000000)
-
-/tables/tab_p1_stress_and_dos.tex
-LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
-(Font)              scaled to size 9.0pt on input line 42.
-)
-
-LaTeX Warning: Reference `tab:p1_side_channel' on page 12 undefined on input line 90.
-
-(generated/tables/tab_p1_side_channel.tex)
-Underfull \hbox (badness 10000) in paragraph at lines 95--96
-\T1/ptm/m/n/10.95 (+20) Below we ex-cerpt side-by-side tran-scripts
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 95--96
-\T1/ptm/m/n/10.95 (+20) re-played of-fline from RQ2 cache un-der
- []
-
-
-Underfull \hbox (badness 4353) in paragraph at lines 95--96
-\T1/zi4/m/n/10.95 direct_decomposed \T1/ptm/m/n/10.95 (+20) (\T1/zi4/m/n/10.95 Claude Sonnet 4.6\T1/ptm/m/n/10.95 (+20) ,
- []
-
-
-Underfull \hbox (badness 7308) in paragraph at lines 98--99
- []\T1/ptm/b/n/10.95 (+20) English Case Study (\T1/zi4/b/n/10.95 Subject_EN_A\T1/ptm/b/n/10.95 (+20) ):[] \T1/ptm/m/n/10.95 (+20) Un-
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 98--99
-\T1/ptm/m/n/10.95 (+20) der \T1/zi4/m/n/10.95 No Defense \T1/ptm/m/n/10.95 (+20) (and iden-ti-cal to real
- []
-
-[12]
-LaTeX Font Info:    Trying to load font information for T5+ptm on input line 113.
- (C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5ptm.fd
-File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
-)
-
-Package microtype Warning: I cannot find a protrusion list for font
-(microtype)                `T5/ptm/m/n/10.95'. Switching off
-(microtype)                protrusion for this font on input line 113.
-
-
-Package microtype Warning: I cannot find a protrusion list for font
-(microtype)                `T5/ptm/m/it/10.95'. Switching off
-(microtype)                protrusion for this font on input line 119.
-
-
-Underfull \hbox (badness 2443) in paragraph at lines 121--122
-\T1/ptm/m/n/10.95 (+20) (\T5/ptm/m/it/10.95 (+20) ``Düa tr¶n thæng tin ^^_÷ñc cung c§p,''
- []
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 124.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 124.
-
-
-LaTeX Warning: Reference `tab:p0_static_k' on page 13 undefined on input line 125.
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [13{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}] (generated/tables/tab_p0_static_k.tex)
-
-LaTeX Warning: Reference `tab:p0_llm_adversary' on page 14 undefined on input line 130.
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- (generated/tables/tab_p0_llm_adversary.tex)
-
-LaTeX Warning: Reference `tab:p2_hybrid_open_qi' on page 14 undefined on input line 135.
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 135--136
-\T1/ptm/m/n/10.95 (+20) Table [] eval-u-ates aug-ment-ing canon-i-
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 135--136
-\T1/ptm/m/n/10.95 (+20) cal \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m/n/10.95 (+20) with an open-vocabulary
- []
-
-
-Underfull \hbox (badness 10000) in paragraph at lines 135--136
-\T1/ptm/m/n/10.95 (+20) PII/unstructured-QI redac-tion pass (\T1/zi4/m/n/10.95 Hybrid
- []
-
-
-Underfull \hbox (badness 3590) in paragraph at lines 135--136
-\T1/zi4/m/n/10.95 unstructured_qi \T1/ptm/m/n/10.95 (+20) bench-mark ($\OT1/cmr/m/n/10.95 10$ \T1/ptm/m/n/10.95 (+20) EN + $\OT1/cmr/m/n/10.95 10$
- []
-
-
-Underfull \hbox (badness 3260) in paragraph at lines 135--136
-\T1/ptm/m/n/10.95 (+20) and com-mu-nity projects out-side fixed NER
- []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [14] (generated/tables/tab_p2_hybrid_open_qi.tex))
-
-Package natbib Warning: There were undefined citations.
-
-[15
-
-] [16 <./generated/figures/fig_rq1_main_comparison.pdf>] [17 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_rq4_kmin_tradeoff.pdf>] [18] [19] [20] (main.aux
-
-Package natbib Warning: Citation(s) may have changed.
-(natbib)                Rerun to get citations correct.
-
-)
- ***********
-LaTeX2e <2025-11-01>
-L3 programming layer <2025-12-24>
- ***********
-
-
-LaTeX Warning: There were undefined references.
-
-
-LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
-
-
-Package rerunfilecheck Warning: File `main.out' has changed.
-(rerunfilecheck)                Rerun to get outlines right
-(rerunfilecheck)                or use package `bookmark'.
-
-Package rerunfilecheck Info: Checksums for `main.out':
-(rerunfilecheck)             Before: 29253D037FEF4C6FC4D9B93CF4A918A5;4096
-(rerunfilecheck)             After:  CA6F047C300D472501026A0D72B80D50;7532.
- ) 
-Here is how much of TeX's memory you used:
- 38545 strings out of 467871
- 870208 string characters out of 5418860
- 1540374 words of memory out of 5000000
- 66052 multiletter control sequences out of 15000+600000
- 724671 words of font info for 445 fonts, out of 8000000 for 9000
- 1141 hyphenation exceptions out of 8191
- 84i,12n,94p,2371b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
-<C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/Inconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/helvetic/uhvb8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb>
-Output written on main.pdf (20 pages, 665451 bytes).
-PDF statistics:
- 905 PDF objects out of 1000 (max. 8388607)
- 129 named destinations out of 1000 (max. 500000)
- 79529 words of extra memory for PDF output out of 89155 (max. 10000000)
 

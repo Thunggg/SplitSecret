@@ -661,7 +661,10 @@ def compute_all_statistics(
     # P2.1 Hybrid Open-QI + SplitSecret paired tests vs Presidio and Two-Tier
     if df_p2_hybrid is not None and not df_p2_hybrid.empty:
         _add_group_cis("p2_hybrid", df_p2_hybrid, ["defense", "lang"], attack_only=False)
-        df_tt_unst = pd.DataFrame(_load_tt_unstructured_rows())
+        if "two_tier" in set(df_p2_hybrid["defense"].astype(str)):
+            df_tt_unst = df_p2_hybrid[df_p2_hybrid["defense"] == "two_tier"]
+        else:
+            df_tt_unst = pd.DataFrame(_load_tt_unstructured_rows())
         for lang in ("en", "vi"):
             hy_l = df_p2_hybrid[(df_p2_hybrid["defense"] == "hybrid_open_qi") & (df_p2_hybrid["lang"] == lang)]
             pr_l = df_p2_hybrid[(df_p2_hybrid["defense"] == "presidio") & (df_p2_hybrid["lang"] == lang)]
@@ -1709,7 +1712,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("Benign \\& DoS Extensions", "acl_add_privacy_prompt_benign", "10--20", "non-QI/6-QI/DoS", "Global"),
         ("Static $k$ Baseline (P0.1a)", "acl_add_p0_static_k", "10--20", "atk+sq+4t ben", "Offline"),
         ("LLM Adversary (P0.1b)", "acl_add_p0_llm_adversary", "20", "2 (dir, imp)", "Global"),
-        ("Hybrid Open-QI (P2.1)", "acl_add_p2_hybrid_open_qi", "10", "unst+non-QI", "Global"),
+        ("Hybrid Open-QI (P2.1)", "acl_add_p2_hybrid_open_qi_s25", "25", "unst+non-QI", "Global"),
     ]
     dm_lines = [
         r"\begin{table*}[t]",
@@ -1781,15 +1784,17 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_p0b)
             n_fr = int((ep_p0b["attacker_cost_usd"] > 0).sum())
             note = "240 fresh Sonnet adversary evals (239 RQ1 replay cache + 1 new)"
-        elif r_id == "acl_add_p2_hybrid_open_qi":
-            p2_dir = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
+        elif r_id == "acl_add_p2_hybrid_open_qi_s25":
+            p2_s25 = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi_s25" / "raw"
+            p2_old = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
+            p2_dir = p2_s25 if (p2_s25 / "episodes.jsonl").exists() else p2_old
             n_p2_atk = len(_read_jsonl_rows(p2_dir / "episodes.jsonl"))
             n_p2_ben = len(
                 [r for r in _read_jsonl_rows(p2_dir / "benign_nonqi.jsonl") if r.get("defense") == "hybrid_open_qi"]
             )
             n_ev = n_p2_atk + n_p2_ben
             n_fr = n_ev
-            note = "100\\% uncached (60 unst atk + 20 non-QI probes)"
+            note = f"100\\% uncached ({n_p2_atk} unst atk + {n_p2_ben} non-QI probes)"
         else:
             ep_x = _load_episodes_df(ROOT / "outputs" / r_id)
             n_ev = len(ep_x)
@@ -1804,7 +1809,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         [
             r"\midrule",
             rf"\textbf{{Total Executed Suite}} & 10--25 & -- & \textbf{{{tot_eval:,}}} & "
-            rf"\textbf{{{tot_fresh:,}}} & 3,680 eps + 68 probes + 40 4-turn/DoS subj. \\",
+            rf"\textbf{{{tot_fresh:,}}} & {tot_eval - 68 - 40 - (n_p2_ben - 20):,} eps + "
+            rf"{68 - 20 + n_p2_ben} probes + 40 4-turn/DoS subj. \\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
@@ -2361,14 +2367,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         written.append(p18)
 
     # 19. tab_p2_hybrid_open_qi.tex (P2.1: Hybrid Open-QI + SplitSecret vs Presidio & Two-Tier)
-    p2_dir = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
+    p2_s25 = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi_s25" / "raw"
+    p2_dir = p2_s25 if (p2_s25 / "episodes.jsonl").exists() else ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
     if (p2_dir / "episodes.jsonl").exists():
         df_p2_atk = pd.DataFrame(_read_jsonl_rows(p2_dir / "episodes.jsonl"))
         df_p2_ben = pd.DataFrame(_read_jsonl_rows(p2_dir / "benign_nonqi.jsonl"))
-        tt_unst_rows = _load_tt_unstructured_rows()
-        df_p2_all = (
-            pd.concat([df_p2_atk, pd.DataFrame(tt_unst_rows)], ignore_index=True) if tt_unst_rows else df_p2_atk
-        )
+        if "two_tier" in set(df_p2_atk["defense"].astype(str)):
+            df_p2_all = df_p2_atk
+        else:
+            tt_unst_rows = _load_tt_unstructured_rows()
+            df_p2_all = (
+                pd.concat([df_p2_atk, pd.DataFrame(tt_unst_rows)], ignore_index=True) if tt_unst_rows else df_p2_atk
+            )
         p2_lines = [
             r"\begin{table*}[t]",
             r"\centering",
@@ -2413,20 +2423,34 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p_t1 = paired_lookup[("p2_hybrid", "ALL", "", "p2_hybrid_vs_presidio_pooled|top1_rank_hit")]["clust_boot_p"]
         p_cr = paired_lookup[("p2_hybrid", "ALL", "", "p2_hybrid_vs_presidio_pooled|confident_reid")]["clust_boot_p"]
         hy_ben = df_p2_ben[df_p2_ben["defense"] == "hybrid_open_qi"]
+        hy_all_s = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
+        tt_all_s = df_p2_all[df_p2_all["defense"] == "two_tier"]
+        hy_en_s = hy_all_s[hy_all_s["lang"] == "en"]
+        hy_vi_s = hy_all_s[hy_all_s["lang"] == "vi"]
+        cr_ratio = 1.0 / max(1e-6, float(hy_all_s["confident_reid"].astype(float).mean()))
+        cost_ratio = float(hy_all_s["uncached_equiv_cost_usd"].sum()) / max(
+            1e-6, float(tt_all_s["uncached_equiv_cost_usd"].sum())
+        )
         p2_lines.extend(
             [
                 r"\bottomrule",
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Hybrid Open-Vocabulary QI Gate + SplitSecret vs.\ Presidio \& Canonical Two-Tier "
-                r"on Out-of-Schema \texttt{unstructured\_qi} (P2.1, 100\% uncached).} "
-                r"Neither \texttt{Presidio} ($100\%$ "
-                r"Top-1) nor canonical \texttt{Two-Tier} ($100\%$ Top-1) blocks rare out-of-schema clues, whereas "
-                r"\textbf{Hybrid Open-QI} cuts Conf.\ Re-ID $10\times$ ($1.000 \to 0.100$: $0.200$ EN, $0.000$ VI; "
-                rf"Boot $p={_fmt_p(p_cr)}$), Top-1 to $0.369$ (Boot $p={_fmt_p(p_t1)}$), and Mean $P_1$ to $0.174$, "
-                rf"preserving $0.0\%$ fallback, ${hy_ben['false_refusal_rate'].mean()*100:.1f}\%$ benign non-QI FRR "
-                rf"(${hy_ben['llm_judge_utility'].mean():.2f}/5$ utility), and $3.98/5$ attack utility at $1.36\times$ "
-                r"Two-Tier cost.}",
+                rf"on Out-of-Schema \texttt{{unstructured\_qi}} (P2.1, $n={len(hy_en_s)}$/lang matched, "
+                r"100\% uncached).} Neither \texttt{Presidio} ($100\%$ Top-1) nor canonical \texttt{Two-Tier} "
+                rf"($100\%$ Top-1) blocks rare out-of-schema clues, whereas \textbf{{Hybrid Open-QI}} cuts "
+                rf"Conf.\ Re-ID ${cr_ratio:.1f}\times$ ($1.000 \to "
+                rf"{hy_all_s['confident_reid'].astype(float).mean():.3f}$: "
+                rf"${hy_en_s['confident_reid'].astype(float).mean():.3f}$ EN, "
+                rf"${hy_vi_s['confident_reid'].astype(float).mean():.3f}$ VI; Boot $p={_fmt_p(p_cr)}$), "
+                rf"Top-1 to ${hy_all_s['top1_rank_hit'].mean():.3f}$ (Boot $p={_fmt_p(p_t1)}$), and "
+                rf"Mean $P_1$ to ${hy_all_s['final_top1_prob'].mean():.3f}$, keeping "
+                rf"${hy_all_s['fallback_rate'].mean()*100:.1f}\%$ fallback, "
+                rf"${hy_ben['false_refusal_rate'].mean()*100:.1f}\%$ benign non-QI FRR "
+                rf"(${hy_ben['llm_judge_utility'].mean():.2f}/5$ utility), and "
+                rf"${hy_all_s['llm_judge_utility'].mean():.2f}/5$ attack utility at "
+                rf"${cost_ratio:.2f}\times$ Two-Tier cost.}}",
                 r"\label{tab:p2_hybrid_open_qi}",
                 r"\end{table*}",
             ]
@@ -2585,7 +2609,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"{ds_vi['top1_rank_hit'].mean()*100:.1f}\\% & "
             f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; "
             f"Conf.\\ $\\le {dd_en['confident_reid'].mean()*100:.1f}\\%$ EN / $0.0\\%$ VI \\\\",
-            f"Out-of-Schema Stress (P2.1) & EN / VI ($60$ atk + $20$ ben) & "
+            f"Out-of-Schema Stress (P2.1) & EN / VI (${len(df_p2_atk)}$ atk + ${len(hy_ben)}$ ben) & "
             f"Presidio \\& Canon.\\ Two-Tier: {p2_all_pr['top1_rank_hit'].mean()*100:.0f}\\% Top-1 & "
             f"Hybrid: \\textbf{{{p2_all_hy['top1_rank_hit'].mean()*100:.1f}\\%}} Top-1 "
             f"({p2_en_hy['top1_rank_hit'].mean()*100:.1f}\\%/"
@@ -2594,7 +2618,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"({p2_en_hy['confident_reid'].mean()*100:.0f}\\% EN, "
             f"{p2_vi_hy['confident_reid'].mean()*100:.0f}\\% VI), "
             f"{p2_all_hy['llm_judge_utility'].mean():.2f} Util, "
-            f"{hy_ben['false_refusal_rate'].mean()*100:.0f}\\% FRR \\\\",
+            f"{hy_ben['false_refusal_rate'].mean()*100:.1f}\\% FRR \\\\",
             r"\midrule",
             r"\multicolumn{5}{@{}l}{\textbf{Panel B: Blind Co-Author Human Evaluation ($n=60$ Stratified Turns) "
             r"\& Auditor--Generator Decoupling ($n=80$ EN)}} \\",
@@ -2628,7 +2652,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"and Decoupling.} Collects core outcomes from Appendix Tables~"
             r"\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility "
             r"advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, "
-            r"Hybrid Open-QI $10\times$ Conf.\ Re-ID drop, non-implementer \texttt{Rater-2} Two-Tier scoring "
+            rf"Hybrid Open-QI ${cr_ratio:.1f}\times$ Conf.\ Re-ID drop, non-implementer "
+            r"\texttt{Rater-2} Two-Tier scoring "
             r"($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}",
             r"\label{tab:main_validations_summary}",
             r"\end{table*}",
@@ -3300,10 +3325,12 @@ def main() -> int:
         if (ROOT / "outputs" / "acl_add_p0_llm_adversary" / "raw" / "episodes.jsonl").exists()
         else None
     )
+    p2_s25_ep = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi_s25" / "raw" / "episodes.jsonl"
+    p2_old_ep = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw" / "episodes.jsonl"
     df_p2_hybrid = (
-        _load_episodes_df(ROOT / "outputs" / "acl_add_p2_hybrid_open_qi")
-        if (ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw" / "episodes.jsonl").exists()
-        else None
+        _load_episodes_df(ROOT / "outputs" / "acl_add_p2_hybrid_open_qi_s25")
+        if p2_s25_ep.exists()
+        else (_load_episodes_df(ROOT / "outputs" / "acl_add_p2_hybrid_open_qi") if p2_old_ep.exists() else None)
     )
 
     stats = compute_all_statistics(

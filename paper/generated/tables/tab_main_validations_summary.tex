@@ -12,7 +12,7 @@ Static $k$ vs.\ Dynamic (P0.1a) & EN ($40$ atk + $52$ ben) & Static~$k$: 0.05\% 
 Static $k$ vs.\ Dynamic (P0.1a) & VI ($40$ atk + $52$ ben) & Static~$k$: 0.02\% Top-1, 20\% 4t FRR & Two-Tier: 4.9\% Top-1, \textbf{0\%} FRR & +0.32\,pt Atk ($p=0.0124$), +1.33 SQ, +1.25 4t \\
 LLM Inference Adv.\ (P0.1b) & EN / VI ($n=240$, $100\%$ OK) & ND 95.0\%/82.5\%; PP 35.4\%/15.3\% & \textbf{6.7\% EN / 8.2\% VI} (\textbf{0.0\% Conf.}) & $P_1 \le 0.024$; $p=0.0002$ EN, $p=0.3956$ VI vs.\ PP \\
 Prior Mismatch (Dir / Skew) & EN / VI ($n=160$) & Matched: 13.1\% EN / 4.9\% VI & EN 11.7\%/9.5\%, VI 3.4\%/3.7\% & TVD $0.28$--$0.38$; Conf.\ $\le 7.5\%$ EN / $0.0\%$ VI \\
-Out-of-Schema Stress (P2.1) & EN / VI ($60$ atk + $20$ ben) & Presidio \& Canon.\ Two-Tier: 100\% Top-1 & Hybrid: \textbf{36.9\%} Top-1 (33.6\%/40.1\%) & Conf.\ $100\%\to \mathbf{10\%}$ (20\% EN, 0\% VI), 3.98 Util, 0\% FRR \\
+Out-of-Schema Stress (P2.1) & EN / VI ($200$ atk + $50$ ben) & Presidio \& Canon.\ Two-Tier: 100\% Top-1 & Hybrid: \textbf{58.8\%} Top-1 (61.5\%/56.0\%) & Conf.\ $100\%\to \mathbf{30\%}$ (44\% EN, 16\% VI), 3.96 Util, 2.0\% FRR \\
 \midrule
 \multicolumn{5}{@{}l}{\textbf{Panel B: Blind Co-Author Human Evaluation ($n=60$ Stratified Turns) \& Auditor--Generator Decoupling ($n=80$ EN)}} \\
 Evaluation Axis & Scope & Primary Metric / Alignment & Biases / Diagnostics & Summary Takeaway \\
@@ -23,6 +23,6 @@ Auditor Decoupling (RQ3) & EN ($n=80$, Sonnet Aud.) & FB $5.1\times\downarrow$ (
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Main-Body Summary of Auxiliary Validations, Co-Author Human Evaluation, and Decoupling.} Collects core outcomes from Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, Hybrid Open-QI $10\times$ Conf.\ Re-ID drop, non-implementer \texttt{Rater-2} Two-Tier scoring ($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}
+\caption{\textbf{Main-Body Summary of Auxiliary Validations, Co-Author Human Evaluation, and Decoupling.} Collects core outcomes from Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, Hybrid Open-QI $3.3\times$ Conf.\ Re-ID drop, non-implementer \texttt{Rater-2} Two-Tier scoring ($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}
 \label{tab:main_validations_summary}
 \end{table*}

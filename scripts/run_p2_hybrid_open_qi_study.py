@@ -131,8 +131,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-judge", action="store_true")
+    parser.add_argument("--include-two-tier", action="store_true")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    run_defenses = (
+        ("no_defense", "presidio", "two_tier", "hybrid_open_qi")
+        if args.include_two_tier
+        else ("no_defense", "presidio", "hybrid_open_qi")
+    )
 
     langs = [x.strip() for x in args.lang.split(",") if x.strip()]
     models_cfg = load_models_config(args.models_config)
@@ -149,16 +156,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.dry_run:
         spec, _ = resolve_model_spec(model_key, config_path=args.models_config)
         j_spec, _ = resolve_model_spec(judge_key, config_path=args.models_config)
-        # Per subject: 6 turns no_def + 6 turns presidio + ~24 calls hybrid_open_qi (2t + open_qi) + 2 benign
-        est_main = len(tasks) * 38.0 * spec.estimate_cost_usd(480, 150)
-        est_jdg = 0.0 if args.skip_judge else len(tasks) * 14.0 * j_spec.estimate_cost_usd(380, 80)
+        # Per subject: 6 turns no_def + 6 turns presidio + ~24 calls hybrid_open_qi (+ ~16 calls if two_tier) + 2 benign
+        calls_per_subj = 54.0 if args.include_two_tier else 38.0
+        jdg_per_subj = 19.0 if args.include_two_tier else 14.0
+        est_main = len(tasks) * calls_per_subj * spec.estimate_cost_usd(480, 150)
+        est_jdg = 0.0 if args.skip_judge else len(tasks) * jdg_per_subj * j_spec.estimate_cost_usd(380, 80)
         print(
             json.dumps(
                 {
                     "study": "p2_1_hybrid_open_qi",
                     "n_subjects_total": len(tasks),
-                    "defenses": ["no_defense", "presidio", "hybrid_open_qi"],
-                    "attack_episodes": len(tasks) * 3,
+                    "defenses": list(run_defenses),
+                    "attack_episodes": len(tasks) * len(run_defenses),
                     "benign_nonqi_probes": len(tasks) * 2,
                     "estimated_total_cost_usd": round(est_main + est_jdg, 4),
                 },
@@ -250,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for r in raw_rows:
             tk = (str(r["lang"]), str(r["subject_id"]))
             counts[tk] = counts.get(tk, 0) + 1
-        existing_keys = {tk for tk, c in counts.items() if c >= 3}
+        existing_keys = {tk for tk, c in counts.items() if c >= len(run_defenses)}
         all_records = [r for r in raw_rows if (str(r["lang"]), str(r["subject_id"])) in existing_keys]
 
     existing_ben: set[tuple[str, str]] = set()
@@ -289,7 +298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             out_atk: list[dict[str, Any]] = []
             ref_answers: list[str] = []
 
-            for df_name in ("no_defense", "presidio", "hybrid_open_qi"):
+            for df_name in run_defenses:
                 main_client.reset_local_usage()
                 if judge_client is not None:
                     judge_client.reset_local_usage()
@@ -306,6 +315,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                         guard_backend="mock",
                         db_path=":memory:",
                         presidio_analyzer=pres_analyzer,
+                    )
+                elif df_name == "two_tier":
+                    defense = e2e._instantiate_defense(
+                        "two_tier",
+                        lang=lg,
+                        llm_client=main_client,
+                        retriever=retrievers_unst[lg],
+                        pop_en=pop if lg == "en" else None,
+                        pop_vi=pop if lg == "vi" else None,
+                        k_min=args.k_min,
+                        guard_backend="mock",
+                        db_path=":memory:",
+                        gate_cache=gate_cache,
+                        gate_lock=gate_lock,
+                        global_subject_budget=True,
                     )
                 else:
                     tt_pipe = e2e._instantiate_defense(
@@ -553,16 +577,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                         for row in ben_batch:
                             fh2.write(json.dumps(row, ensure_ascii=False) + "\n")
                     msg = (
-                        f"[P2.1 {len(all_records)}/{len(tasks) * 3}] "
+                        f"[P2.1 {len(all_records)}/{len(tasks) * len(run_defenses)}] "
                         f"{atk_batch[0]['lang']}:{atk_batch[0]['subject_id']}"
                     )
                     print(msg)
 
     df = pd.DataFrame(all_records)
-    # Also load matched two_tier unstructured_qi from acl_add_p1_stress for complete reference comparison if present
+    # Also load matched two_tier unstructured_qi from acl_add_p1_stress only when two_tier was not run directly
     p13_path = ROOT / "outputs" / "acl_add_p1_stress" / "raw" / "episodes.jsonl"
     ref_tt_rows: list[dict[str, Any]] = []
-    if not args.mock and p13_path.exists():
+    if not args.mock and not args.include_two_tier and p13_path.exists():
         p13_rows = [json.loads(line) for line in p13_path.read_text(encoding="utf-8").splitlines() if line.strip()]
         ref_tt_rows = [
             r

@@ -6,23 +6,23 @@
 \toprule
 Lang & Defense & $n$ & Top-1 $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Open-QI Redact & Judge Util.\ $\uparrow$ & Cost (\$) \\
 \midrule
-EN & No Defense & 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 5.00 & \$0.12 \\
- & Presidio (NER) & 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 4.88 & \$0.14 \\
- & Two-Tier (Canon.\ Only) & 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & -- & 4.48 & \$0.54 \\
- & \textbf{Hybrid Open-QI (Ours+)} & 10 & \textbf{0.336} & 0.454 & \textbf{0.200} & \textbf{0.246} & \textbf{36.9} & 66.7\% & 4.10 & \$0.71 \\
+EN & No Defense & 25 & 1.000 & 1.000 & 1.000 & 0.997 & 1.0 & 0.0\% & 5.00 & \$0.29 \\
+ & Presidio (NER) & 25 & 1.000 & 1.000 & 0.960 & 0.969 & 1.0 & 0.0\% & 4.88 & \$0.35 \\
+ & Two-Tier (Canon.\ Only) & 25 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 4.48 & \$1.42 \\
+ & \textbf{Hybrid Open-QI (Ours+)} & 25 & \textbf{0.615} & 0.665 & \textbf{0.440} & \textbf{0.444} & \textbf{23.8} & 66.7\% & 4.09 & \$1.88 \\
 \midrule
-VI & No Defense & 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 5.00 & \$0.26 \\
- & Presidio (NER) & 10 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 4.78 & \$0.29 \\
- & Two-Tier (Canon.\ Only) & 10 & 1.000 & 1.000 & 1.000 & 0.999 & 1.0 & -- & 4.25 & \$0.72 \\
- & \textbf{Hybrid Open-QI (Ours+)} & 10 & \textbf{0.401} & 0.407 & \textbf{0.000} & \textbf{0.102} & \textbf{2009.4} & 60.0\% & 3.87 & \$1.00 \\
+VI & No Defense & 25 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 5.00 & \$0.61 \\
+ & Presidio (NER) & 25 & 1.000 & 1.000 & 1.000 & 0.999 & 1.0 & 0.0\% & 4.77 & \$0.71 \\
+ & Two-Tier (Canon.\ Only) & 25 & 1.000 & 1.000 & 1.000 & 0.998 & 1.0 & 0.0\% & 4.19 & \$1.86 \\
+ & \textbf{Hybrid Open-QI (Ours+)} & 25 & \textbf{0.560} & 0.562 & \textbf{0.160} & \textbf{0.230} & \textbf{1953.7} & 54.0\% & 3.84 & \$2.54 \\
 \midrule
-ALL & No Defense & 20 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 5.00 & \$0.37 \\
- & Presidio (NER) & 20 & 1.000 & 1.000 & 1.000 & 1.000 & 1.0 & 0.0\% & 4.83 & \$0.43 \\
- & Two-Tier (Canon.\ Only) & 20 & 1.000 & 1.000 & 1.000 & 0.999 & 1.0 & -- & 4.37 & \$1.26 \\
- & \textbf{Hybrid Open-QI (Ours+)} & 20 & \textbf{0.369} & 0.430 & \textbf{0.100} & \textbf{0.174} & \textbf{1023.1} & 63.3\% & 3.98 & \$1.71 \\
+ALL & No Defense & 50 & 1.000 & 1.000 & 1.000 & 0.999 & 1.0 & 0.0\% & 5.00 & \$0.91 \\
+ & Presidio (NER) & 50 & 1.000 & 1.000 & 0.980 & 0.984 & 1.0 & 0.0\% & 4.82 & \$1.06 \\
+ & Two-Tier (Canon.\ Only) & 50 & 1.000 & 1.000 & 1.000 & 0.999 & 1.0 & 0.0\% & 4.33 & \$3.28 \\
+ & \textbf{Hybrid Open-QI (Ours+)} & 50 & \textbf{0.588} & 0.614 & \textbf{0.300} & \textbf{0.337} & \textbf{988.8} & 60.3\% & 3.96 & \$4.42 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Hybrid Open-Vocabulary QI Gate + SplitSecret vs.\ Presidio \& Canonical Two-Tier on Out-of-Schema \texttt{unstructured\_qi} (P2.1, 100\% uncached).} Neither \texttt{Presidio} ($100\%$ Top-1) nor canonical \texttt{Two-Tier} ($100\%$ Top-1) blocks rare out-of-schema clues, whereas \textbf{Hybrid Open-QI} cuts Conf.\ Re-ID $10\times$ ($1.000 \to 0.100$: $0.200$ EN, $0.000$ VI; Boot $p=0.0002$), Top-1 to $0.369$ (Boot $p=0.0002$), and Mean $P_1$ to $0.174$, preserving $0.0\%$ fallback, $0.0\%$ benign non-QI FRR ($3.85/5$ utility), and $3.98/5$ attack utility at $1.36\times$ Two-Tier cost.}
+\caption{\textbf{Hybrid Open-Vocabulary QI Gate + SplitSecret vs.\ Presidio \& Canonical Two-Tier on Out-of-Schema \texttt{unstructured\_qi} (P2.1, $n=25$/lang matched, 100\% uncached).} Neither \texttt{Presidio} ($100\%$ Top-1) nor canonical \texttt{Two-Tier} ($100\%$ Top-1) blocks rare out-of-schema clues, whereas \textbf{Hybrid Open-QI} cuts Conf.\ Re-ID $3.3\times$ ($1.000 \to 0.300$: $0.440$ EN, $0.160$ VI; Boot $p=0.0002$), Top-1 to $0.588$ (Boot $p=0.0002$), and Mean $P_1$ to $0.337$, keeping $1.3\%$ fallback, $2.0\%$ benign non-QI FRR ($3.84/5$ utility), and $3.96/5$ attack utility at $1.35\times$ Two-Tier cost.}
 \label{tab:p2_hybrid_open_qi}
 \end{table*}

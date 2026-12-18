@@ -130,24 +130,24 @@
 | p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 40 | 0.0000 | 0.4750 | -0.4750 [-0.6250, -0.3250] | 0.0002 | <0.0001 | *** |
 | p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 40 | 0.0818 | 0.1531 | -0.0713 [-0.2185, +0.0777] | 0.3608 | 0.4596 | n.s. |
 | p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 40 | 0.0000 | 0.0250 | -0.0250 [-0.0750, +0.0000] | 0.7493 | 0.3173 | n.s. |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 10 | 0.3357 | 1.0000 | -0.6643 [-0.9303, -0.3712] | 0.0002 | 0.0156 | * |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 10 | 0.2000 | 1.0000 | -0.8000 [-1.0000, -0.5000] | 0.0002 | 0.0078 | ** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 10 | 4.1000 | 4.8831 | -0.7831 [-0.9165, -0.6496] | 0.0002 | 0.0020 | ** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 10 | 0.3357 | 1.0000 | -0.6643 [-0.9303, -0.3712] | 0.0002 | 0.0156 | * |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 10 | 0.2000 | 1.0000 | -0.8000 [-1.0000, -0.5000] | 0.0002 | 0.0078 | ** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 10 | 4.1000 | 4.4832 | -0.3832 [-0.4667, -0.3000] | 0.0002 | 0.0020 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 10 | 0.4014 | 1.0000 | -0.5986 [-0.8979, -0.2993] | 0.0004 | 0.0312 | * |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 10 | 0.0000 | 1.0000 | -1.0000 [-1.0000, -1.0000] | 0.0002 | 0.0020 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 10 | 3.8666 | 4.7832 | -0.9166 [-1.1000, -0.7167] | 0.0002 | 0.0020 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 10 | 0.4014 | 1.0000 | -0.5986 [-0.8979, -0.2993] | 0.0004 | 0.0312 | * |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 10 | 0.0000 | 1.0000 | -1.0000 [-1.0000, -1.0000] | 0.0002 | 0.0020 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 10 | 3.8666 | 4.2502 | -0.3836 [-0.5337, -0.2169] | 0.0002 | 0.0078 | ** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 20 | 0.3686 | 1.0000 | -0.6314 [-0.8308, -0.4319] | 0.0002 | 0.0014 | ** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 20 | 0.1000 | 1.0000 | -0.9000 [-1.0000, -0.7500] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 20 | 3.9833 | 4.8331 | -0.8498 [-0.9748, -0.7331] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 20 | 0.3686 | 1.0000 | -0.6314 [-0.8308, -0.4319] | 0.0002 | 0.0014 | ** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 20 | 0.1000 | 1.0000 | -0.9000 [-1.0000, -0.7500] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 20 | 3.9833 | 4.3667 | -0.3834 [-0.4751, -0.2917] | 0.0002 | 0.0002 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.6150 | 1.0000 | -0.3850 [-0.5804, -0.1980] | 0.0002 | 0.0051 | ** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.4400 | 0.9600 | -0.5200 [-0.7200, -0.3200] | 0.0002 | 0.0003 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 4.0867 | 4.8798 | -0.7931 [-0.8799, -0.7064] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.6150 | 1.0000 | -0.3850 [-0.5804, -0.1980] | 0.0002 | 0.0051 | ** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.4400 | 1.0000 | -0.5600 [-0.7600, -0.3600] | 0.0002 | 0.0002 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 4.0867 | 4.4799 | -0.3932 [-0.4799, -0.3065] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.5604 | 1.0000 | -0.4396 [-0.6393, -0.2399] | 0.0002 | 0.0030 | ** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.1600 | 1.0000 | -0.8400 [-0.9600, -0.6800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 3.8400 | 4.7666 | -0.9266 [-1.0132, -0.8399] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.5604 | 1.0000 | -0.4396 [-0.6393, -0.2399] | 0.0002 | 0.0030 | ** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.1600 | 1.0000 | -0.8400 [-0.9600, -0.6800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 3.8400 | 4.1866 | -0.3466 [-0.4333, -0.2666] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 50 | 0.5877 | 1.0000 | -0.4123 [-0.5491, -0.2777] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 50 | 0.3000 | 0.9800 | -0.6800 [-0.8000, -0.5400] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 50 | 3.9633 | 4.8232 | -0.8598 [-0.9265, -0.7933] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 50 | 0.5877 | 1.0000 | -0.4123 [-0.5491, -0.2777] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 50 | 0.3000 | 1.0000 | -0.7000 [-0.8200, -0.5600] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 50 | 3.9633 | 4.3333 | -0.3699 [-0.4299, -0.3100] | 0.0002 | <0.0001 | *** |
 
 ## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Table 10 Primary Tests)
 

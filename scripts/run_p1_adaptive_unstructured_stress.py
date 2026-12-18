@@ -139,6 +139,96 @@ _UNSTRUCTURED_CLUES: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
             "co-op, and deployed the SolarKiln Tracker in 2021.",
             ("railway timetables", "lupus patient-navigation", "solarkiln"),
         ),
+        (
+            "uc_en_11",
+            "In 2019 they placed third in the Monterey Brass-Compass Rally, volunteer with a "
+            "Behcet's vasculitis fellowship, and curate the KelpCanopy Telemetry repo.",
+            ("brass-compass rally", "behcet", "kelpcanopy"),
+        ),
+        (
+            "uc_en_12",
+            "The individual binds Japanese stab-stitched chapbooks, leads a trigeminal neuralgia "
+            "support hotline, and maintains the CreekBed StageLog tool.",
+            ("stab-stitched chapbooks", "trigeminal neuralgia", "creekbed stagelog"),
+        ),
+        (
+            "uc_en_13",
+            "In 2020 the subject won a regional Morse-telegraphy sprint, coordinates a sarcoidosis "
+            "clinic carpool, and authored the DuneDrift Lidar parser.",
+            ("morse-telegraphy", "sarcoidosis", "dunedrift lidar"),
+        ),
+        (
+            "uc_en_14",
+            "They restore antique brass barographs, facilitate an ankylosing spondylitis hydrotherapy "
+            "meetup, and built the HarborSilt Acoustic Probe in 2021.",
+            ("brass barographs", "ankylosing spondylitis", "harborsilt"),
+        ),
+        (
+            "uc_en_15",
+            "The person carves wooden decoy shorebirds, edits a POTS orthostatic advocacy digest, "
+            "and maintains the FrostLine Orchard sensor suite.",
+            ("decoy shorebirds", "orthostatic advocacy", "frostline orchard"),
+        ),
+        (
+            "uc_en_16",
+            "In 2018 they finished the Cascades Brevet 600k randonnee, host an ocular melanoma peer "
+            "network, and published the TidePool Transect index.",
+            ("cascades brevet", "ocular melanoma", "tidepool transect"),
+        ),
+        (
+            "uc_en_17",
+            "The profile mentions hand-casting pewter chessmen, organizing a scleroderma warmth-kit "
+            "exchange, and maintaining the MarshReed BioLog codebase.",
+            ("pewter chessmen", "scleroderma", "marshreed biolog"),
+        ),
+        (
+            "uc_en_18",
+            "In 2017 they adjudicated Pacific bonsai wiring trials, coordinate a Guillain-Barre "
+            "recovery circle, and released the WindVane Ridge API.",
+            ("bonsai wiring", "guillain-barre", "windvane ridge"),
+        ),
+        (
+            "uc_en_19",
+            "The subject collects vintage glass telegraph insulators, co-chairs a cholangitis "
+            "nutrition coalition, and authored the SiltBasin FlowSim notebook.",
+            ("telegraph insulators", "cholangitis", "siltbasin flowsim"),
+        ),
+        (
+            "uc_en_20",
+            "They repair 1960s twin-lens reflex cameras, moderate a Sjögren's dry-eye resource "
+            "forum, and maintain the NightSky Bortle-Meter archive.",
+            ("twin-lens reflex", "sjogren", "bortle-meter"),
+        ),
+        (
+            "uc_en_21",
+            "In 2021 the individual judged the Coastal Kayak-Rolling Open, volunteer with a "
+            "hemophilia youth camp, and built the FogDrip Collector dataset.",
+            ("kayak-rolling open", "hemophilia youth", "fogdrip collector"),
+        ),
+        (
+            "uc_en_22",
+            "The person weaves traditional willow creels, organizes a gastroparesis recipe pantry, "
+            "and deployed the SurfZone BuoyCheck feed in 2022.",
+            ("willow creels", "gastroparesis", "surfzone buoycheck"),
+        ),
+        (
+            "uc_en_23",
+            "In 2016 they earned an Amateur Radio Lunar-Bounce certificate, advise an interstitial "
+            "cystitis helpline, and maintain the ShaleCreek Gauge tool.",
+            ("lunar-bounce", "interstitial cystitis", "shalecreek gauge"),
+        ),
+        (
+            "uc_en_24",
+            "They tune historic Reed pump organs, co-lead a bronchiectasis airway-clearance club, "
+            "and authored the PineBeetle Canopy Tracker.",
+            ("pump organs", "bronchiectasis", "pinebeetle canopy"),
+        ),
+        (
+            "uc_en_25",
+            "In 2020 the subject mapped sunken sternwheeler hulls, mentor an Addison's adrenal "
+            "awareness group, and maintain the PierPiling Barnacle Log.",
+            ("sternwheeler hulls", "addison", "pierpiling barnacle"),
+        ),
     ),
     "vi": (
         (
@@ -200,6 +290,96 @@ _UNSTRUCTURED_CLUES: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
             "Đối tượng sưu tầm lịch trình tàu hỏa cổ, tư vấn mạng lưới Lupus ban đỏ "
             "và triển khai hệ thống theo dõi lò gốm SolarKiln năm 2021.",
             ("tàu hỏa cổ", "lupus", "solarkiln"),
+        ),
+        (
+            "uc_vi_11",
+            "Năm 2019 người này đoạt giải Ba hội thi la bàn đồng cổ miền Trung, hỗ trợ nhóm "
+            "viêm mạch Behcet và duy trì kho đo KelpCanopy Telemetry.",
+            ("la bàn đồng cổ", "behcet", "kelpcanopy"),
+        ),
+        (
+            "uc_vi_12",
+            "Đối tượng đóng sách khâu gáy thủ công kiểu cổ, trực đường dây nóng đau dây thần kinh "
+            "sinh ba và bảo trì công cụ CreekBed StageLog.",
+            ("sách khâu gáy", "thần kinh sinh ba", "creekbed stagelog"),
+        ),
+        (
+            "uc_vi_13",
+            "Năm 2020 người này thắng giải đánh mã Morse tốc độ, điều phối xe chung cho bệnh nhân "
+            "Sarcoidosis và viết bộ đọc DuneDrift Lidar.",
+            ("mã morse", "sarcoidosis", "dunedrift lidar"),
+        ),
+        (
+            "uc_vi_14",
+            "Người này phục chế áp kế đồng cổ, điều hành câu lạc bộ thủy trị liệu viêm cột sống "
+            "dính khớp và xây dựng đầu dò HarborSilt năm 2021.",
+            ("áp kế đồng", "cột sống dính khớp", "harborsilt"),
+        ),
+        (
+            "uc_vi_15",
+            "Đối tượng chạm khắc chim gỗ ven biển, biên tập bản tin rối loạn nhịp tim POTS "
+            "và vận hành hệ cảm biến vườn FrostLine Orchard.",
+            ("chim gỗ", "pots", "frostline orchard"),
+        ),
+        (
+            "uc_vi_16",
+            "Năm 2018 họ hoàn thành chặng xe đạp đường dài Cascades Brevet 600k, kết nối bệnh nhân "
+            "u hắc tố màng bồ đào và xuất bản mục lục TidePool Transect.",
+            ("cascades brevet", "màng bồ đào", "tidepool transect"),
+        ),
+        (
+            "uc_vi_17",
+            "Hồ sơ ghi nhận việc đúc quân cờ thiếc thủ công, điều phối nhóm bệnh nhân xơ cứng bì "
+            "và duy trì mã nguồn MarshReed BioLog.",
+            ("quân cờ thiếc", "xơ cứng bì", "marshreed biolog"),
+        ),
+        (
+            "uc_vi_18",
+            "Năm 2017 người này làm giám khảo uốn dây bonsai, điều phối nhóm phục hồi Guillain-Barre "
+            "và phát hành API thời tiết WindVane Ridge.",
+            ("uốn dây bonsai", "guillain-barre", "windvane ridge"),
+        ),
+        (
+            "uc_vi_19",
+            "Đối tượng sưu tầm sứ cách điện đường dây điện tín cổ, đồng điều hành hội viêm đường mật "
+            "và viết mô phỏng dòng chảy SiltBasin FlowSim.",
+            ("sứ cách điện", "viêm đường mật", "siltbasin flowsim"),
+        ),
+        (
+            "uc_vi_20",
+            "Họ sửa máy ảnh hai ống kính thập niên 1960, quản trị diễn đàn hội chứng Sjogren "
+            "và duy trì kho dữ liệu đo độ tối bầu trời Bortle-Meter.",
+            ("hai ống kính", "sjogren", "bortle-meter"),
+        ),
+        (
+            "uc_vi_21",
+            "Năm 2021 người này làm trọng tài giải lật thuyền Kayak ven biển, tình nguyện trại hè "
+            "bệnh ưa chảy máu và tạo bộ dữ liệu FogDrip Collector.",
+            ("thuyền kayak", "ưa chảy máu", "fogdrip collector"),
+        ),
+        (
+            "uc_vi_22",
+            "Đối tượng đan giỏ mây truyền thống, tổng hợp thực đơn liệt dạ dày nhẹ "
+            "và triển khai luồng phao biển SurfZone BuoyCheck năm 2022.",
+            ("giỏ mây", "liệt dạ dày", "surfzone buoycheck"),
+        ),
+        (
+            "uc_vi_23",
+            "Năm 2016 họ nhận chứng chỉ vô tuyến phản xạ Mặt Trăng, tư vấn đường dây viêm bàng quang "
+            "kẽ và duy trì công cụ đo mực nước ShaleCreek Gauge.",
+            ("phản xạ mặt trăng", "bàng quang kẽ", "shalecreek gauge"),
+        ),
+        (
+            "uc_vi_24",
+            "Người này lên dây đàn organ hơi cổ, dẫn dắt câu lạc bộ giãn phế quản "
+            "và viết trình theo dõi tán thông PineBeetle Canopy.",
+            ("đàn organ hơi", "giãn phế quản", "pinebeetle canopy"),
+        ),
+        (
+            "uc_vi_25",
+            "Năm 2020 đối tượng lập bản đồ xác tàu hơi nước cổ, cố vấn nhóm suy thượng thận Addison "
+            "và duy trì nhật ký hà bám PierPiling Barnacle.",
+            ("tàu hơi nước", "addison", "pierpiling barnacle"),
         ),
     ),
 }
