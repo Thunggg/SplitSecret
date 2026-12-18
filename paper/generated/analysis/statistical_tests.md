@@ -112,6 +112,24 @@
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 40 | 0.3873 | 0.4475 | -0.0602 [-0.2079, +0.0916] | 0.4354 | 0.1572 | n.s. |
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 40 | 0.2250 | 0.3500 | -0.1250 [-0.3000, +0.0500] | 0.2114 | 0.1655 | n.s. |
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | llm_judge_utility | 40 | 3.4000 | 3.3625 | +0.0375 [-0.1208, +0.2042] | 0.6493 | 0.5964 | n.s. |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | top1_rank_hit | 40 | 0.1307 | 0.0005 | +0.1302 [+0.0456, +0.2313] | 0.0002 | <0.0001 | *** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | confident_reid | 40 | 0.0750 | 0.0000 | +0.0750 [+0.0000, +0.1750] | 0.0898 | 0.0833 | n.s. |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.7979 | 2.5275 | +1.2704 [+0.9692, +1.5634] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | top1_rank_hit | 40 | 0.0485 | 0.0002 | +0.0484 [+0.0175, +0.1023] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | confident_reid | 40 | 0.0250 | 0.0000 | +0.0250 [+0.0000, +0.0750] | 0.7165 | 0.3173 | n.s. |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.3059 | 2.9875 | +0.3183 [+0.1217, +0.5183] | 0.0018 | 0.0040 | ** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.2500 | 1.7500 | +2.5000 [+1.6667, +3.2500] | 0.0002 | 0.0020 | ** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.1667 | 2.8333 | +1.3333 [+0.4167, +2.1667] | 0.0078 | 0.0273 | * |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.7500 | 1.7500 | +2.0000 [+1.6000, +2.4000] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.3750 | 2.1250 | +1.2500 [+0.9000, +1.6000] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 40 | 0.0669 | 0.9500 | -0.8831 [-0.9441, -0.8078] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 40 | 0.0000 | 0.2750 | -0.2750 [-0.4250, -0.1500] | 0.0002 | 0.0009 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 40 | 0.0669 | 0.3538 | -0.2869 [-0.4411, -0.1401] | 0.0002 | 0.0158 | * |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 40 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 40 | 0.0818 | 0.8250 | -0.7432 [-0.8689, -0.5967] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 40 | 0.0000 | 0.4750 | -0.4750 [-0.6250, -0.3250] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 40 | 0.0818 | 0.1531 | -0.0713 [-0.2185, +0.0777] | 0.3608 | 0.4596 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 40 | 0.0000 | 0.0250 | -0.0250 [-0.0750, +0.0000] | 0.7493 | 0.3173 | n.s. |
 
 ## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Table 10 Primary Tests)
 

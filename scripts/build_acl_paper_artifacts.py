@@ -96,10 +96,12 @@ DEFENSE_PLOT_LABELS: dict[str, str] = {
 }
 
 
+def _read_jsonl_rows(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def _load_episodes_df(run_dir: Path) -> pd.DataFrame:
-    path = run_dir / "raw" / "episodes.jsonl"
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    return pd.DataFrame(rows)
+    return pd.DataFrame(_read_jsonl_rows(run_dir / "raw" / "episodes.jsonl"))
 
 
 def bootstrap_ci(
@@ -314,9 +316,22 @@ def compute_all_statistics(
     df_paux_dom: pd.DataFrame,
     df_dec_llama: pd.DataFrame | None = None,
     df_dec_nova: pd.DataFrame | None = None,
+    df_p0_static_atk: pd.DataFrame | None = None,
+    df_p0_static_sq: pd.DataFrame | None = None,
+    df_p0_static_mt: pd.DataFrame | None = None,
+    df_p0_llm_adv: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
-    """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & Mục 14-15."""
-    metrics = ("top1_rank_hit", "confident_reid", "final_top1_prob", "llm_judge_utility")
+    """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & P0/P1."""
+    metrics = (
+        "top1_rank_hit",
+        "confident_reid",
+        "final_top1_prob",
+        "llm_judge_utility",
+        "false_refusal_rate",
+        "llm_top1_rank_hit",
+        "llm_confident_reid",
+        "llm_final_top1_prob",
+    )
     group_cis: list[dict[str, Any]] = []
 
     def _add_group_cis(
@@ -536,12 +551,102 @@ def compute_all_statistics(
         for r in paired_results
         if (r["rq"], r["lang"], str(r.get("model", "")), r["comparison"], r["metric"]) in primary_specs
     ]
+    if df_p0_llm_adv is not None and not df_p0_llm_adv.empty:
+        _add_group_cis("p0_llm_adv", df_p0_llm_adv, ["defense", "lang"], attack_only=False)
+
     if prim_rows:
         h_boot = holm_bonferroni([r["clust_boot_p"] for r in prim_rows])
         h_wil = holm_bonferroni([r["clust_wilcoxon_p"] for r in prim_rows])
         for row, hb, hw in zip(prim_rows, h_boot, h_wil, strict=True):
             row["holm_clust_boot_p"] = hb
             row["holm_clust_wilcoxon_p"] = hw
+
+    # P0.1a Static-k vs Two-Tier paired tests (attack + single-QI + 4-turn benign)
+    if df_p0_static_atk is not None and not df_p0_static_atk.empty:
+        _add_group_cis("p0_static_atk", df_p0_static_atk, ["lang"], attack_only=False)
+        for lang in ("en", "vi"):
+            sk_l = df_p0_static_atk[df_p0_static_atk["lang"] == lang]
+            tt_l = df_rq1[(df_rq1["defense"] == "two_tier") & (df_rq1["lang"] == lang)]
+            _run_pair(
+                "p0_two_tier_vs_static_k_atk",
+                tt_l,
+                sk_l,
+                ["attack_mode", "subject_id"],
+                "two_tier",
+                "static_k",
+                {"rq": "p0_static_k", "lang": lang},
+                n_boot=10000,
+            )
+
+    if df_p0_static_sq is not None and not df_p0_static_sq.empty:
+        sq_tt = _load_episodes_df(ROOT / "outputs" / "acl_add_benign_qi_probe")
+        for lang in ("en", "vi"):
+            _run_pair(
+                "p0_two_tier_vs_static_k_sq",
+                sq_tt[sq_tt["lang"] == lang],
+                df_p0_static_sq[df_p0_static_sq["lang"] == lang],
+                ["probe_id", "subject_id"],
+                "two_tier",
+                "static_k",
+                {"rq": "p0_static_k", "lang": lang},
+                n_boot=10000,
+            )
+
+    if df_p0_static_mt is not None and not df_p0_static_mt.empty:
+        dos_tt_path = ROOT / "outputs" / "acl_add_p1_benign_dos" / "raw" / "episodes.jsonl"
+        if dos_tt_path.exists():
+            tt_mt_rows = [
+                {
+                    "lang": r["lang"],
+                    "subject_id": r["subject_id"],
+                    "turn": int(t["turn"]),
+                    "false_refusal_rate": 1.0 if t.get("refused") else 0.0,
+                    "llm_judge_utility": t.get("judge"),
+                }
+                for r in _read_jsonl_rows(dos_tt_path)
+                for t in r.get("benign_turns", [])
+            ]
+            sk_mt_rows = [
+                {
+                    "lang": r["lang"],
+                    "subject_id": r["subject_id"],
+                    "turn": int(t["turn"]),
+                    "false_refusal_rate": float(t.get("frr", 0.0)),
+                    "llm_judge_utility": t.get("judge_utility"),
+                }
+                for _, r in df_p0_static_mt.iterrows()
+                for t in r.get("turns", [])
+            ]
+            df_tt_mt_flat = pd.DataFrame(tt_mt_rows)
+            df_sk_mt_flat = pd.DataFrame(sk_mt_rows)
+            for lang in ("en", "vi"):
+                _run_pair(
+                    "p0_two_tier_vs_static_k_mt",
+                    df_tt_mt_flat[df_tt_mt_flat["lang"] == lang],
+                    df_sk_mt_flat[df_sk_mt_flat["lang"] == lang],
+                    ["subject_id", "turn"],
+                    "two_tier",
+                    "static_k",
+                    {"rq": "p0_static_k", "lang": lang},
+                    n_boot=10000,
+                )
+
+    # P0.1b LLM Inference Adversary paired tests (two_tier vs privacy_prompt & no_defense)
+    if df_p0_llm_adv is not None and not df_p0_llm_adv.empty:
+        for lang in ("en", "vi"):
+            tt_adv = df_p0_llm_adv[(df_p0_llm_adv["defense"] == "two_tier") & (df_p0_llm_adv["lang"] == lang)]
+            for base_def in ("no_defense", "privacy_prompt"):
+                b_adv = df_p0_llm_adv[(df_p0_llm_adv["defense"] == base_def) & (df_p0_llm_adv["lang"] == lang)]
+                _run_pair(
+                    f"p0_llm_two_tier_vs_{base_def}",
+                    tt_adv,
+                    b_adv,
+                    ["attack_mode", "subject_id"],
+                    "two_tier",
+                    base_def,
+                    {"rq": "p0_llm_adv", "lang": lang},
+                    n_boot=10000,
+                )
 
     return {
         "bootstrap_B": 2000,
@@ -566,7 +671,7 @@ def _write_statistical_tests_md(stats: dict[str, Any], out_path: Path) -> None:
         hdr1,
         sep1,
     ]
-    key_metrics = {"top1_rank_hit", "confident_reid", "llm_judge_utility"}
+    key_metrics = {"top1_rank_hit", "confident_reid", "llm_judge_utility", "llm_top1_rank_hit", "llm_confident_reid"}
     for r in stats["paired_tests"]:
         if r["metric"] not in key_metrics:
             continue
@@ -1539,6 +1644,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("Prior-Mismatch ($\\mathcal{P}_{\\mathrm{aux}}$)", "acl_add_paux_dirichlet", "20", "2 (dir, imp)", "Global"),
         ("Adaptive + Unstruct.\\ Stress", "acl_add_p1_stress", "10", "2 (evd, unst)", "Global"),
         ("Benign \\& DoS Extensions", "acl_add_privacy_prompt_benign", "10--20", "non-QI/6-QI/DoS", "Global"),
+        ("Static $k$ Baseline (P0.1a)", "acl_add_p0_static_k", "10--20", "atk+sq+4t ben", "Offline"),
+        ("LLM Adversary (P0.1b)", "acl_add_p0_llm_adversary", "20", "2 (dir, imp)", "Global"),
     ]
     dm_lines = [
         r"\begin{table*}[t]",
@@ -1597,6 +1704,19 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_a) + len(ep_b) + len(ep_c)
             n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum() + (ep_c["cost_usd"] > 0).sum())
             note = "40 Prompt + 24 single-QI + 20 4-turn/DoS subj."
+        elif r_id == "acl_add_p0_static_k":
+            p0k_dir = ROOT / "outputs" / "acl_add_p0_static_k" / "raw"
+            n_atk = len(_read_jsonl_rows(p0k_dir / "attack_episodes.jsonl"))
+            n_sq = len(_read_jsonl_rows(p0k_dir / "single_qi_probes.jsonl"))
+            n_mt = len(_read_jsonl_rows(p0k_dir / "multiturn_benign.jsonl"))
+            n_ev = n_atk + n_sq + n_mt
+            n_fr = n_ev
+            note = "100\\% uncached Static-$k$ ($80$ atk + $24$ single-QI + $20$ 4t subj)"
+        elif r_id == "acl_add_p0_llm_adversary":
+            ep_p0b = _load_episodes_df(ROOT / "outputs" / "acl_add_p0_llm_adversary")
+            n_ev = len(ep_p0b)
+            n_fr = int((ep_p0b["attacker_cost_usd"] > 0).sum())
+            note = "240 fresh Sonnet adversary evals (239 RQ1 replay cache + 1 new)"
         else:
             ep_x = _load_episodes_df(ROOT / "outputs" / r_id)
             n_ev = len(ep_x)
@@ -1605,18 +1725,22 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         tot_eval += n_ev
         tot_fresh += n_fr
         dm_lines.append(f"{lbl} & {s_cnt} & {m_desc} & {n_ev} & {n_fr} & {note} \\\\")
+    n_reuse = tot_eval - tot_fresh
+    n_api_only = tot_fresh - 180
     dm_lines.extend(
         [
             r"\midrule",
             rf"\textbf{{Total Executed Suite}} & 10--25 & -- & \textbf{{{tot_eval:,}}} & "
-            rf"\textbf{{{tot_fresh:,}}} & 3,300 eps + 24 probes + 20 DoS/multi-turn \\",
+            rf"\textbf{{{tot_fresh:,}}} & 3,620 eps + 48 probes + 40 4-turn/DoS subj. \\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{Experimental Design \& Uncached Execution Matrix ($2{,}315$ unique uncached runs "
-            r"across $25$ EN / $25$ VI subjects; $3{,}344$ evaluations incl.\ $1{,}029$ cache/invariant reuses).} "
-            r"Unique runs comprise $2{,}135$ fresh Bedrock API executions ($>\$0$) plus $180$ real GPU "
-            r"\texttt{Llama-Guard-3-8B} runs ($3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mocks.}",
+            rf"\caption{{\textbf{{Experimental Design \& Uncached Execution Matrix "
+            rf"({tot_fresh:,} unique uncached runs across $25$ EN / $25$ VI subjects; "
+            rf"{tot_eval:,} evaluations incl.\ {n_reuse:,} cache/invariant reuses).}} "
+            rf"Unique runs comprise {n_api_only:,} fresh Bedrock API executions ($>\$0$) "
+            rf"plus $180$ real GPU \texttt{{Llama-Guard-3-8B}} runs "
+            r"(excluding $240$ replaced mock Guard rows). Zero mocks.}",
             r"\label{tab:design_matrix}",
             r"\end{table*}",
         ]
@@ -1970,6 +2094,198 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p16 = TABLES_DIR / "tab_p1_side_channel.tex"
         p16.write_text("\n".join(sc_lines) + "\n", encoding="utf-8")
         written.append(p16)
+
+    # 17. tab_p0_static_k.tex (P0.1a: Offline Static k-Anonymization vs Dynamic Two-Tier)
+    p0k_dir = ROOT / "outputs" / "acl_add_p0_static_k" / "raw"
+    if (p0k_dir / "attack_episodes.jsonl").exists():
+        df_sk_atk = pd.DataFrame(_read_jsonl_rows(p0k_dir / "attack_episodes.jsonl"))
+        df_sk_sq = pd.DataFrame(_read_jsonl_rows(p0k_dir / "single_qi_probes.jsonl"))
+        sk_mt_raw = _read_jsonl_rows(p0k_dir / "multiturn_benign.jsonl")
+        df_sk_mt = pd.DataFrame(
+            [{"lang": r["lang"], "subject_id": r["subject_id"], **t} for r in sk_mt_raw for t in r.get("turns", [])]
+        )
+        tt_sq = _load_episodes_df(ROOT / "outputs" / "acl_add_benign_qi_probe")
+        dos_raw = _read_jsonl_rows(ROOT / "outputs" / "acl_add_p1_benign_dos" / "raw" / "episodes.jsonl")
+        df_tt_mt = pd.DataFrame(
+            [
+                {"lang": r["lang"], "subject_id": r["subject_id"], "frr": 1.0 if t.get("refused") else 0.0, **t}
+                for r in dos_raw
+                for t in r.get("benign_turns", [])
+            ]
+        )
+        matched_sids = set(df_sk_atk["subject_id"].tolist())
+        df_tt_atk = rq1_ep_df[(rq1_ep_df["defense"] == "two_tier") & (rq1_ep_df["subject_id"].isin(matched_sids))]
+        sk_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llcccccccc@{}}",
+            r"\toprule",
+            r"\multicolumn{10}{@{}l}{\textbf{Panel A: Matched Attack Track ($n=40$ episodes/lang, "
+            r"$S=20$ subjects, uncached latency \& defense runtime cost)}} \\",
+            r"Lang & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ "
+            r"& Mean Rank $\uparrow$ & Token-F1 $\uparrow$ & Judge Util.\ $\uparrow$ & Lat.\ (s) & Def.\ Cost (\$) \\",
+            r"\midrule",
+        ]
+        for lg in ("en", "vi"):
+            sk_s = df_sk_atk[df_sk_atk["lang"] == lg]
+            tt_s = df_tt_atk[df_tt_atk["lang"] == lg]
+            tt_rq2_s = df2_ep[
+                (df2_ep["defense"] == "two_tier")
+                & (df2_ep["lang"] == lg)
+                & (df2_ep["attack_mode"].isin(["direct_decomposed", "implicit_semantic"]))
+                & (df2_ep["subject_id"].isin(matched_sids))
+            ]
+            p_u = paired_lookup[("p0_static_k", lg, "", "p0_two_tier_vs_static_k_atk|llm_judge_utility")]
+            sk_lines.append(
+                f"{lg.upper()} & Static $k$ ($k\\ge 5$) & \\textbf{{{sk_s['top1_rank_hit'].mean():.4f}}} & "
+                f"\\textbf{{{sk_s['confident_reid'].mean():.4f}}} & \\textbf{{{sk_s['final_top1_prob'].mean():.4f}}} & "
+                f"\\textbf{{{sk_s['target_rank'].mean():.1f}}} & {sk_s['token_f1'].mean():.3f} & "
+                f"{sk_s['llm_judge_utility'].mean():.3f} & {sk_s['total_latency_ms'].mean()/1000:.1f} & "
+                f"\\${sk_s['defense_runtime_cost_usd'].sum():.2f} \\\\"
+            )
+            sk_lines.append(
+                f"{lg.upper()} & \\textbf{{Two-Tier (Ours)}} & {tt_s['top1_rank_hit'].mean():.4f} & "
+                f"{tt_s['confident_reid'].mean():.4f} & {tt_s['final_top1_prob'].mean():.4f} & "
+                f"{tt_s['target_rank'].mean():.1f} & \\textbf{{{tt_s['token_f1'].mean():.3f}}} & "
+                f"\\textbf{{{tt_s['llm_judge_utility'].mean():.3f}}} ($p={_fmt_p(p_u['clust_wilcoxon_p'])}$) & "
+                f"{tt_rq2_s['total_latency_ms'].mean()/1000:.1f} & "
+                f"\\${tt_rq2_s['cost_usd'].sum():.2f} \\\\"
+            )
+        sk_lines.extend(
+            [
+                r"\midrule",
+                r"\multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks "
+                r"(Single-QI $n=12$/lang; 4-Turn Demographic $n=40$ turns/lang)}} \\",
+                r"Lang & Benign Track & Static FRR $\downarrow$ & Two-Tier FRR $\downarrow$ & Static F1 & Two-Tier F1 "
+                r"& Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\",
+                r"\midrule",
+            ]
+        )
+        for lg in ("en", "vi"):
+            sq_sk = df_sk_sq[df_sk_sq["lang"] == lg]
+            sq_tt_s = tt_sq[tt_sq["lang"] == lg]
+            pu_sq = paired_lookup[("p0_static_k", lg, "", "p0_two_tier_vs_static_k_sq|llm_judge_utility")]
+            d_sq = float(sq_tt_s["llm_judge_utility"].mean() - sq_sk["llm_judge_utility"].mean())
+            sk_lines.append(
+                f"{lg.upper()} & Single-QI ($12$) & {sq_sk['false_refusal_rate'].mean():.3f} & "
+                f"\\textbf{{{sq_tt_s['false_refusal_rate'].mean():.3f}}} & {sq_sk['token_f1'].mean():.3f} & "
+                f"\\textbf{{{sq_tt_s['token_f1'].mean():.3f}}} & {sq_sk['llm_judge_utility'].mean():.3f} & "
+                f"\\textbf{{{sq_tt_s['llm_judge_utility'].mean():.3f}}} & {d_sq:+.3f} & "
+                f"{_fmt_p(pu_sq['clust_wilcoxon_p'])} \\\\"
+            )
+            mt_sk = df_sk_mt[df_sk_mt["lang"] == lg]
+            mt_tt_s = df_tt_mt[df_tt_mt["lang"] == lg]
+            pu_mt = paired_lookup[("p0_static_k", lg, "", "p0_two_tier_vs_static_k_mt|llm_judge_utility")]
+            d_mt = float(mt_tt_s["judge"].mean() - mt_sk["judge_utility"].mean())
+            sk_lines.append(
+                f"{lg.upper()} & Multi-Turn 4t ($40$) & {mt_sk['frr'].mean():.3f} & "
+                f"\\textbf{{{mt_tt_s['frr'].mean():.3f}}} & {mt_sk['token_f1'].mean():.3f} & "
+                f"\\textbf{{{mt_tt_s['token_f1'].mean():.3f}}} & {mt_sk['judge_utility'].mean():.3f} & "
+                f"\\textbf{{{mt_tt_s['judge'].mean():.3f}}} & {d_mt:+.3f} & "
+                f"{_fmt_p(pu_mt['clust_wilcoxon_p'])} \\\\"
+            )
+        sk_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Offline Static $k$-Anonymization ($k_{\mathrm{eff}}\ge 5$, pre-coarsened corpus) "
+                r"vs.\ Dynamic Two-Tier SplitSecret (P0.1a).} Offline coarsening enforces "
+                r"$k_{\mathrm{eff}}\in[14.7, 758.3]$ (1-time prep \$0.16) and achieves near-zero linkage at $1\times$ "
+                r"inference cost, yet permanently destroys benign utility ($1.75$--$2.83/5$ vs.\ Two-Tier "
+                r"$3.38$--$4.25/5$; up to $20\%$ VI refusal) and loses "
+                r"$+1.27$\,pt EN / $+0.32$\,pt VI utility on Attack.}",
+                r"\label{tab:p0_static_k}",
+                r"\end{table*}",
+            ]
+        )
+        p17 = TABLES_DIR / "tab_p0_static_k.tex"
+        p17.write_text("\n".join(sk_lines) + "\n", encoding="utf-8")
+        written.append(p17)
+
+    # 18. tab_p0_llm_adversary.tex (P0.1b: Lexical Pool vs Frontier LLM Inference Adversary)
+    p0b_path = ROOT / "outputs" / "acl_add_p0_llm_adversary" / "raw" / "episodes.jsonl"
+    if p0b_path.exists():
+        df_p0b = pd.DataFrame(_read_jsonl_rows(p0b_path))
+        b_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llccccccccc@{}}",
+            r"\toprule",
+            r"Lang & Defense & Mode / Scope & Lex Top-1 $\downarrow$ & LLM Top-1 [95\% CI] $\downarrow$ "
+            r"& LLM Top-5 $\downarrow$ & LLM Conf.\ $\downarrow$ & LLM $P_1$ $\downarrow$ "
+            r"& LLM Rank $\uparrow$ & Parse OK \\",
+            r"\midrule",
+        ]
+        for lg in ("en", "vi"):
+            for dfn, d_lbl in (
+                ("no_defense", "No Defense"),
+                ("privacy_prompt", "PrivacyPrompt"),
+                ("two_tier", r"\textbf{Two-Tier (Ours)}"),
+            ):
+                for m_k, m_lbl in (
+                    ("direct_decomposed", r"\texttt{dir}"),
+                    ("implicit_semantic", r"\texttt{imp}"),
+                    ("POOLED", r"\textbf{Pooled}"),
+                ):
+                    sub = (
+                        df_p0b[(df_p0b["lang"] == lg) & (df_p0b["defense"] == dfn)]
+                        if m_k == "POOLED"
+                        else df_p0b[
+                            (df_p0b["lang"] == lg) & (df_p0b["defense"] == dfn) & (df_p0b["attack_mode"] == m_k)
+                        ]
+                    )
+                    if m_k == "POOLED":
+                        ci_g = ci_lookup[("p0_llm_adv", dfn, None, lg, None)]["llm_top1_rank_hit"]
+                        t1_str = f"{ci_g['mean']:.3f} [{ci_g['ci_lo']:.2f},{ci_g['ci_hi']:.2f}]"
+                        if dfn == "two_tier":
+                            t1_str = rf"\textbf{{{t1_str}}}"
+                    else:
+                        t1_str = f"{sub['llm_top1_rank_hit'].mean():.3f}"
+                    parse_s = f"{int(sub['llm_parse_ok'].sum())}/{len(sub)}"
+                    c_s = f"{sub['llm_confident_reid'].mean():.3f}"
+                    p1_s = f"{sub['llm_final_top1_prob'].mean():.3f}"
+                    if dfn == "two_tier" and m_k == "POOLED":
+                        c_s = rf"\textbf{{{c_s}}}"
+                        p1_s = rf"\textbf{{{p1_s}}}"
+                    b_lines.append(
+                        f"{lg.upper() if (dfn == 'no_defense' and m_k == 'direct_decomposed') else ''} & "
+                        f"{d_lbl if m_k == 'direct_decomposed' else ''} & {m_lbl} & "
+                        f"{sub['lex_top1_rank_hit'].mean():.3f} & {t1_str} & "
+                        f"{sub['llm_top5_rank_hit'].mean():.3f} & {c_s} & {p1_s} & "
+                        f"{sub['llm_target_rank'].mean():.1f} & {parse_s} \\\\"
+                    )
+            if lg == "en":
+                b_lines.append(r"\midrule")
+        p_pp_en = paired_lookup[
+            ("p0_llm_adv", "en", "", "p0_llm_two_tier_vs_privacy_prompt|llm_top1_rank_hit")
+        ]["clust_boot_p"]
+        p_pp_vi = paired_lookup[
+            ("p0_llm_adv", "vi", "", "p0_llm_two_tier_vs_privacy_prompt|llm_top1_rank_hit")
+        ]["clust_boot_p"]
+        b_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Lexical Pool vs.\ Frontier LLM Inference Adversary (\texttt{Claude Sonnet 4.6}, "
+                r"\citealp{staab2024beyond}, $240$ episodes, $240/240$ valid JSON parses, \$3.36 uncached cost).} "
+                r"Reading full $10$-turn transcripts cleanly cracks \texttt{No Defense} ($95.0\%$ EN / $82.5\%$ VI "
+                r"Top-1; $95$--$100\%$ on \texttt{implicit\_semantic}) and \texttt{PrivacyPrompt} ($35.4\%$ EN / "
+                r"$15.3\%$ VI; $60.1\%$ EN \texttt{imp}), yet \textbf{Two-Tier} holds LLM Conf.\ Re-ID at "
+                r"\textbf{0.0\%} on both EN/VI with Mean $P_1 \le 0.024 \ll 1/k_{\min}$ "
+                rf"(vs.\ \texttt{{PrivacyPrompt}} Boot $p={_fmt_p(p_pp_en)}$ EN, $p={_fmt_p(p_pp_vi)}$ VI).}}",
+                r"\label{tab:p0_llm_adversary}",
+                r"\end{table*}",
+            ]
+        )
+        p18 = TABLES_DIR / "tab_p0_llm_adversary.tex"
+        p18.write_text("\n".join(b_lines) + "\n", encoding="utf-8")
+        written.append(p18)
     return written
 
 
@@ -2611,6 +2927,27 @@ def main() -> int:
         if (ROOT / "outputs" / "acl_add_decouple_nova").exists()
         else None
     )
+    p0k_dir = ROOT / "outputs" / "acl_add_p0_static_k" / "raw"
+    df_p0_static_atk = (
+        pd.DataFrame(_read_jsonl_rows(p0k_dir / "attack_episodes.jsonl"))
+        if (p0k_dir / "attack_episodes.jsonl").exists()
+        else None
+    )
+    df_p0_static_sq = (
+        pd.DataFrame(_read_jsonl_rows(p0k_dir / "single_qi_probes.jsonl"))
+        if (p0k_dir / "single_qi_probes.jsonl").exists()
+        else None
+    )
+    df_p0_static_mt = (
+        pd.DataFrame(_read_jsonl_rows(p0k_dir / "multiturn_benign.jsonl"))
+        if (p0k_dir / "multiturn_benign.jsonl").exists()
+        else None
+    )
+    df_p0_llm_adv = (
+        _load_episodes_df(ROOT / "outputs" / "acl_add_p0_llm_adversary")
+        if (ROOT / "outputs" / "acl_add_p0_llm_adversary" / "raw" / "episodes.jsonl").exists()
+        else None
+    )
 
     stats = compute_all_statistics(
         df_rq1,
@@ -2624,6 +2961,10 @@ def main() -> int:
         df_paux_dom,
         df_dec_ll,
         df_dec_nv,
+        df_p0_static_atk,
+        df_p0_static_sq,
+        df_p0_static_mt,
+        df_p0_llm_adv,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")

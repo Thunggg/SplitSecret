@@ -1,8 +1,8 @@
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Why both tiers---and census calibration---are required.}
-Tier~1 avoids rewrite loops on dense registries: on IPUMS Vietnam ($1{,}255$ districts), a coarse target cuts rewrites $8.5\times$ ($1.55 \to 0.18$) and cost $3.38\times$ vs.\ \texttt{Tier 2 Only}. Conversely, Tier~2 catches slow attrition bypassing \texttt{Tier 1 Only} ($41.8\% \to 11.0\%$ EN; $41.6\% \to 3.7\%$ VI). \texttt{PrivacyPrompt}'s $74.0\%$ indirect EN collapse confirms uncalibrated self-audits cannot replace $n_{\mathrm{eff}}/k_{\mathrm{eff}}$.
+\paragraph{Why dynamic two-tier budgeting beats static $k$ and prompt-only guards.}
+Static pre-coarsening ($k_{\mathrm{eff}} \ge 5$) cuts runtime cost to $1\times$ yet permanently destroys benign utility ($-1.25$ to $-2.50$\,pt vs.\ \texttt{Two-Tier}, Table~\ref{tab:p0_static_k}), while \texttt{PrivacyPrompt}'s $74.0\%$ indirect EN collapse ($60.1\%$ under LLM inference, Table~\ref{tab:p0_llm_adversary}) confirms prompt self-audits cannot replace $n_{\mathrm{eff}}/k_{\mathrm{eff}}$. On dense registries like IPUMS Vietnam ($1{,}255$ districts), Tier~1 cuts rewrites $8.5\times$ ($1.55 \to 0.18$) and cost $3.38\times$ vs.\ \texttt{Tier 2 Only}, while Tier~2 catches gradual paraphrasing bypassing \texttt{Tier 1 Only} ($41.8\% \to 11.0\%$ EN; $41.6\% \to 3.7\%$ VI).
 
 \paragraph{Backbone adherence, prior mismatch, and side-channels.}
 Enforcing $k_{\mathrm{eff}} \ge k_{\min}$ makes weaker rewriters fail closed (\texttt{Nova Pro} $21.9$--$29.5\%$ fallback) rather than leak ($2.2\%$ VI Top-1), while stronger models (\texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3.2}) emit $0.3$--$5.8\%$. Two-Tier holds under prior mismatch ($\mathrm{TVD}=0.28$--$0.38$). Offline audits ($1{,}750$ checks; Table~\ref{tab:p1_side_channel}) confirm $0.000$\,bits for single-user Tier~1, $0.242$\,bits cross-user VI policy leakage under Global Budget, and bound a noiseless Tier-2 tail oracle to $1.66$--$2.11$\,bits ($P_1\le 0.173$), collapsing to $\le 0.001$\,bits empirically ($|\rho|\le 0.192$).

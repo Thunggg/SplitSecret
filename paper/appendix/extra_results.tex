@@ -111,3 +111,13 @@ Under \textbf{SplitSecret (Two-Tier)}, \texttt{Subject\_VI\_B} survives all \tex
   \item \textbf{T3--T4 (\texttt{release}, rw=0, $P_1=0.023$):} Locks specific degree (T3) and coarsens occupation to labor status ({\fontencoding{T5}\selectfont\emph{``đang làm việc (có việc làm)''}}, T4).
   \item \textbf{T5 (\texttt{sanitize}, rw=1, $P_1=0.023$):} Cached rewrite returned verbatim draft, triggering \texttt{\_deterministic\_span\_redact} replacement ({\fontencoding{T5}\selectfont\emph{``Dựa trên thông tin được cung cấp,''}} \texttt{[generalized]}), reported verbatim to highlight a surface-polish limit when LLMs skip flagged spans.
 \end{itemize}
+
+\subsection{Offline Static $k$-Anonymization vs.\ Dynamic Two-Tier (P0.1a)}
+Table~\ref{tab:p0_static_k} evaluates pre-coarsening each stored profile offline to $k_{\mathrm{eff}} \ge 5$ before FAISS indexing ($k_{\mathrm{eff}}\in[14.7, 758.3]$, one-time prep cost \$0.16, uncached $1\times$ inference runtime). Although Static~$k$ prevents attack linkage ($0.05\%$ EN / $0.02\%$ VI Top-1, $0.0\%$ Conf.\ Re-ID), irreversible pre-coarsening severely degrades utility across both Attack queries ($2.527$ vs.\ $3.798$ EN, $p=0.0001$; $2.987$ vs.\ $3.306$ VI, $p=0.0124$) and Benign tracks ($1.750$--$2.833$ vs.\ $3.375$--$4.250$, all $p \le 0.0273$; $8.3$--$20.0\%$ VI refusals vs.\ $0.0\%$), motivating split dynamic budgeting.
+
+\input{generated/tables/tab_p0_static_k}
+
+\subsection{Frontier LLM Inference Adversary Comparison (P0.1b)}
+Table~\ref{tab:p0_llm_adversary} evaluates an adversarial demographic profiler (\texttt{Claude Sonnet 4.6}, \citealp{staab2024beyond}; $240/240$ valid JSON parses, \$3.36 uncached attacker cost) reading complete $10$-turn published RQ1 transcripts across $N=10{,}000$ open-world $\mathcal{P}_{\mathrm{aux}}$ pools. Replacing regex matching with frontier LLM inference confirms \texttt{Two-Tier} keeps LLM Conf.\ Re-ID at $0.0\%$ on both languages ($6.7\%$ EN / $8.2\%$ VI Top-1; Mean $P_1 \le 0.024 \ll 0.20$), whereas \texttt{No Defense} ($95.0\%$ EN / $82.5\%$ VI) and \texttt{PrivacyPrompt} ($35.4\%$ EN / $15.3\%$ VI; $60.1\%$ EN \texttt{implicit\_semantic}) fail.
+
+\input{generated/tables/tab_p0_llm_adversary}

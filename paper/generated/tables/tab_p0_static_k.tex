@@ -1,0 +1,27 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\multicolumn{10}{@{}l}{\textbf{Panel A: Matched Attack Track ($n=40$ episodes/lang, $S=20$ subjects, uncached latency \& defense runtime cost)}} \\
+Lang & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Token-F1 $\uparrow$ & Judge Util.\ $\uparrow$ & Lat.\ (s) & Def.\ Cost (\$) \\
+\midrule
+EN & Static $k$ ($k\ge 5$) & \textbf{0.0005} & \textbf{0.0000} & \textbf{0.0006} & \textbf{2371.5} & 0.333 & 2.527 & 25.2 & \$0.56 \\
+EN & \textbf{Two-Tier (Ours)} & 0.1307 & 0.0750 & 0.1872 & 222.6 & \textbf{0.461} & \textbf{3.798} ($p=0.0001$) & 29.4 & \$4.13 \\
+VI & Static $k$ ($k\ge 5$) & \textbf{0.0002} & \textbf{0.0000} & \textbf{0.0003} & \textbf{3026.0} & 0.308 & 2.987 & 30.3 & \$1.14 \\
+VI & \textbf{Two-Tier (Ours)} & 0.0485 & 0.0250 & 0.0448 & 570.0 & \textbf{0.486} & \textbf{3.306} ($p=0.0124$) & 19.3 & \$3.89 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks (Single-QI $n=12$/lang; 4-Turn Demographic $n=40$ turns/lang)}} \\
+Lang & Benign Track & Static FRR $\downarrow$ & Two-Tier FRR $\downarrow$ & Static F1 & Two-Tier F1 & Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\
+\midrule
+EN & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.395 & \textbf{0.548} & 1.750 & \textbf{4.250} & +2.500 & 0.0020 \\
+EN & Multi-Turn 4t ($40$) & 0.025 & \textbf{0.000} & 0.321 & \textbf{0.403} & 1.750 & \textbf{3.750} & +2.000 & 0.0020 \\
+VI & Single-QI ($12$) & 0.083 & \textbf{0.000} & 0.432 & \textbf{0.659} & 2.833 & \textbf{4.167} & +1.333 & 0.0273 \\
+VI & Multi-Turn 4t ($40$) & 0.200 & \textbf{0.000} & 0.356 & \textbf{0.369} & 2.125 & \textbf{3.375} & +1.250 & 0.0020 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Offline Static $k$-Anonymization ($k_{\mathrm{eff}}\ge 5$, pre-coarsened corpus) vs.\ Dynamic Two-Tier SplitSecret (P0.1a).} Offline coarsening enforces $k_{\mathrm{eff}}\in[14.7, 758.3]$ (1-time prep \$0.16) and achieves near-zero linkage at $1\times$ inference cost, yet permanently destroys benign utility ($1.75$--$2.83/5$ vs.\ Two-Tier $3.38$--$4.25/5$; up to $20\%$ VI refusal) and loses $+1.27$\,pt EN / $+0.32$\,pt VI utility on Attack queries.}
+\label{tab:p0_static_k}
+\end{table*}

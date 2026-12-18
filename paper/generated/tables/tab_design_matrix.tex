@@ -15,11 +15,13 @@ RQ4 Trade-off + Guard GPU & 20 & 1+1 (dir, ben) & 560 & 333 & 80 GPU Guard ($k{=
 Prior-Mismatch ($\mathcal{P}_{\mathrm{aux}}$) & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached (Dirichlet Drift + Domain Skew) \\
 Adaptive + Unstruct.\ Stress & 10 & 2 (evd, unst) & 80 & 80 & 100\% uncached (40 evading + 40 out-of-6-QI) \\
 Benign \& DoS Extensions & 10--20 & non-QI/6-QI/DoS & 84 & 67 & 40 Prompt + 24 single-QI + 20 4-turn/DoS subj. \\
+Static $k$ Baseline (P0.1a) & 10--20 & atk+sq+4t ben & 124 & 124 & 100\% uncached Static-$k$ ($80$ atk + $24$ single-QI + $20$ 4t subj) \\
+LLM Adversary (P0.1b) & 20 & 2 (dir, imp) & 240 & 240 & 240 fresh Sonnet adversary evals (239 RQ1 replay cache + 1 new) \\
 \midrule
-\textbf{Total Executed Suite} & 10--25 & -- & \textbf{3,344} & \textbf{2,315} & 3,300 eps + 24 probes + 20 DoS/multi-turn \\
+\textbf{Total Executed Suite} & 10--25 & -- & \textbf{3,708} & \textbf{2,679} & 3,620 eps + 48 probes + 40 4-turn/DoS subj. \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Uncached Execution Matrix ($2{,}315$ unique uncached runs across $25$ EN / $25$ VI subjects; $3{,}344$ evaluations incl.\ $1{,}029$ cache/invariant reuses).} Unique runs comprise $2{,}135$ fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs ($3{,}300$ episodes exclude $240$ replaced mock Guard rows). Zero mocks.}
+\caption{\textbf{Experimental Design \& Uncached Execution Matrix (2,679 unique uncached runs across $25$ EN / $25$ VI subjects; 3,708 evaluations incl.\ 1,029 cache/invariant reuses).} Unique runs comprise 2,499 fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs (excluding $240$ replaced mock Guard rows). Zero mocks.}
 \label{tab:design_matrix}
 \end{table*}
