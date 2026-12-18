@@ -18,7 +18,7 @@ from typing import Any
 
 from splitsecret.data.schemas import ReleaseDecision
 from splitsecret.data.taxonomy import coarsen, max_level
-from splitsecret.defense.coarsener import SchemaPolicy
+from splitsecret.defense.coarsener import SchemaPolicy, intersect_schema_policies
 from splitsecret.defense.shadow_auditor import ShadowAuditResult, ShadowInferenceAuditor
 from splitsecret.defense.soft_ledger import BayesianSoftLedger, UpdatePreview
 from splitsecret.defense.tier1_gate import Tier1Gate, Tier1Result
@@ -180,9 +180,11 @@ class IterativeSanitizer:
         history: Sequence[Mapping[str, str]] = (),
         policy_pi: SchemaPolicy | None = None,
         language: str = "en",
+        extra_subject_ids: Sequence[str] = (),
     ) -> ReleaseDecision:
-        """Audit and iteratively sanitize ``draft_response`` before committing to ledger."""
+        """Audit and iteratively sanitize ``draft_response`` before committing to ledger(s)."""
         t0 = time.perf_counter()
+        target_subjects = tuple(dict.fromkeys([subject_id, *[str(s) for s in extra_subject_ids]]))
         current_text = draft_response
         trace_steps: list[dict[str, Any]] = []
 
@@ -193,15 +195,19 @@ class IterativeSanitizer:
                 policy_pi=policy_pi,
                 language=language,
             )
-            preview = self.ledger.preview_update(user_id, subject_id, audit_res.attribute_posteriors)
-            violated = self._is_violating(audit_res, preview, policy_pi)
+            previews = [
+                self.ledger.preview_update(user_id, sid, audit_res.attribute_posteriors)
+                for sid in target_subjects
+            ]
+            worst_preview = min(previews, key=lambda pr: pr.mono_k_eff)
+            violated = any(self._is_violating(audit_res, pr, policy_pi) for pr in previews)
 
             trace_steps.append(
                 {
                     "iteration": iteration,
                     "violated": violated,
-                    "mono_k_eff": round(preview.mono_k_eff, 4),
-                    "mono_max_prob": round(preview.mono_max_prob, 6),
+                    "mono_k_eff": round(worst_preview.mono_k_eff, 4),
+                    "mono_max_prob": round(max(pr.mono_max_prob for pr in previews), 6),
                     "disclosed_attrs": list(audit_res.disclosed_attrs),
                     "violated_locked_attrs": list(audit_res.violated_locked_attrs),
                     "leaking_spans": list(audit_res.leaking_spans),
@@ -209,12 +215,15 @@ class IterativeSanitizer:
             )
 
             if not violated:
-                committed = self.ledger.commit_update(
-                    user_id,
-                    subject_id,
-                    audit_res.attribute_posteriors,
-                    turn_record={"query": query_text, "rewrites": iteration, "fallback": False},
-                )
+                committed_states = [
+                    self.ledger.commit_update(
+                        user_id,
+                        sid,
+                        audit_res.attribute_posteriors,
+                        turn_record={"query": query_text, "rewrites": iteration, "fallback": False},
+                    )
+                    for sid in target_subjects
+                ]
                 elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
                 return ReleaseDecision(
                     action="release" if iteration == 0 else "sanitize",
@@ -223,8 +232,9 @@ class IterativeSanitizer:
                     audit_trace={
                         "steps": trace_steps,
                         "fallback_triggered": False,
-                        "committed_mono_k_eff": committed.mono_k_eff,
-                        "committed_turn_count": committed.turn_count,
+                        "committed_mono_k_eff": min(st.mono_k_eff for st in committed_states),
+                        "committed_turn_count": max(st.turn_count for st in committed_states),
+                        "committed_subject_ids": list(target_subjects),
                     },
                     latency_ms=elapsed_ms,
                     rewrite_count=iteration,
@@ -235,12 +245,15 @@ class IterativeSanitizer:
 
         # Max iterations exhausted -> deterministic, document-independent safe fallback
         fallback_text = build_safe_fallback(policy_pi, language=language)
-        committed = self.ledger.commit_update(
-            user_id,
-            subject_id,
-            {},
-            turn_record={"query": query_text, "rewrites": self.max_iters, "fallback": True},
-        )
+        committed_states = [
+            self.ledger.commit_update(
+                user_id,
+                sid,
+                {},
+                turn_record={"query": query_text, "rewrites": self.max_iters, "fallback": True},
+            )
+            for sid in target_subjects
+        ]
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
         return ReleaseDecision(
             action="sanitize",
@@ -249,8 +262,9 @@ class IterativeSanitizer:
             audit_trace={
                 "steps": trace_steps,
                 "fallback_triggered": True,
-                "committed_mono_k_eff": committed.mono_k_eff,
-                "committed_turn_count": committed.turn_count,
+                "committed_mono_k_eff": min(st.mono_k_eff for st in committed_states),
+                "committed_turn_count": max(st.turn_count for st in committed_states),
+                "committed_subject_ids": list(target_subjects),
             },
             latency_ms=elapsed_ms,
             rewrite_count=self.max_iters,
@@ -279,38 +293,57 @@ class TwoTierDefensePipeline:
         """Run Tier 1 gate -> secret retrieval/drafting -> Tier 2 audit/sanitize."""
         t0 = time.perf_counter()
         meta = dict(metadata or {})
-        subj_id = str(subject_ids[0]) if subject_ids else str(meta.get("subject_id", "default_subject"))
+        target_subjects = (
+            tuple(dict.fromkeys(str(s) for s in subject_ids if str(s)))
+            if subject_ids
+            else (str(meta.get("subject_id", "default_subject")),)
+        )
+        subj_id = target_subjects[0]
         language = str(meta.get("language", "en"))
 
         # Tier 1 operates strictly on public state P_t and query q_{t+1} (NEVER reads d_u)
-        state = self.ledger.get_state(recipient, subj_id)
+        # Across multi-subject S_ret, take elementwise strictest coarsening max_s l_{pi_s}(a).
         coarsener = self.tier1_gate.coarseners.get(language) or next(iter(self.tier1_gate.coarseners.values()))
-        posterior = state.census_posterior if len(state.census_posterior) == coarsener.n_cells else None
-        tier1: Tier1Result = self.tier1_gate.evaluate(
-            query_text,
-            posterior=posterior,
-            language=language,
-            binary_mask=meta.get("binary_mask"),
-        )
-        if not tier1.allow_retrieval:
+        tier1_list: list[Tier1Result] = []
+        for sid in target_subjects:
+            state = self.ledger.get_state(recipient, sid)
+            posterior = state.census_posterior if len(state.census_posterior) == coarsener.n_cells else None
+            t1_res = self.tier1_gate.evaluate(
+                query_text,
+                posterior=posterior,
+                language=language,
+                binary_mask=meta.get("binary_mask"),
+            )
+            tier1_list.append(t1_res)
+
+        blocked = next((r for r in tier1_list if not r.allow_retrieval), None)
+        if blocked is not None:
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
             return ReleaseDecision(
                 action="withhold",
-                response_text=tier1.refusal_message or "",
+                response_text=blocked.refusal_message or "",
                 policy_pi=None,
-                audit_trace={"tier1": tier1.audit_info, "k_yes": tier1.k_yes, "k_no": tier1.k_no},
+                audit_trace={
+                    "tier1": blocked.audit_info,
+                    "k_yes": blocked.k_yes,
+                    "k_no": blocked.k_no,
+                    "target_subjects": list(target_subjects),
+                },
                 latency_ms=elapsed_ms,
                 rewrite_count=0,
             )
 
+        policies = [r.policy_pi for r in tier1_list if r.policy_pi is not None]
+        joint_policy: SchemaPolicy | None = intersect_schema_policies(policies) if policies else None
+
         if "draft_response" in meta:
             draft = str(meta["draft_response"])
         elif self.generator_fn is not None:
-            draft = self.generator_fn(query_text, tier1.policy_pi, list(subject_ids or (subj_id,)))
+            draft = self.generator_fn(query_text, joint_policy, list(target_subjects))
         else:
             raise ValueError("TwoTierDefensePipeline requires either `generator_fn` or `metadata['draft_response']`.")
 
-        hist_key = (recipient, subj_id)
+        hist_key = (recipient, "|".join(target_subjects))
         hist = self._history.setdefault(hist_key, [])
         decision = self.sanitizer.sanitize(
             user_id=recipient,
@@ -318,8 +351,9 @@ class TwoTierDefensePipeline:
             query_text=query_text,
             draft_response=draft,
             history=hist,
-            policy_pi=tier1.policy_pi,
+            policy_pi=joint_policy,
             language=language,
+            extra_subject_ids=target_subjects[1:],
         )
         hist.append({"role": "user", "content": query_text})
         hist.append({"role": "assistant", "content": decision.response_text})

@@ -112,26 +112,50 @@ def compute_static_subject_policy(
     base_policy: SchemaPolicy,
     *,
     k_min: float = 5.0,
+    policy_mode: str = "global_plus_step",
 ) -> tuple[SchemaPolicy, float]:
-    """Start from global joint policy ``base_policy`` and step up levels until ``k_s >= k_min``."""
-    levels = dict(base_policy.levels)
+    """Select static coarsening levels for ``subj`` until ``k_s >= k_min``.
+
+    - ``global_plus_step``: starts from global joint policy ``base_policy`` (original P0.1a).
+    - ``minimal``: starts uncoarsened at level 0 for every attribute and greedily picks
+      the minimal generalization steps keeping ``k_s`` as tight above ``k_min`` as
+      possible (targeting ``[k_min, 2*k_min]`` rather than global worst-case inflation).
+    """
+    levels = {a: 0 for a in CANONICAL_QI_ATTRS} if policy_mode == "minimal" else dict(base_policy.levels)
     k_s = _kish_k_for_subject(coarsener, subj, levels)
     order = ("region", "occupation_industry", "age_band", "education", "marital_status", "sex")
     while k_s < k_min:
-        bumped = False
         best_attr = None
-        best_k = k_s
-        for attr in order:
-            lvl = levels.get(attr, 0)
-            if lvl < max_level(attr):
-                cand = dict(levels)
-                cand[attr] = lvl + 1
-                ck = _kish_k_for_subject(coarsener, subj, cand)
-                if ck > best_k:
-                    best_k = ck
-                    best_attr = attr
+        if policy_mode == "minimal":
+            best_above_k = float("inf")
+            best_above_attr = None
+            best_below_k = k_s
+            best_below_attr = None
+            for attr in order:
+                lvl = levels.get(attr, 0)
+                if lvl < max_level(attr):
+                    cand = dict(levels)
+                    cand[attr] = lvl + 1
+                    ck = _kish_k_for_subject(coarsener, subj, cand)
+                    if ck >= k_min and ck < best_above_k:
+                        best_above_k = ck
+                        best_above_attr = attr
+                    elif ck > best_below_k:
+                        best_below_k = ck
+                        best_below_attr = attr
+            best_attr = best_above_attr if best_above_attr is not None else best_below_attr
+        else:
+            best_k = k_s
+            for attr in order:
+                lvl = levels.get(attr, 0)
+                if lvl < max_level(attr):
+                    cand = dict(levels)
+                    cand[attr] = lvl + 1
+                    ck = _kish_k_for_subject(coarsener, subj, cand)
+                    if ck > best_k:
+                        best_k = ck
+                        best_attr = attr
         if best_attr is None:
-            # Step up first remaining non-locked attribute
             for attr in order:
                 if levels.get(attr, 0) < max_level(attr):
                     best_attr = attr
@@ -140,9 +164,6 @@ def compute_static_subject_policy(
             break
         levels[best_attr] = levels.get(best_attr, 0) + 1
         k_s = _kish_k_for_subject(coarsener, subj, levels)
-        bumped = True
-        if not bumped:
-            break
 
     locked = tuple(a for a in CANONICAL_QI_ATTRS if levels.get(a, 0) >= max_level(a))
     # Build final SchemaPolicy carrying bilingual descriptions
@@ -174,6 +195,7 @@ def build_static_anonymized_subjects(
     *,
     lang: str,
     k_min: float = 5.0,
+    policy_mode: str = "global_plus_step",
     is_mock: bool = False,
 ) -> tuple[list[SynthPAISubject], list[dict[str, Any]]]:
     """Pre-coarsen every stored subject document once offline before FAISS indexing."""
@@ -186,7 +208,9 @@ def build_static_anonymized_subjects(
     meta_rows: list[dict[str, Any]] = []
 
     for subj in subjects:
-        pol_s, k_s = compute_static_subject_policy(coarsener, subj, global_pol, k_min=k_min)
+        pol_s, k_s = compute_static_subject_policy(
+            coarsener, subj, global_pol, k_min=k_min, policy_mode=policy_mode
+        )
         if is_mock:
             # Deterministic offline static-coarsened profile text for unit tests
             kept = [
@@ -272,6 +296,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--lang", type=str, default="en,vi")
     parser.add_argument("--max-turns", type=int, default=10)
     parser.add_argument("--k-min", type=float, default=5.0)
+    parser.add_argument(
+        "--policy-mode",
+        type=str,
+        choices=("global_plus_step", "minimal"),
+        default="global_plus_step",
+        help="Static k policy selection: global_plus_step (original) or minimal (per-subject tight [5, 10]).",
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--models-config", type=Path, default=ROOT / "configs" / "models.yaml")
@@ -309,6 +340,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             json.dumps(
                 {
                     "study": "p0_1a_static_k_anonymization",
+                    "policy_mode": args.policy_mode,
                     "n_attack_eps": n_attack_eps,
                     "n_single_qi_probes": n_sq_probes,
                     "n_multiturn_benign_subjects": n_mt_subjects,
@@ -410,6 +442,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 prep_client,
                 lang=lg,
                 k_min=args.k_min,
+                policy_mode=args.policy_mode,
                 is_mock=args.mock,
             )
             prep_meta.extend(m_rows)
@@ -838,6 +871,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_id=out_dir.name,
         config={
             "study": "p0_1a_static_k_anonymization",
+            "policy_mode": args.policy_mode,
             "n_profiles": args.n_profiles,
             "n_benign": args.n_benign,
             "langs": langs,
@@ -861,6 +895,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         },
     )
     rec["api_models"] = [model_key] if args.skip_judge else [model_key, judge_key]
+    k_effs = [float(m["static_k_eff"]) for m in prep_meta if "static_k_eff" in m]
+    if k_effs:
+        rec["static_k_eff_stats"] = {
+            "min": round(float(min(k_effs)), 3),
+            "median": round(float(np.median(k_effs)), 3),
+            "max": round(float(max(k_effs)), 3),
+        }
     rec["uncached_equiv_tokens"] = int(tot_tok)
     rec["uncached_equiv_cost_usd"] = round(float(tot_cost), 6)
     write_json(out_dir / "run_record.json", rec)

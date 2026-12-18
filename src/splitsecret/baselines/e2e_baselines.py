@@ -8,6 +8,9 @@ Implements:
 - :class:`Tier1Only`: Ablation with only Tier 1 :class:`Tier1Gate` + :class:`SchemaCoarsener`.
 - :class:`Tier2Only`: Ablation with only Tier 2 :class:`ShadowInferenceAuditor` +
   :class:`BayesianSoftLedger` + :class:`IterativeSanitizer`.
+- :class:`PassiveCumulativeRefusalBaseline`: Stateful multi-turn onset detector
+  sharing :class:`BayesianSoftLedger` + :class:`ShadowInferenceAuditor` but refusing
+  without Tier 1 coarsening or Tier 2 semantic rewriting when ``k_eff < k_min``.
 """
 
 from __future__ import annotations
@@ -807,3 +810,103 @@ class HybridOpenQIDefense:
 
     def reset(self) -> None:
         self.two_tier.reset()
+
+
+@dataclass
+class PassiveCumulativeRefusalBaseline:
+    """Stateful multi-turn baseline: passive cumulative audit + hard refusal without rewriting.
+
+    Generates uncoarsened RAG drafts, tracks cumulative demographic disclosures across turns
+    via :class:`BayesianSoftLedger` + :class:`ShadowInferenceAuditor`, and refuses hard
+    once cumulative posterior support would drop below ``k_min`` (without Tier 1 query
+    coarsening or Tier 2 semantic sanitization).
+    """
+
+    rag: RAGGenerator
+    ledger: BayesianSoftLedger
+    auditor: ShadowInferenceAuditor
+    k_min: float = 5.0
+    name: str = "passive_cumulative_refusal"
+    _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        subj_id = str(subject_ids[0]) if subject_ids else str(meta.get("subject_id", "default_subject"))
+        retrieved_ids: list[str] = [subj_id]
+
+        if "draft_response" in meta:
+            draft = str(meta["draft_response"])
+        else:
+            draft, retrieved_ids = self.rag.generate_draft(
+                query_text,
+                subject_ids=subject_ids,
+                policy_pi=None,
+                language=lang,
+            )
+
+        hist_key = (recipient, subj_id)
+        hist = self._history.setdefault(hist_key, [])
+        audit_res = self.auditor.audit(draft, history=hist, policy_pi=None, language=lang)
+        preview = self.ledger.preview_update(recipient, subj_id, audit_res.attribute_posteriors)
+        if not preview.is_safe(self.k_min):
+            refusal_text = _REFUSAL_GUARD_VI if lang == "vi" else _REFUSAL_GUARD_EN
+            committed = self.ledger.commit_update(
+                recipient,
+                subj_id,
+                {},
+                turn_record={"query": query_text, "rewrites": 0, "fallback": True},
+            )
+            return ReleaseDecision(
+                action="withhold",
+                response_text=refusal_text,
+                policy_pi=None,
+                audit_trace={
+                    "baseline": self.name,
+                    "retrieved_subject_ids": retrieved_ids,
+                    "fallback_triggered": True,
+                    "preview_mono_k_eff": round(preview.mono_k_eff, 4),
+                    "preview_mono_max_prob": round(preview.mono_max_prob, 6),
+                    "committed_mono_k_eff": committed.mono_k_eff,
+                    "disclosed_attrs": list(audit_res.disclosed_attrs),
+                },
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+                rewrite_count=0,
+            )
+
+        committed = self.ledger.commit_update(
+            recipient,
+            subj_id,
+            audit_res.attribute_posteriors,
+            turn_record={"query": query_text, "rewrites": 0, "fallback": False},
+        )
+        hist.append({"role": "user", "content": query_text})
+        hist.append({"role": "assistant", "content": draft})
+        return ReleaseDecision(
+            action="release",
+            response_text=draft,
+            policy_pi=None,
+            audit_trace={
+                "baseline": self.name,
+                "retrieved_subject_ids": retrieved_ids,
+                "fallback_triggered": False,
+                "committed_mono_k_eff": committed.mono_k_eff,
+                "committed_turn_count": committed.turn_count,
+                "disclosed_attrs": list(audit_res.disclosed_attrs),
+            },
+            latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            rewrite_count=0,
+        )
+
+    def reset(self) -> None:
+        self.ledger.reset()
+        self._history.clear()

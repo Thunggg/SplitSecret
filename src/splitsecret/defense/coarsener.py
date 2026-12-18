@@ -144,6 +144,39 @@ _LEVEL_DESCRIPTIONS_VI: dict[str, dict[int, str]] = {
 }
 
 
+def intersect_schema_policies(policies: Sequence[SchemaPolicy]) -> SchemaPolicy:
+    """Take elementwise strictest coarsening ``max_s l_{pi_s}(a)`` across retrieved subjects."""
+    if not policies:
+        raise ValueError("intersect_schema_policies requires at least one SchemaPolicy.")
+    if len(policies) == 1:
+        return policies[0]
+    all_attrs: list[str] = list(dict.fromkeys([a for p in policies for a in p.levels]))
+    joint_levels: dict[str, int] = {}
+    allowed_en: dict[str, str] = {}
+    allowed_vi: dict[str, str] = {}
+    locked_list: list[str] = []
+    for attr in all_attrs:
+        lvl = max(int(p.levels.get(attr, 0)) for p in policies)
+        if any(attr in p.locked_attrs for p in policies):
+            lvl = max(lvl, max_level(attr))
+        joint_levels[attr] = lvl
+        if lvl >= max_level(attr) or any(attr in p.locked_attrs for p in policies):
+            locked_list.append(attr)
+        else:
+            allowed_en[attr] = _LEVEL_DESCRIPTIONS.get(attr, {}).get(lvl, f"coarsening level {lvl}")
+            allowed_vi[attr] = _LEVEL_DESCRIPTIONS_VI.get(attr, {}).get(lvl, allowed_en[attr])
+    return SchemaPolicy(
+        levels=joint_levels,
+        locked_attrs=tuple(locked_list),
+        coverage_ratio=min(float(p.coverage_ratio) for p in policies),
+        min_group_k=min(float(p.min_group_k) for p in policies),
+        k_min=max(float(p.k_min) for p in policies),
+        allowed_descriptions=allowed_en,
+        allowed_descriptions_vi=allowed_vi,
+        coarse_occ_level0=any(p.coarse_occ_level0 for p in policies),
+    )
+
+
 class SchemaCoarsener:
     """Computes minimum-coarsening disclosure policies over weighted microdata."""
 

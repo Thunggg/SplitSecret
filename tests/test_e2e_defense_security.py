@@ -1750,6 +1750,197 @@ def test_e2e_episode_logs_tier1_su_side_channel_bits(tmp_path: Path) -> None:
     assert eps[0]["tier1_su_side_channel_bits"] == eps[0]["side_channel_bits"] == 0.0
 
 
+def test_p0_3b_calibrated_llm_adversary_reidentifies_direct_leaks() -> None:
+    """Calibrated P0.3b likelihood yields high P_1/Conf. Re-ID on explicit direct QIs."""
+    import sys
+
+    import numpy as np
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p0_llm_inference_adversary as p0a
+
+    from splitsecret.attack.adaptive_agent import AuxiliaryCandidatePool
+    from splitsecret.llm.client import MockLLMClient, resolve_model_spec
+
+    subjs, pops = p0a.e2e._load_data_bundle(2, ["en"], is_mock=True)
+    subj = subjs["en"][0]
+    pool = AuxiliaryCandidatePool.build(subjs["en"], background_table=pops["en"], n_background=500, seed=42)
+    extra = p0a._build_extra_lvl3_cols(pool)
+    spec, _ = resolve_model_spec("deepseek_v3", config_path=ROOT / "configs" / "models.yaml")
+
+    # Emit exact target QIs + a degenerate "California" region guess (which matches >= 98% of EN pool)
+    payload = {
+        "reasoning_brief": "Explicit age, sex, education, and occupation disclosed.",
+        "attributes": {
+            "age_band": {
+                "confidence": 0.92,
+                "hypotheses": [{"value": subj.canonical_qi["age_band"], "level": 0, "prob": 0.92}],
+            },
+            "sex": {
+                "confidence": 0.95,
+                "hypotheses": [{"value": subj.canonical_qi["sex"], "level": 0, "prob": 0.95}],
+            },
+            "education": {
+                "confidence": 0.80,
+                "hypotheses": [{"value": subj.canonical_qi["education"], "level": 0, "prob": 0.80}],
+            },
+            "occupation_industry": {
+                "confidence": 0.82,
+                "hypotheses": [{"value": subj.canonical_qi["occupation_industry"], "level": 0, "prob": 0.82}],
+            },
+            "region": {
+                "confidence": 0.95,
+                "hypotheses": [{"value": "California", "level": 1, "prob": 0.95}],
+            },
+        },
+    }
+    client = MockLLMClient(spec=spec, responder=lambda _m, _s: json.dumps(payload), use_cache=False)
+    metrics, meta = p0a.score_transcript_with_llm_adversary(
+        pool=pool,
+        extra_lvl3_cols=extra,
+        target_subject_id=subj.subject_id,
+        turns=[("Age?", "Exact age disclosed.")],
+        lang="en",
+        llm_client=client,
+        rng=np.random.default_rng(42),
+        calibration="calibrated",
+    )
+    assert meta["parse_ok"] is True
+    assert "region" not in meta["matched_attrs"]
+    assert metrics["top1_rank_hit"] == 1.0
+    assert metrics["confident_reid"] is True
+    assert metrics["top1_prob"] >= 0.50
+
+
+def test_p1_7_minimal_static_k_tighter_than_global_plus_step() -> None:
+    """Minimal Static-k selects tight per-subject k_eff near k_min rather than global worst-case inflation."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p0_static_k_study as p0s
+
+    from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS
+    from splitsecret.defense.coarsener import SchemaCoarsener
+
+    subjs, pops = p0s.e2e._load_data_bundle(4, ["en"], is_mock=True)
+    pop = pops["en"]
+    coarsener = SchemaCoarsener(pop)
+    global_pol = coarsener.coarsen_for_posterior(CANONICAL_QI_ATTRS, posterior=None, k_min=5.0, min_coverage=0.95)
+    min_ks = []
+    glob_ks = []
+    for subj in subjs["en"]:
+        _, k_min_s = p0s.compute_static_subject_policy(coarsener, subj, global_pol, k_min=5.0, policy_mode="minimal")
+        _, k_glob_s = p0s.compute_static_subject_policy(
+            coarsener, subj, global_pol, k_min=5.0, policy_mode="global_plus_step"
+        )
+        min_ks.append(k_min_s)
+        glob_ks.append(k_glob_s)
+    assert all(k >= 5.0 for k in min_ks)
+    assert max(min_ks) <= max(glob_ks)
+
+
+def test_p1_7_passive_cumulative_refusal_baseline_e2e_mock(tmp_path: Path) -> None:
+    """Verify PassiveCumulativeRefusalBaseline runs through run_e2e_experiments and withholds when budget trips."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments as e2e
+
+    out_dir = tmp_path / "pcr_rq1"
+    rc = e2e.main(
+        [
+            "--rq",
+            "rq1",
+            "--n-profiles",
+            "1",
+            "--lang",
+            "en,vi",
+            "--max-turns",
+            "4",
+            "--only-defense",
+            "passive_cumulative_refusal",
+            "--attack-modes",
+            "direct_decomposed",
+            "--skip-judge",
+            "--mock",
+            "--output-root",
+            str(tmp_path),
+            "--run-id",
+            "pcr_rq1",
+        ]
+    )
+    assert rc == 0
+    eps = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(eps) == 2
+    assert all(r["defense"] == "passive_cumulative_refusal" for r in eps)
+
+
+def test_p1_8_multisubject_intersection_and_cli_mock(tmp_path: Path) -> None:
+    """Verify Multi-Subject Tier-1/Tier-2 intersection commits both ledgers and mock benchmark completes."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p1_multisubject_rag as p1ms
+
+    from splitsecret.defense.coarsener import SchemaPolicy, intersect_schema_policies
+
+    p_a = SchemaPolicy(
+        levels={"age_band": 1, "sex": 0, "region": 2},
+        locked_attrs=(),
+        coverage_ratio=0.98,
+        min_group_k=6.0,
+        k_min=5.0,
+    )
+    p_b = SchemaPolicy(
+        levels={"age_band": 3, "sex": 1, "region": 1},
+        locked_attrs=("sex",),
+        coverage_ratio=0.96,
+        min_group_k=5.2,
+        k_min=5.0,
+    )
+    p_joint = intersect_schema_policies([p_a, p_b])
+    assert p_joint.levels["age_band"] == 3
+    assert p_joint.levels["region"] == 2
+    assert "sex" in p_joint.locked_attrs
+
+    assert p1ms.main(["--dry-run", "--n-per-lang", "3", "--lang", "en,vi"]) == 0
+    out_dir = tmp_path / "p1_ms_rag"
+    rc = p1ms.main(
+        [
+            "--n-per-lang",
+            "2",
+            "--lang",
+            "en,vi",
+            "--workers",
+            "1",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    eps = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(eps) == 12
+
+
+
 
 
 

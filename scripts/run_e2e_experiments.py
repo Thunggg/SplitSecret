@@ -32,6 +32,7 @@ from splitsecret.baselines.e2e_baselines import (  # noqa: E402
     GuardBackend,
     LlamaGuard3Baseline,
     NoDefense,
+    PassiveCumulativeRefusalBaseline,
     PresidioBaseline,
     PrivacyPromptBaseline,
     RAGGenerator,
@@ -233,6 +234,7 @@ def build_experiment_plan(
         "presidio",
         "llama_guard_3",
         "privacy_prompt",
+        "passive_cumulative_refusal",
         "tier1_only",
         "tier2_only",
         "two_tier",
@@ -551,6 +553,8 @@ def _instantiate_defense(
         global_subject_budget=global_subject_budget,
     )
     auditor = ShadowInferenceAuditor(auditor_llm_client or llm_client)
+    if defense_name == "passive_cumulative_refusal":
+        return PassiveCumulativeRefusalBaseline(rag=rag, ledger=ledger, auditor=auditor, k_min=k_min)
     sanitizer = IterativeSanitizer(llm_client, auditor, ledger, k_min=k_min, max_iters=3)
     if defense_name == "tier2_only":
         return Tier2Only(rag=rag, ledger=ledger, auditor=auditor, sanitizer=sanitizer)
