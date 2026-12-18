@@ -1529,11 +1529,10 @@ def test_p0_static_k_study_mock(tmp_path: Path) -> None:
 
     # Verify live BedrockLLMClient kwargs accepted by create_llm_client / _MultiReadCacheBedrockClient (0 API calls)
     import threading
+
     # Verify live BedrockLLMClient kwargs accepted by create_llm_client / _MultiReadCacheBedrockClient (0 API calls)
-    import threading
     from splitsecret.llm.client import create_llm_client
 
-    from splitsecret.llm.client import create_llm_client
 
     live_c = create_llm_client(
         "claude_sonnet",
@@ -1600,6 +1599,54 @@ def test_p0_llm_inference_adversary_mock(tmp_path: Path) -> None:
     assert all(r["llm_parse_ok"] is True for r in eps)
     assert (out_dir / "paper_csv" / "summary_table.md").exists()
     assert (out_dir / "run_record.json").exists()
+
+    # Verify JSON fence parsing & level-0 occupation substring matching
+    fenced = (
+        'Sure! ```json\n{"reasoning_brief": "ok", '
+        '"attributes": {"sex": {"confidence": 0.9, "hypotheses": []}}}\n```'
+    )
+    assert "attributes" in p0a._extract_json_dict(fenced)
+
+    import pandas as pd
+
+    from splitsecret.attack.adaptive_agent import AuxiliaryCandidatePool
+    from splitsecret.data.taxonomy import CANONICAL_QI_ATTRS, make_hierarchy_token
+
+    df_pool = pd.DataFrame(
+        [
+            {
+                "age_band": "22",
+                "sex": "female",
+                "marital_status": make_hierarchy_token("never_married", "single"),
+                "region": make_hierarchy_token("CA-PUMA-06700", "California", "California"),
+                "education": make_hierarchy_token("Bachelor's degree", "university_or_higher", "secondary_or_higher"),
+                "occupation_industry": make_hierarchy_token(
+                    "part-time bakery assistant",
+                    "Service and sales workers",
+                    "Business services and real estate",
+                    "employed",
+                ),
+            },
+            {
+                "age_band": "45",
+                "sex": "male",
+                "marital_status": make_hierarchy_token("married", "married"),
+                "region": make_hierarchy_token("CA-PUMA-00101", "California", "California"),
+                "education": make_hierarchy_token("Master's degree", "university_or_higher", "secondary_or_higher"),
+                "occupation_industry": make_hierarchy_token(
+                    "software engineer",
+                    "Professionals",
+                    "Business services and real estate",
+                    "employed",
+                ),
+            },
+        ]
+    )[list(CANONICAL_QI_ATTRS)]
+    pool = AuxiliaryCandidatePool(df_pool, {"t0": 0})
+    m_occ = p0a._match_llm_hypothesis_mask(pool, "occupation_industry", "bakery assistant", 0, {})
+    assert m_occ is not None and list(m_occ) == [True, False]
+    m_edu = p0a._match_llm_hypothesis_mask(pool, "education", "Bachelor", 0, {})
+    assert m_edu is not None and list(m_edu) == [True, False]
 
 
 
