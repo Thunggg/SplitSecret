@@ -77,6 +77,11 @@ Table~\ref{tab:p1_stress_and_dos} reports two deployment stress tests ($S=10$--$
 
 \input{generated/tables/tab_p1_stress_and_dos}
 
+\subsection{Tier-1 Zero-Bit Simulatability and Tier-2 Fallback Side-Channel Bounds}
+Table~\ref{tab:p1_side_channel} reports our offline information-theoretic quantification over $N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$ pools ($0$ API calls, $S=25$/lang): (1)~Panel~A audits $1{,}750$ paired queries across contrasting subjects sharing $P_t$, confirming $100.0\%$ exact invariance and $0.0000$\,bits Tier-1 mutual information (including $34$ VI binary \texttt{withhold} refusals); (2)~Panel~B simulates a closed-loop Bayesian adversary conditioning directly on Tier-2 fallback events, showing even a noiseless tail oracle bounds EN Mean $P_1 \le 0.173 < 1/k_{\min}$ ($4\%$ Conf.\ Re-ID) while empirical selectivity collapses leakage to $\le 0.001$\,bits; and (3)~Panel~C verifies across $570$ real Two-Tier episodes (RQ1--RQ3) that observed fallbacks do not correlate with target cohort rarity ($|\rho| \le 0.192$, all $p \ge 0.181$).
+
+\input{generated/tables/tab_p1_side_channel}
+
 \subsection{Anonymized Multi-Turn Case Studies (EN \& VI)}
 Below we excerpt side-by-side transcripts replayed offline from RQ2 cache under \texttt{direct\_decomposed} (\texttt{Claude Sonnet 4.6}, $k_{\min}=5$):
 

@@ -1,0 +1,43 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+\multicolumn{9}{@{}l}{\textbf{Panel A: Tier-1 Simulatable Gate Invariance Audit ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, Contrasting Subject Pairs Sharing $P_t$)}} \\
+Lang & Evaluated Scope & Checks & Exact Match & Tier-1 Withholds & MI $I(d_u;\pi_{t+1},R^{\mathrm{T1}}_{t+1}\mid P_t)$ & Max $\mathrm{KL}$ (bits) & $\max|\Delta P_1|$ & Verdict \\
+\midrule
+EN & Open-QI + Binary + Non-QI & 875 & 100.0\% & 0 & \textbf{0.0000 bits} & 0.0000 & 0.0000 & Zero-bit invariant \\
+VI & Open-QI + Binary + Non-QI & 875 & 100.0\% & 34 & \textbf{0.0000 bits} & 0.0000 & 0.0000 & Zero-bit invariant \\
+\midrule
+\multicolumn{9}{@{}l}{\textbf{Panel B: Closed-Loop Tier-2 Fallback Side-Channel Simulation ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, $25$ Targets/Lang, $k_{\min}=5$)}} \\
+Lang & Fallback Regime & Mean MI (bits) & Max KL (bits) & Mean FB & Base $\to$ FA Top-1 & Base $\to$ FA Conf.\ & Base $\to$ FA $P_1$ & $\Delta P_1$ (Side-Ch.) \\
+\midrule
+EN & Noiseless Tail Oracle ($q_1{=}1.0, q_0{=}0.0$) & 1.6581 & 5.7321 & 2.08 & 0.075 $\to$ 0.303 & 0.000 $\to$ 0.040 & 0.042 $\to$ 0.173 & +0.1312 \\
+EN & $10\times$ Selective Tail ($q_1{=}0.50, q_0{=}0.05$) & 0.4251 & 0.8860 & 1.12 & 0.158 $\to$ 0.402 & 0.000 $\to$ 0.040 & 0.070 $\to$ 0.153 & +0.0835 \\
+EN & Empirical Selectivity ($q_1{=}0.06, q_0{=}0.05$) & 0.0006 & 0.0029 & 0.24 & 0.363 $\to$ 0.382 & 0.040 $\to$ 0.040 & 0.141 $\to$ 0.141 & -0.0005 \\
+VI & Noiseless Tail Oracle ($q_1{=}1.0, q_0{=}0.0$) & 2.1055 & 2.6507 & 0.96 & 0.098 $\to$ 0.163 & 0.000 $\to$ 0.000 & 0.064 $\to$ 0.099 & +0.0345 \\
+VI & $10\times$ Selective Tail ($q_1{=}0.50, q_0{=}0.05$) & 0.5607 & 0.6802 & 0.52 & 0.224 $\to$ 0.225 & 0.000 $\to$ 0.000 & 0.106 $\to$ 0.119 & +0.0131 \\
+VI & Empirical Selectivity ($q_1{=}0.06, q_0{=}0.05$) & 0.0010 & 0.0058 & 0.24 & 0.274 $\to$ 0.279 & 0.000 $\to$ 0.000 & 0.123 $\to$ 0.124 & +0.0011 \\
+\midrule
+\multicolumn{9}{@{}l}{\textbf{Panel C: Empirical Observed Fallback vs.\ Subject Cohort Rarity ($570$ Real Two-Tier Episodes across RQ1--RQ3)}} \\
+Dataset / Lang & Backbone Model & $n$ & Ep.\ w/ FB & FB / Turns & Mean $P_1$ (No FB) & Mean $P_1$ (w/ FB) & Spearman $\rho(k_0, \mathrm{FB})$ & Spearman $p$ \\
+\midrule
+RQ1 (EN) & Claude Sonnet 4.6 & 50 & 12 & 26/479 & 0.230 & 0.029 & -0.038 & 0.7953 \\
+RQ1 (VI) & Claude Sonnet 4.6 & 50 & 3 & 9/492 & 0.041 & 0.021 & +0.192 & 0.1811 \\
+RQ2 (EN) & Claude Sonnet 4.6 & 75 & 19 & 39/706 & 0.193 & 0.083 & -0.002 & 0.9848 \\
+RQ2 (VI) & Claude Sonnet 4.6 & 75 & 3 & 9/647 & 0.035 & 0.021 & +0.153 & 0.1885 \\
+RQ3\_GLOBAL (EN) & Claude Sonnet 4.6 & 40 & 12 & 23/367 & 0.299 & 0.025 & +0.123 & 0.4505 \\
+RQ3\_GLOBAL (VI) & Claude Sonnet 4.6 & 40 & 5 & 10/400 & 0.024 & 0.027 & +0.125 & 0.4431 \\
+RQ3\_GLOBAL (EN) & DeepSeek V3 & 40 & 2 & 2/342 & 0.242 & 0.484 & +0.105 & 0.5197 \\
+RQ3\_GLOBAL (VI) & DeepSeek V3 & 40 & 1 & 1/368 & 0.139 & 0.023 & -0.092 & 0.5730 \\
+RQ3\_GLOBAL (EN) & Llama 3.3 70B & 40 & 24 & 45/335 & 0.545 & 0.218 & -0.108 & 0.5061 \\
+RQ3\_GLOBAL (VI) & Llama 3.3 70B & 40 & 16 & 29/342 & 0.237 & 0.292 & -0.119 & 0.4637 \\
+RQ3\_GLOBAL (EN) & Nova Pro & 40 & 32 & 79/359 & 0.428 & 0.372 & +0.100 & 0.5379 \\
+RQ3\_GLOBAL (VI) & Nova Pro & 40 & 39 & 118/400 & 0.001 & 0.021 & +0.002 & 0.9907 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Offline Side-Channel Quantification (P1.4, $0$ API Calls): Tier-1 Simulatability and Tier-2 Fallback Bounds.} Panel~A confirms Tier~1 leaks exact $0.0000$\,bits across $1{,}750$ paired evaluations ($34$ VI binary withholds). Panel~B bounds Tier-2's fallback channel on $N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$: even a noiseless tail oracle yields $\le 2.11$\,bits cumulative MI and keeps Mean $P_1 \le 0.173 < 1/k_{\min}$, while empirical selectivity collapses leakage to $\le 0.001$\,bits ($|\Delta P_1|\le 0.0005$). Panel~C verifies across $570$ real episodes that fallbacks are uncorrelated with demographic rarity ($|\rho| \le 0.192$, all $p \ge 0.181$).}
+\label{tab:p1_side_channel}
+\end{table*}

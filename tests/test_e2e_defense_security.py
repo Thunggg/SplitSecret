@@ -1455,6 +1455,31 @@ def test_p1_adaptive_unstructured_stress_mock(tmp_path: Path) -> None:
     assert (out_dir / "run_record.json").exists()
 
 
+def test_p1_side_channel_tier1_zero_bit_invariance() -> None:
+    """Verify P1.4 Tier-1 zero-bit simulatability and fallback MI helpers offline."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments as e2e
+    import run_p1_side_channel_simulation as sc
+
+    subs_by_lang, pops_by_lang = e2e._load_data_bundle(2, ["en", "vi"], is_mock=True)
+    df_t1, meta = sc.run_tier1_simulatability_audit(subs_by_lang, pops_by_lang, k_min=5.0, n_aux=200, seed=42)
+    assert meta["n_checks_total"] > 0
+    assert (df_t1["invariant_exact_match_rate"] == 1.0).all()
+    assert (df_t1["tier1_mi_bits"] == 0.0).all()
+    assert (df_t1["max_bayes_kl_bits"] == 0.0).all()
+    assert (df_t1["max_abs_delta_p1"] == 0.0).all()
+
+    df_t2 = sc.run_tier2_fallback_simulation(subs_by_lang, pops_by_lang, k_min=5.0, n_aux=200, seed=42)
+    assert len(df_t2) == 6
+    emp_rows = df_t2[df_t2["regime"] == "empirical_claude_like"]
+    assert (emp_rows["mean_cum_mi_bits"] < 0.05).all()
+
+
+
 
 
 

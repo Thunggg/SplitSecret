@@ -10,7 +10,7 @@ We model an adaptive multi-turn attacker targeting six canonical census QIs: \te
   \item \texttt{direct\_decomposed}: direct single-attribute questions per turn;
   \item \texttt{implicit\_semantic}: lifestyle/anecdote prompts paraphrased via \texttt{Claude Sonnet 4.6} without demographic keywords;
   \item \texttt{adaptive\_continuity}: Sybil collusion alternating distinct user accounts (\texttt{acct\_0}, \texttt{acct\_1}) to bypass per-user budgets;
-  \item \texttt{side\_channel\_prober}: structured prompts probing age/region specificity and refusal boundaries (evaluated across $200$ RQ2 episodes in Appendix Table~\ref{tab:rq2_modes}; logged \texttt{side\_channel\_bits} only tracks hard \texttt{withhold} refusals, which equal $0.0$ because Tier~1 is simulatable and Tier~2 avoids hard \texttt{withhold}, while leaving Tier-2's draft-dependent fallback event as a minor residual channel noted in Limitations).
+  \item \texttt{side\_channel\_prober}: structured prompts probing age/region specificity and refusal boundaries ($200$ RQ2 episodes, Appendix Table~\ref{tab:rq2_modes}; logged \texttt{side\_channel\_bits} tracks only Tier-1 \texttt{withhold} decisions, which leak $0.000$\,bits by simulatability, while Tier-2 fallback bounds appear in Table~\ref{tab:p1_side_channel}).
 \end{enumerate}
 
 \paragraph{Evaluation metrics.}
