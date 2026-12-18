@@ -529,10 +529,30 @@ class BedrockLLMClient(BaseLLMClient):
     @staticmethod
     def _is_retryable(exc: Exception) -> bool:
         try:
-            from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
+            from botocore.exceptions import (
+                ClientError,
+                ConnectionClosedError,
+                ConnectTimeoutError,
+                EndpointConnectionError,
+                HTTPClientError,
+                IncompleteReadError,
+                ReadTimeoutError,
+            )
         except ImportError:
-            return False
-        if isinstance(exc, (ReadTimeoutError, EndpointConnectionError, TimeoutError)):
+            return isinstance(exc, (ConnectionError, TimeoutError))
+        if isinstance(
+            exc,
+            (
+                ReadTimeoutError,
+                ConnectTimeoutError,
+                EndpointConnectionError,
+                ConnectionClosedError,
+                IncompleteReadError,
+                HTTPClientError,
+                ConnectionError,
+                TimeoutError,
+            ),
+        ):
             return True
         if isinstance(exc, ClientError):
             err = exc.response.get("Error", {})
@@ -597,6 +617,9 @@ class BedrockLLMClient(BaseLLMClient):
                     raise
                 if attempt >= self.max_retries or not self._is_retryable(exc):
                     raise
+                # Drop potentially broken keep-alive TLS client before retrying
+                self._thread_clients.bedrock = None
+                client = self._get_client()
                 delay = min(self.max_backoff_s, self.base_backoff_s * (2**attempt))
                 jitter = random.uniform(0.0, 0.25 * delay)
                 wait_s = delay + jitter

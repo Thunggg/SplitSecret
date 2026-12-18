@@ -1940,6 +1940,45 @@ def test_p1_8_multisubject_intersection_and_cli_mock(tmp_path: Path) -> None:
     assert len(eps) == 12
 
 
+def test_bedrock_client_retries_on_connection_closed_error() -> None:
+    """Verify transient Windows WinError 10054 / botocore ConnectionClosedError triggers automatic retry."""
+    from botocore.exceptions import ConnectionClosedError, ConnectTimeoutError
+
+    from splitsecret.llm.client import BedrockLLMClient, resolve_model_spec
+
+    spec, _ = resolve_model_spec("claude_sonnet", config_path=ROOT / "configs" / "models.yaml")
+    err_closed = ConnectionClosedError(error=ConnectionResetError(10054, "reset"), request=None, endpoint_url="https://x")
+    err_conn_to = ConnectTimeoutError(endpoint_url="https://x")
+    assert BedrockLLMClient._is_retryable(err_closed) is True
+    assert BedrockLLMClient._is_retryable(err_conn_to) is True
+
+    calls = {"n": 0}
+
+    class _FakeClient:
+        def converse(self, **_kwargs: object) -> dict[str, object]:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise err_closed
+            return {
+                "output": {"message": {"content": [{"text": "Recovered OK"}]}},
+                "usage": {"inputTokens": 5, "outputTokens": 2},
+                "stopReason": "end_turn",
+            }
+
+    client = BedrockLLMClient(
+        spec=spec,
+        use_cache=False,
+        max_retries=2,
+        base_backoff_s=0.0,
+        max_backoff_s=0.0,
+        bedrock_client=_FakeClient(),
+    )
+    resp = client.generate("Ping")
+    assert calls["n"] == 2
+    assert resp.text == "Recovered OK"
+
+
+
 
 
 
