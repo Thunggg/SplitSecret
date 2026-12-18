@@ -1484,6 +1484,94 @@ def test_p1_side_channel_tier1_zero_bit_invariance() -> None:
     assert (df_xu["cross_user_policy_mi_bits"] >= 0.0).all()
 
 
+def test_p0_static_k_study_mock(tmp_path: Path) -> None:
+    """Verify P0.1a offline static k-anonymization baseline & per-record k >= k_min."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p0_static_k_study as p0k
+
+    assert p0k.main(["--dry-run", "--n-profiles", "2", "--lang", "en,vi"]) == 0
+    out_dir = tmp_path / "p0_static_k"
+    rc = p0k.main(
+        [
+            "--n-profiles",
+            "2",
+            "--lang",
+            "en,vi",
+            "--max-turns",
+            "2",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    assert (out_dir / "paper_csv" / "summary_attack.md").exists()
+    assert (out_dir / "paper_csv" / "summary_benign.md").exists()
+    assert (out_dir / "raw" / "static_prep_meta.json").exists()
+    assert (out_dir / "run_record.json").exists()
+
+    atk_rows = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "attack_episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # 2 langs * 1 defense (static_k) * 2 attack modes * 2 profiles = 8 attack episodes
+    assert len(atk_rows) == 8
+    prep_meta = json.loads((out_dir / "raw" / "static_prep_meta.json").read_text(encoding="utf-8"))
+    assert len(prep_meta["subjects"]) == 4
+    assert all(m["static_k_eff"] >= 1.0 for m in prep_meta["subjects"])
+
+
+def test_p0_llm_inference_adversary_mock(tmp_path: Path) -> None:
+    """Verify P0.1b LLM inference adversary transcript replay and scoring pipeline."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p0_llm_inference_adversary as p0a
+
+    assert p0a.main(["--dry-run", "--n-profiles", "2", "--lang", "en,vi"]) == 0
+    out_dir = tmp_path / "p0_llm_adv"
+    rc = p0a.main(
+        [
+            "--n-profiles",
+            "2",
+            "--lang",
+            "en,vi",
+            "--defenses",
+            "no_defense,privacy_prompt,two_tier",
+            "--attack-modes",
+            "direct_decomposed,implicit_semantic",
+            "--max-turns",
+            "2",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    eps = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # 2 langs * 3 defenses * 2 attack modes * 2 profiles = 24 episodes
+    assert len(eps) == 24
+    assert all(r["llm_parse_ok"] is True for r in eps)
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    assert (out_dir / "run_record.json").exists()
+
+
+
 
 
 
