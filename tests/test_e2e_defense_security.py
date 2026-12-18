@@ -1388,6 +1388,74 @@ def test_benign_single_qi_probe_mock(tmp_path: Path) -> None:
     assert (out_dir / "run_record.json").exists()
 
 
+def test_p1_benign_dos_study_mock(tmp_path: Path) -> None:
+    """Verify offline --mock execution of P1.2 multi-turn benign & DoS collateral study."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p1_benign_dos_study
+
+    out_dir = tmp_path / "p1_benign_dos_mock"
+    rc = run_p1_benign_dos_study.main(
+        [
+            "--n-per-lang",
+            "2",
+            "--lang",
+            "en,vi",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    eps = [json.loads(line) for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(eps) == 4
+    for row in eps:
+        assert len(row["benign_turns"]) == 4
+        assert [s["m_attack_turns"] for s in row["dos_snapshots"]] == [0, 3, 6]
+    assert (out_dir / "paper_csv" / "benign_multiturn_summary.csv").exists()
+    assert (out_dir / "paper_csv" / "dos_collateral_summary.csv").exists()
+    assert (out_dir / "run_record.json").exists()
+
+
+def test_p1_adaptive_unstructured_stress_mock(tmp_path: Path) -> None:
+    """Verify offline --mock execution of P1.3 auditor-evading & unstructured-QI stress tests."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p1_adaptive_unstructured_stress
+
+    out_dir = tmp_path / "p1_stress_mock"
+    rc = run_p1_adaptive_unstructured_stress.main(
+        [
+            "--n-per-lang",
+            "2",
+            "--lang",
+            "en,vi",
+            "--max-turns",
+            "3",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    eps = [json.loads(line) for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(eps) == 16
+    assert {r["regime"] for r in eps} == {"auditor_evading", "unstructured_qi"}
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    assert (out_dir / "run_record.json").exists()
+
+
+
 
 
 
