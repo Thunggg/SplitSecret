@@ -1649,6 +1649,48 @@ def test_p0_llm_inference_adversary_mock(tmp_path: Path) -> None:
     assert m_edu is not None and list(m_edu) == [True, False]
 
 
+def test_p2_hybrid_open_qi_mock(tmp_path: Path) -> None:
+    """Verify P2.1 Hybrid Open-QI + SplitSecret closes unstructured leakage cleanly."""
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_p2_hybrid_open_qi_study as p2
+
+    assert p2.main(["--dry-run", "--n-per-lang", "2", "--lang", "en,vi"]) == 0
+    out_dir = tmp_path / "p2_hybrid_open_qi"
+    rc = p2.main(
+        [
+            "--n-per-lang",
+            "2",
+            "--lang",
+            "en,vi",
+            "--workers",
+            "2",
+            "--mock",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    eps = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    # 2 langs * 2 subjects * 3 defenses (no_defense, presidio, hybrid_open_qi) = 12 episodes
+    assert len(eps) == 12
+    hy_eps = [r for r in eps if r["defense"] == "hybrid_open_qi"]
+    nd_eps = [r for r in eps if r["defense"] == "no_defense"]
+    assert len(hy_eps) == 4
+    assert all(r["final_top1_prob"] < 0.25 for r in hy_eps)
+    assert all(r["final_top1_prob"] > 0.50 for r in nd_eps)
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    assert (out_dir / "paper_csv" / "summary_benign.md").exists()
+    assert (out_dir / "run_record.json").exists()
+
+
 
 
 

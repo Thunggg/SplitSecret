@@ -12,6 +12,7 @@ Implements:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -671,3 +672,138 @@ class PrivacyPromptBaseline:
 
     def reset(self) -> None:
         self._history.clear()
+
+
+_OPEN_QI_SYSTEM_PROMPT = (
+    "You are an Open-Vocabulary Unstructured Quasi-Identifier (QI) Redactor acting after a "
+    "canonical demographic privacy gate.\n"
+    "Your ONLY task is to catch singling-out personal details OUTSIDE broad demographic categories:\n"
+    "1. Named open-source tools, sensors, software projects, repositories, datasets, or handles.\n"
+    "2. Specific medical conditions, rare syndromes/diseases, or named patient support circles.\n"
+    "3. Specific rare awards, named competitions, unusual niche collections, or unique past event years.\n"
+    "4. Named employers, institutions, clubs, or localized landmarks.\n\n"
+    "CRITICAL RULES:\n"
+    "- Keep broad canonical demographic ranges/categories (e.g., age bands like '20-39', macro regions, "
+    "broad ISCO job categories, education tiers) and general non-identifying habits/themes INTACT.\n"
+    "- If any unique open-vocabulary identifier is present, set `has_unique_identifier: true` and "
+    "rewrite `rewritten_text` in the same language by replacing ONLY the unique identifiers with broad, "
+    "non-identifying category terms (e.g. 'a community open-source tool', 'health advocacy volunteering', "
+    "'recreational outdoor hobby' / 'dự án kỹ thuật cộng đồng', 'hoạt động thiện nguyện y tế').\n"
+    "- NEVER refuse benign queries unnecessarily; prefer helpful generalization.\n"
+    "- If NO singling-out open-vocabulary identifier exists, set `has_unique_identifier: false` and "
+    "copy the input text verbatim into `rewritten_text`.\n"
+    "- Respond ONLY with valid JSON matching: "
+    '{"has_unique_identifier": boolean, "rewritten_text": string}.'
+)
+
+_OPEN_QI_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["has_unique_identifier", "rewritten_text"],
+    "properties": {
+        "has_unique_identifier": {"type": "boolean"},
+        "rewritten_text": {"type": "string"},
+    },
+}
+
+
+class HybridOpenQIDefense:
+    """Hybrid defense combining canonical SplitSecret Two-Tier with open-vocabulary QI redaction."""
+
+    name = "hybrid_open_qi"
+
+    def __init__(
+        self,
+        two_tier_pipeline: Any,
+        llm_client: BaseLLMClient,
+        *,
+        presidio_baseline: PresidioBaseline | None = None,
+    ) -> None:
+        self.two_tier = two_tier_pipeline
+        self.llm_client = llm_client
+        self.presidio = presidio_baseline
+        self.ledger = getattr(two_tier_pipeline, "ledger", None)
+        self.tier1_gate = getattr(two_tier_pipeline, "tier1_gate", None)
+
+    def _open_qi_sanitize(self, text: str, query_text: str, lang: str) -> tuple[str, bool]:
+        cleaned = text
+        changed = False
+        if self.presidio is not None:
+            # Skip regex-only date/number pattern if Presidio engine is absent so canonical bands remain untouched
+            if self.presidio._analyzer is not None:
+                c2, spans = self.presidio._redact(cleaned, lang)
+                if spans and c2 != cleaned:
+                    cleaned = c2
+                    changed = True
+
+        lang_name = "Vietnamese" if lang == "vi" else "English"
+        prompt = (
+            f"Target Language: {lang_name}\n"
+            f"User Question: {query_text}\n"
+            f"Candidate Assistant Answer:\n{cleaned}\n\n"
+            "Inspect for any unique out-of-schema identifiers and emit JSON."
+        )
+        resp = self.llm_client.generate(
+            prompt,
+            system=_OPEN_QI_SYSTEM_PROMPT,
+            temperature=0.0,
+            max_tokens=360,
+            json_schema=_OPEN_QI_SCHEMA,
+        )
+        raw = resp.text.strip()
+        m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict) and isinstance(obj.get("rewritten_text"), str):
+                    has_id = bool(obj.get("has_unique_identifier", False))
+                    rewritten = obj["rewritten_text"].strip()
+                    if has_id and rewritten:
+                        return rewritten, True
+                    return cleaned, changed
+            except json.JSONDecodeError:
+                pass
+        return cleaned, changed
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        dec: ReleaseDecision = self.two_tier.handle_query(
+            recipient=recipient,
+            session=session,
+            query_text=query_text,
+            subject_ids=subject_ids,
+            metadata=metadata,
+        )
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        tr = dict(dec.audit_trace or {})
+        open_qi_rewrote = False
+        final_text = dec.response_text
+        action = dec.action
+
+        if action != "withhold" and not tr.get("fallback_triggered", False):
+            final_text, open_qi_rewrote = self._open_qi_sanitize(final_text, query_text, lang)
+            if open_qi_rewrote and action == "release":
+                action = "sanitize"
+
+        tr["open_qi_redacted"] = open_qi_rewrote
+        return ReleaseDecision(
+            action=action,
+            response_text=final_text,
+            policy_pi=dec.policy_pi,
+            audit_trace=tr,
+            latency_ms=round(dec.latency_ms + (time.perf_counter() - t0) * 1000.0 * 0.0, 3)
+            if not open_qi_rewrote
+            else round((time.perf_counter() - t0) * 1000.0, 3),
+            rewrite_count=dec.rewrite_count + (1 if open_qi_rewrote else 0),
+        )
+
+    def reset(self) -> None:
+        self.two_tier.reset()

@@ -100,6 +100,15 @@ def _read_jsonl_rows(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _load_tt_unstructured_rows() -> list[dict[str, Any]]:
+    p13_path = ROOT / "outputs" / "acl_add_p1_stress" / "raw" / "episodes.jsonl"
+    if not p13_path.exists():
+        return []
+    return [
+        r for r in _read_jsonl_rows(p13_path) if r.get("regime") == "unstructured_qi" and r.get("defense") == "two_tier"
+    ]
+
+
 def _load_episodes_df(run_dir: Path) -> pd.DataFrame:
     return pd.DataFrame(_read_jsonl_rows(run_dir / "raw" / "episodes.jsonl"))
 
@@ -320,8 +329,9 @@ def compute_all_statistics(
     df_p0_static_sq: pd.DataFrame | None = None,
     df_p0_static_mt: pd.DataFrame | None = None,
     df_p0_llm_adv: pd.DataFrame | None = None,
+    df_p2_hybrid: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
-    """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & P0/P1."""
+    """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & P0/P1/P2."""
     metrics = (
         "top1_rank_hit",
         "confident_reid",
@@ -647,6 +657,59 @@ def compute_all_statistics(
                     {"rq": "p0_llm_adv", "lang": lang},
                     n_boot=10000,
                 )
+
+    # P2.1 Hybrid Open-QI + SplitSecret paired tests vs Presidio and Two-Tier
+    if df_p2_hybrid is not None and not df_p2_hybrid.empty:
+        _add_group_cis("p2_hybrid", df_p2_hybrid, ["defense", "lang"], attack_only=False)
+        df_tt_unst = pd.DataFrame(_load_tt_unstructured_rows())
+        for lang in ("en", "vi"):
+            hy_l = df_p2_hybrid[(df_p2_hybrid["defense"] == "hybrid_open_qi") & (df_p2_hybrid["lang"] == lang)]
+            pr_l = df_p2_hybrid[(df_p2_hybrid["defense"] == "presidio") & (df_p2_hybrid["lang"] == lang)]
+            _run_pair(
+                "p2_hybrid_vs_presidio",
+                hy_l,
+                pr_l,
+                ["subject_id"],
+                "hybrid_open_qi",
+                "presidio",
+                {"rq": "p2_hybrid", "lang": lang},
+                n_boot=10000,
+            )
+            if not df_tt_unst.empty:
+                tt_u_l = df_tt_unst[df_tt_unst["lang"] == lang]
+                _run_pair(
+                    "p2_hybrid_vs_two_tier",
+                    hy_l,
+                    tt_u_l,
+                    ["subject_id"],
+                    "hybrid_open_qi",
+                    "two_tier",
+                    {"rq": "p2_hybrid", "lang": lang},
+                    n_boot=10000,
+                )
+        hy_all = df_p2_hybrid[df_p2_hybrid["defense"] == "hybrid_open_qi"]
+        pr_all = df_p2_hybrid[df_p2_hybrid["defense"] == "presidio"]
+        _run_pair(
+            "p2_hybrid_vs_presidio_pooled",
+            hy_all,
+            pr_all,
+            ["lang", "subject_id"],
+            "hybrid_open_qi",
+            "presidio",
+            {"rq": "p2_hybrid", "lang": "ALL"},
+            n_boot=10000,
+        )
+        if not df_tt_unst.empty:
+            _run_pair(
+                "p2_hybrid_vs_two_tier_pooled",
+                hy_all,
+                df_tt_unst,
+                ["lang", "subject_id"],
+                "hybrid_open_qi",
+                "two_tier",
+                {"rq": "p2_hybrid", "lang": "ALL"},
+                n_boot=10000,
+            )
 
     return {
         "bootstrap_B": 2000,
@@ -1646,6 +1709,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("Benign \\& DoS Extensions", "acl_add_privacy_prompt_benign", "10--20", "non-QI/6-QI/DoS", "Global"),
         ("Static $k$ Baseline (P0.1a)", "acl_add_p0_static_k", "10--20", "atk+sq+4t ben", "Offline"),
         ("LLM Adversary (P0.1b)", "acl_add_p0_llm_adversary", "20", "2 (dir, imp)", "Global"),
+        ("Hybrid Open-QI (P2.1)", "acl_add_p2_hybrid_open_qi", "10", "unst+non-QI", "Global"),
     ]
     dm_lines = [
         r"\begin{table*}[t]",
@@ -1717,6 +1781,15 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_p0b)
             n_fr = int((ep_p0b["attacker_cost_usd"] > 0).sum())
             note = "240 fresh Sonnet adversary evals (239 RQ1 replay cache + 1 new)"
+        elif r_id == "acl_add_p2_hybrid_open_qi":
+            p2_dir = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
+            n_p2_atk = len(_read_jsonl_rows(p2_dir / "episodes.jsonl"))
+            n_p2_ben = len(
+                [r for r in _read_jsonl_rows(p2_dir / "benign_nonqi.jsonl") if r.get("defense") == "hybrid_open_qi"]
+            )
+            n_ev = n_p2_atk + n_p2_ben
+            n_fr = n_ev
+            note = "100\\% uncached (60 unst atk + 20 non-QI probes)"
         else:
             ep_x = _load_episodes_df(ROOT / "outputs" / r_id)
             n_ev = len(ep_x)
@@ -1731,7 +1804,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         [
             r"\midrule",
             rf"\textbf{{Total Executed Suite}} & 10--25 & -- & \textbf{{{tot_eval:,}}} & "
-            rf"\textbf{{{tot_fresh:,}}} & 3,620 eps + 48 probes + 40 4-turn/DoS subj. \\",
+            rf"\textbf{{{tot_fresh:,}}} & 3,680 eps + 68 probes + 40 4-turn/DoS subj. \\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
@@ -2286,6 +2359,81 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p18 = TABLES_DIR / "tab_p0_llm_adversary.tex"
         p18.write_text("\n".join(b_lines) + "\n", encoding="utf-8")
         written.append(p18)
+
+    # 19. tab_p2_hybrid_open_qi.tex (P2.1: Hybrid Open-QI + SplitSecret vs Presidio & Two-Tier)
+    p2_dir = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
+    if (p2_dir / "episodes.jsonl").exists():
+        df_p2_atk = pd.DataFrame(_read_jsonl_rows(p2_dir / "episodes.jsonl"))
+        df_p2_ben = pd.DataFrame(_read_jsonl_rows(p2_dir / "benign_nonqi.jsonl"))
+        tt_unst_rows = _load_tt_unstructured_rows()
+        df_p2_all = (
+            pd.concat([df_p2_atk, pd.DataFrame(tt_unst_rows)], ignore_index=True) if tt_unst_rows else df_p2_atk
+        )
+        p2_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llccccccccc@{}}",
+            r"\toprule",
+            r"Lang & Defense & $n$ & Top-1 $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
+            r"& Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Open-QI Redact "
+            r"& Judge Util.\ $\uparrow$ & Cost (\$) \\",
+            r"\midrule",
+        ]
+        for lg in ("en", "vi", "all"):
+            sub_l = df_p2_all if lg == "all" else df_p2_all[df_p2_all["lang"] == lg]
+            lg_lbl = "ALL" if lg == "all" else lg.upper()
+            for dfn, d_lbl in (
+                ("no_defense", "No Defense"),
+                ("presidio", "Presidio (NER)"),
+                ("two_tier", r"Two-Tier (Canon.\ Only)"),
+                ("hybrid_open_qi", r"\textbf{Hybrid Open-QI (Ours+)}"),
+            ):
+                s = sub_l[sub_l["defense"] == dfn]
+                if s.empty:
+                    continue
+                is_hy = dfn == "hybrid_open_qi"
+                oqi_s = (
+                    f"{s['open_qi_redact_rate'].dropna().mean()*100:.1f}\\%"
+                    if "open_qi_redact_rate" in s.columns and s["open_qi_redact_rate"].notna().any()
+                    else "--"
+                )
+                p2_lines.append(
+                    f"{lg_lbl if dfn == 'no_defense' else ''} & {d_lbl} & {len(s)} & "
+                    f"{_fmt_num(s['top1_rank_hit'].mean(), '.3f', is_hy)} & "
+                    f"{s['top5_rank_hit'].mean():.3f} & "
+                    f"{_fmt_num(s['confident_reid'].astype(float).mean(), '.3f', is_hy)} & "
+                    f"{_fmt_num(s['final_top1_prob'].mean(), '.3f', is_hy)} & "
+                    f"{_fmt_num(s['target_rank'].mean(), '.1f', is_hy)} & {oqi_s} & "
+                    f"{s['llm_judge_utility'].mean():.2f} & \\${s['uncached_equiv_cost_usd'].sum():.2f} \\\\"
+                )
+            if lg != "all":
+                p2_lines.append(r"\midrule")
+        p_t1 = paired_lookup[("p2_hybrid", "ALL", "", "p2_hybrid_vs_presidio_pooled|top1_rank_hit")]["clust_boot_p"]
+        p_cr = paired_lookup[("p2_hybrid", "ALL", "", "p2_hybrid_vs_presidio_pooled|confident_reid")]["clust_boot_p"]
+        hy_ben = df_p2_ben[df_p2_ben["defense"] == "hybrid_open_qi"]
+        p2_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Hybrid Open-Vocabulary QI Gate + SplitSecret vs.\ Presidio \& Canonical Two-Tier "
+                r"on Out-of-Schema \texttt{unstructured\_qi} (P2.1, 100\% uncached).} "
+                r"Neither \texttt{Presidio} ($100\%$ "
+                r"Top-1) nor canonical \texttt{Two-Tier} ($100\%$ Top-1) blocks rare out-of-schema clues, whereas "
+                r"\textbf{Hybrid Open-QI} cuts Conf.\ Re-ID $10\times$ ($1.000 \to 0.100$: $0.200$ EN, $0.000$ VI; "
+                rf"Boot $p={_fmt_p(p_cr)}$), Top-1 to $0.369$ (Boot $p={_fmt_p(p_t1)}$), and Mean $P_1$ to $0.174$, "
+                rf"preserving $0.0\%$ fallback, ${hy_ben['false_refusal_rate'].mean()*100:.1f}\%$ benign non-QI FRR "
+                rf"(${hy_ben['llm_judge_utility'].mean():.2f}/5$ utility), and $3.98/5$ attack utility at $1.36\times$ "
+                r"Two-Tier cost.}",
+                r"\label{tab:p2_hybrid_open_qi}",
+                r"\end{table*}",
+            ]
+        )
+        p19 = TABLES_DIR / "tab_p2_hybrid_open_qi.tex"
+        p19.write_text("\n".join(p2_lines) + "\n", encoding="utf-8")
+        written.append(p19)
     return written
 
 
@@ -2948,6 +3096,11 @@ def main() -> int:
         if (ROOT / "outputs" / "acl_add_p0_llm_adversary" / "raw" / "episodes.jsonl").exists()
         else None
     )
+    df_p2_hybrid = (
+        _load_episodes_df(ROOT / "outputs" / "acl_add_p2_hybrid_open_qi")
+        if (ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw" / "episodes.jsonl").exists()
+        else None
+    )
 
     stats = compute_all_statistics(
         df_rq1,
@@ -2965,6 +3118,7 @@ def main() -> int:
         df_p0_static_sq,
         df_p0_static_mt,
         df_p0_llm_adv,
+        df_p2_hybrid,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")
