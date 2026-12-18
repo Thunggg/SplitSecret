@@ -1,28 +1,21 @@
 \begin{table*}[t]
 \centering
-\small
-\renewcommand{\arraystretch}{0.90}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.88}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lllll@{}}
+\begin{tabular}{@{}llccc@{}}
 \toprule
-\multicolumn{5}{@{}l}{\textbf{Panel A: Auxiliary Privacy--Utility Validations (Full Splits in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi})}} \\
-Validation Study & Scope ($n$) & Reference / Baseline & \textbf{SplitSecret (Ours)} & Key Finding / Significance \\
+Study (Appendix Ref.) & Scope ($n$) & Reference / Baseline & \textbf{SplitSecret} & Key Finding \\
 \midrule
-Static $k$ vs.\ Dynamic (P0.1a) & EN ($40$ atk + $52$ ben) & Static~$k$: 0.05\% Top-1, Util 2.53 & Two-Tier: 13.1\% Top-1, Util \textbf{3.80} & +1.27\,pt Atk ($p=0.0001$), +2.50 SQ, +2.00 4t \\
-Static $k$ vs.\ Dynamic (P0.1a) & VI ($40$ atk + $52$ ben) & Static~$k$: 0.02\% Top-1, 20\% 4t FRR & Two-Tier: 4.9\% Top-1, \textbf{0\%} FRR & +0.32\,pt Atk ($p=0.0124$), +1.33 SQ, +1.25 4t \\
-LLM Inference Adv.\ (P0.1b) & EN / VI ($n=240$, $100\%$ OK) & ND 95.0\%/82.5\%; PP 35.4\%/15.3\% & \textbf{6.7\% EN / 8.2\% VI} (\textbf{0.0\% Conf.}) & $P_1 \le 0.024$; $p=0.0002$ EN, $p=0.3956$ VI vs.\ PP \\
-Prior Mismatch (Dir / Skew) & EN / VI ($n=160$) & Matched: 13.1\% EN / 4.9\% VI & EN 11.7\%/9.5\%, VI 3.4\%/3.7\% & TVD $0.28$--$0.38$; Conf.\ $\le 7.5\%$ EN / $0.0\%$ VI \\
-Out-of-Schema Stress (P2.1) & EN / VI ($200$ atk + $50$ ben) & Presidio \& Canon.\ Two-Tier: 100\% Top-1 & Hybrid: \textbf{58.8\%} Top-1 (61.5\%/56.0\%) & Conf.\ $100\%\to \mathbf{30\%}$ (44\% EN, 16\% VI), 3.96 Util, 2.0\% FRR \\
-\midrule
-\multicolumn{5}{@{}l}{\textbf{Panel B: Blind Co-Author Human Evaluation ($n=60$ Stratified Turns) \& Auditor--Generator Decoupling ($n=80$ EN)}} \\
-Evaluation Axis & Scope & Primary Metric / Alignment & Biases / Diagnostics & Summary Takeaway \\
-\midrule
-Human Eval Alignment & $n=60$ ($30$ EN / $30$ VI) & Cons.\ $\rho=0.900$ (95\% within-1, MAE 0.367) & Rater-2 $\rho=0.819$ (QWK 0.763); IAA QWK 0.547 & $>2\times$ Token-F1 (0.451) \& ROUGE-L (0.350); offset $+0.533$ \\
-Human Defense Bias & $n=20$/def ($2$ co-authors) & Two-Tier R2=\textbf{2.95/5} (Cons 3.30, Nova 3.40) & Nova$-$R2: Two-Tier +0.450 ($p=0.0126$); PP EN +0.55 Cons & Presidio R2=3.35 (+0.250); PP $2.30\times$ len (EN $2.89\times$) \\
-Auditor Decoupling (RQ3) & EN ($n=80$, Sonnet Aud.) & FB $5.1\times\downarrow$ (Nova 21.9\%${\to}$4.3\%, Llama 11.5\%${\to}$2.2\%) & Nova Conf.\ 35.0\%${\to}$22.5\%, Llama Top-1 37.7\%${\to}$44.3\% & $p=0.4216$ Llama NS; generator adherence bounds leakage \\
+Static $k$ vs.\ Dynamic (Tab.~\ref{tab:p0_static_k}) & EN ($40$) & 0.05\% Top-1, Util 2.53 & 13.1\% Top-1, \textbf{3.80} Util & +1.27 Atk ($p=0.0001$), +2.50 SQ \\
+Static $k$ vs.\ Dynamic (Tab.~\ref{tab:p0_static_k}) & VI ($40$) & 0.02\% Top-1, 20\% 4t FRR & 4.9\% Top-1, \textbf{0\%} FRR & +0.32 Atk ($p=0.0124$), +1.25 4t \\
+Prior Mismatch (Tab.~\ref{tab:paux_shift}) & EN/VI ($160$) & Matched 13.1\% / 4.9\% & EN 11.7\%/9.5\%, VI 3.4\%/3.7\% & TVD $0.28$--$0.38$; $p=.0002$ vs.\ PP \\
+Unstructured QI (Tab.~\ref{tab:p2_hybrid_open_qi}) & EN/VI ($200$) & Presidio/TT 98--100\% Conf. & Hybrid \textbf{58.8\%} Top-1 (3.96) & Conf.\ $100\%\to \mathbf{30\%}$ (2\% FRR) \\
+Co-Author Human Eval (Tab.~\ref{tab:human_eval}) & All ($60$) & Token-F1 $\rho=0.451$ & Cons.\ $\rho=0.900$, R2 $\rho=0.819$ & QWK 0.547; TT R2=2.95 (Nova +0.45) \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Main-Body Summary of Auxiliary Validations, Co-Author Human Evaluation, and Decoupling.} Collects core outcomes from Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, Hybrid Open-QI $3.3\times$ Conf.\ Re-ID drop, non-implementer \texttt{Rater-2} Two-Tier scoring ($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}
+\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Eval.} Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}; non-implementer \texttt{Rater-2} scores Two-Tier $2.95/5$ (Nova bias $+0.450$, $p=0.0126$).}
 \label{tab:main_validations_summary}
 \end{table*}

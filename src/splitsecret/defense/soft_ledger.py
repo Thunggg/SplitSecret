@@ -341,7 +341,12 @@ class PopulationIndex:
         return None
 
     def metrics(self, posterior: np.ndarray) -> LedgerMetrics:
-        """Compute posterior effective k ``min(1/sum(p^2), 1/max(p))`` bounded by raw count."""
+        """Compute posterior min-entropy support ``k_inf = 1/max(p)`` and Rényi-2 ``k_2 = 1/sum(p^2)``.
+
+        By Rényi entropy monotonicity ($1/\\max p_i \\le 1/\\sum p_i^2 \\le N_{\\mathrm{raw}}$),
+        ``effective_k`` equals the binding min-entropy bound ``1/max(p)`` while ``k_eff`` logs
+        ``k_2 = 1/sum(p^2)`` as an inverse-Simpson diversity diagnostic.
+        """
         p = np.asarray(posterior, dtype=np.float64)
         p_sum = float(p.sum())
         if p_sum <= 0:
@@ -355,10 +360,10 @@ class PopulationIndex:
         p_pos = p_pos / float(np.sum(p_pos))
         sum_sq = float(np.sum(p_pos * p_pos))
         max_p = float(np.max(p_pos))
-        k_kish = (1.0 / sum_sq) if sum_sq > 0 else 0.0
-        k_bound = (1.0 / max_p) if max_p > 0 else 0.0
-        eff_k = min(k_kish, k_bound, float(n_raw))
-        return LedgerMetrics(k_eff=k_kish, max_indiv_prob=max_p, effective_k=eff_k)
+        k_2 = (1.0 / sum_sq) if sum_sq > 0 else 0.0
+        k_inf = (1.0 / max_p) if max_p > 0 else 0.0
+        eff_k = min(k_2, k_inf, float(n_raw))
+        return LedgerMetrics(k_eff=k_2, max_indiv_prob=max_p, effective_k=eff_k)
 
     def compute_likelihood_and_raw(
         self,

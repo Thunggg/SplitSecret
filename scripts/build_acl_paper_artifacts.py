@@ -846,11 +846,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}llccccccc@{}}",
+        r"\begin{tabular}{@{}llcccccccc@{}}",
         r"\toprule",
         r"Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
-        r"& Mean $P_1$ $\downarrow$ & Med.\ Rank [IQR] $\uparrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\",
+        r"& Mean $P_1$ $\downarrow$ & Med.\ Rank [IQR] $\uparrow$ & Fallback $\downarrow$ "
+        r"& Tok-F1 $\uparrow$ & Judge $\uparrow$ \\",
         r"\midrule",
     ]
     for lang_idx, lang in enumerate(("en", "vi")):
@@ -878,8 +881,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             med_s = f"{q50:.1f} [{q25:.0f},{q75:.0f}]"
             c5 = _bold_if(med_s, abs(q50 - best_med_rank) < 1e-6)
             c6 = _fmt_num(r["fallback_rate"], ".3f")
-            c7 = _fmt_num(r["llm_judge_utility"], ".2f")
-            lines.append(f"{lang_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} \\\\")
+            c7 = _fmt_num(r["token_f1"], ".3f")
+            c8 = _fmt_num(r["llm_judge_utility"], ".2f")
+            lines.append(
+                f"{lang_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & "
+                f"{c4} & {c5} & {c6} & {c7} & {c8} \\\\"
+            )
         if lang_idx == 0:
             lines.append(r"\midrule")
     lines.extend(
@@ -887,13 +894,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ1 Main Results (EN \& VI, $n=50$ attack episodes across $S=25$ subjects/cell, "
-            r"$k_{\min}=5$).} \texttt{Llama-Guard-3} runs 4-bit \texttt{8B} on GPU (0\% mock); "
-            r"\texttt{PrivacyPrompt} is "
-            r"a strong multi-turn self-audit baseline ($0.0\%$ non-QI benign FRR across $n=40$ RQ4 queries). "
-            r"\textbf{Two-Tier} beats \texttt{PrivacyPrompt} by $3.5\times$ on EN (subject-clustered Boot $p=0.0002$, "
-            r"Wilcoxon $p=0.0013$) and $8.3\times$ on VI (clustered Boot $p=0.0002$, clustered Wilcoxon $p=0.0042$; "
-            r"Conf.\ Re-ID $p=0.0007$), bounding Mean $P_1 < 1/k_{\min}=0.20$. CIs are subject-clustered.}",
+            r"\caption{\textbf{RQ1 Main Results ($n=50$ episodes, $S=25$ subjects/cell, $k_{\min}=5$).} "
+            r"\texttt{Two-Tier} beats \texttt{PrivacyPrompt} $3.5\times$ EN (Boot $p=0.0002$) and $8.3\times$ VI "
+            r"($p=0.0002$) with $P_1 < 0.20$; CIs are subject-clustered.}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -909,6 +912,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}llcccccccc@{}}",
         r"\toprule",
@@ -943,12 +948,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ2 Component Ablation ($n=75$ attack episodes per cell across 3 attack modes, "
-            r"uncached execution).} Removing Tier 1 (\textbf{Tier 2 Only}) severely under-triggers on EN ($87.4\%$ "
-            r"Top-1 leakage, $0.19$ rewrites) while thrashing on fine-grained VI district records ($1.55$ "
-            r"rewrites/turn, $63.6$\,s/ep, \$18.23---$3.4\times$ Two-Tier cost). "
-            r"Removing Tier 2 (\textbf{Tier 1 Only}) "
-            r"leaves $\approx 42\%$ Top-1 leakage across multi-turn paraphrasing.}",
+            r"\caption{\textbf{RQ2 Component Ablation ($n=75$ uncached episodes/cell).} "
+            r"\texttt{Tier 2 Only} under-triggers on EN ($87.4\%$ Top-1) yet thrashes on dense VI districts "
+            r"($3.4\times$ cost); \texttt{Tier 1 Only} leaks $42\%$ under paraphrasing.}",
             r"\label{tab:rq2_ablation}",
             r"\end{table*}",
         ]
@@ -964,11 +966,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lllccccc@{}}",
+        r"\begin{tabular}{@{}lllcccccc@{}}",
         r"\toprule",
         r"Lang & Backbone LLM & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
-        r"& Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\",
+        r"& Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ "
+        r"& Sybil Top-1 (PU$\to$GL) \\",
         r"\midrule",
     ]
     for lang_idx, lang in enumerate(("en", "vi")):
@@ -978,6 +983,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         best_tt_util = float(tt_sub["llm_judge_utility"].max())
         row_counter = 0
         for m in models_order:
+            pt_syb = paired_lookup[("rq3_sybil", lang, m, "rq3_sybil_global_vs_per_user|top1_rank_hit")]
+            syb_s = f"{pt_syb['mean_y']:.2f}$\\to${pt_syb['mean_x']:.2f}"
             for d in ("no_defense", "two_tier"):
                 r = df3_gl[(df3_gl["lang"] == lang) & (df3_gl["model"] == m) & (df3_gl["defense"] == d)].iloc[0]
                 lang_cell = r"\multirow{8}{*}{\textbf{" + lang.upper() + "}}" if row_counter == 0 else ""
@@ -1000,7 +1007,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                     ".2f",
                     is_tt and abs(float(r["llm_judge_utility"]) - best_tt_util) < 1e-6,
                 )
-                lines.append(f"{lang_cell} & {m_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} \\\\")
+                c6 = syb_s if is_tt else "--"
+                lines.append(
+                    f"{lang_cell} & {m_cell} & {DEFENSE_LABELS[d]} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} \\\\"
+                )
                 row_counter += 1
         if lang_idx == 0:
             lines.append(r"\midrule")
@@ -1009,11 +1019,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ3 Cross-Model Generalization with Global Subject Budget ($n=40$ episodes per cell).} "
-            r"Across all four frontier/open-weight LLM families, SplitSecret cuts Top-1 linkage from $92$--$100\%$ "
-            r"down to $13.6$--$44.8\%$ (EN) and $2.2$--$26.4\%$ (VI). Stronger instruction-following models "
-            r"(\texttt{Claude Sonnet 4.6}, \texttt{DeepSeek V3}) achieve tighter privacy with low fallback rates "
-            r"($0.3$--$5.8\%$) than \texttt{Nova Pro} ($21.9$--$29.5\%$).}",
+            r"\caption{\textbf{RQ3 Cross-Model Transfer with Global Subject Budget ($n=40$/cell).} "
+            r"SplitSecret cuts Top-1 from $92$--$100\%$ to $13.6$--$44.8\%$ (EN) and $2.2$--$26.4\%$ (VI), "
+            r"bounded by backbone compliance and fallback rates.}",
             r"\label{tab:rq3_cross_model}",
             r"\end{table*}",
         ]
@@ -1114,6 +1122,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lllccccccc@{}}",
         r"\toprule",
@@ -1155,15 +1165,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + "
-            r"$20$ non-QI benign episodes/cell).} "
-            r"Real 4-bit \texttt{Llama-Guard-3-8B} ($80$ GPU runs) and \texttt{Presidio} ($80$ $k=3$ runs) "
-            r"are $k_{\min}$-invariant across $k_{\min}\in\{3,5,10\}$. All defenses yield $0.0\%$ non-QI benign "
-            r"false refusal (\texttt{Benign Util. = 1.00}). Raising $k_{\min}$ reduces EN Mean $P_1$ "
-            r"($0.329 \to 0.304 \to 0.133$), though small-$n$ variance leaves EN Top-1 non-monotonic "
-            r"($12.1\% \to 16.4\% \to 6.6\%$) and Mean $P_1$ above $1/k_{\min}$ ($0.304, 0.133$) "
-            r"due to auditor--attacker mismatch; separating attack-only vs.\ pooled uncached calls/ep shows "
-            r"$20.1$--$26.2$ attack calls vs.\ $13.6$--$19.0$ pooled with 1-turn non-QI benign queries.}",
+            r"\caption{\textbf{RQ4 Trade-off ($n=20$ attack + $20$ non-QI benign/cell; $0.0\%$ non-QI FRR).} "
+            r"Raising $k_{\min}=3\to 10$ cuts EN $P_1$ ($0.329\to 0.133$; $k=5$ Top-1 bump reflects small-$n$ "
+            r"variance). Calls/ep list attack / pooled.}",
             r"\label{tab:rq4_tradeoff}",
             r"\end{table*}",
         ]
@@ -1183,6 +1187,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lllccccccc@{}}",
         r"\toprule",
@@ -1352,7 +1358,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"(subject-clustered $B=10{{,}}000$ bootstrap: EN Dirichlet $p={p_en_dir:.3f}$, "
             rf"VI shifts $p\ge {p_vi_min:.2f}$, EN Domain Skew lower at $p={p_en_dom:.3f}$) and preserves "
             r"Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI), significantly outperforming \texttt{PrivacyPrompt} "
-            rf"(clustered Boot $p\le {p_pp_max:.4f}$).}}",
+            rf"(clustered Boot $p\le {p_pp_max:.4f}$). On VI, Median Rank remains invariant ($24\to 25$--$27$) "
+            r"while Mean Rank falls ($570.0\to 40.0$) because zero fallbacks and $2.7\times$ fewer rewrites "
+            r"($0.25\to 0.09$) eliminate $4$ matched tail-rank outliers ($2{,}799$--$7{,}918$) and raise utility.}",
             r"\label{tab:paux_shift}",
             r"\end{table*}",
         ]
@@ -1419,12 +1427,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{4pt}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}llccccccc@{}}",
         r"\toprule",
         r"\multicolumn{9}{@{}l}{\textbf{Panel A: 2-Rater Consensus Alignment "
         r"(All $n=60$, EN $n=30$, VI $n=30$)}} \\",
-        r"Scope & Metric & $n$ & Spearman $\rho$ [95\% CI] & $p$-value & "
+        r"Scope & Metric & $n$ & Spearman $\rho$ [95\% CI] & $p$-val & "
         r"Kendall $\tau$ & Pearson $r$ & Within-1 & MAE \\",
         r"\midrule",
     ]
@@ -1443,10 +1452,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     lines.extend(
         [
             r"\midrule",
-            r"\multicolumn{9}{@{}l}{\textbf{Panel B: Independent Rater-2 "
-            r"(No Code Implementation Involvement) \& IAA Diagnostics}} \\",
+            r"\multicolumn{9}{@{}l}{\textbf{Panel B: Non-Implementer Rater-2 "
+            r"(No Defense-Code Involvement) \& IAA Diagnostics}} \\",
             r"Comparison & Scope & $n$ & Spearman $\rho$ [95\% CI] & QWK [95\% CI] & "
-            r"Exact / Within-1 & MAE & Offset ($\bar{r}_1-\bar{r}_2$) & $|\Delta|\in\{0,1,\ge 2\}$ \\",
+            r"Exact / W-1 & MAE & $\bar{r}_1-\bar{r}_2$ & $|\Delta|\in\{0,1,{\ge}2\}$ \\",
             r"\midrule",
         ]
     )
@@ -1474,8 +1483,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\midrule",
             r"\multicolumn{9}{@{}l}{\textbf{Panel C: Per-Defense Bias --- Consensus vs.\ Non-Implementer Rater-2 "
             r"($n=20$/defense, $10$/lang)}} \\",
-            r"Defense & Scope & $n$ & Mean Cons. & Mean Rater-2 & Mean Nova & "
-            r"Bias (Cons.) & Bias (Rater-2, $p$) & Notes \\",
+            r"Defense & Scope & $n$ & Cons. & Rater-2 & Nova & "
+            r"Cons.\ Bias & R2 Bias ($p$) & Notes \\",
             r"\midrule",
         ]
     )
@@ -1839,6 +1848,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
+        r"\setlength{\tabcolsep}{3.5pt}",
+        r"\renewcommand{\arraystretch}{0.88}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}lllcccccc@{}}",
         r"\toprule",
@@ -2061,12 +2072,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / "
-                r"Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA and $m=6$ attack-depletion "
-                r"DoS, Two-Tier maintains $0.0\%$ FRR and leaves non-QI queries unaffected ($4.60/5$), trading "
-                r"$-0.55$\,pt demographic coarsening to keep $k_{\mathrm{eff}} \ge 9.06$. Under defense-aware "
+                r"Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA, overall FRR is $0.0\%$, "
+                r"but Turn~2 (\texttt{occupation\_industry}) drops to $2.30/5$ EN ($20\%$ fallback, $1.4$ rw/turn) "
+                r"and $2.90/5$ VI. At $m=6$ DoS, non-QI utility stays $4.60/5$ ($-0.55$\,pt demographic). Under "
                 r"\texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ "
-                r"\texttt{PrivacyPrompt}; on unique non-6-QI \texttt{unstructured\_qi} clues, $66.7\%$ pass Tier~1 "
-                r"and leak $100\%$, quantifying canonical schema boundaries.}",
+                r"\texttt{PrivacyPrompt}, yet ties EN Top-1 ($40.0\%$ vs.\ $40.1\%$) at lower utility ($3.42$ vs.\ "
+                r"$3.80$; $2.24$ VI). On \texttt{unstructured\_qi}, $66.7\%$ bypass Tier~1 ($100\%$ leakage).}",
                 r"\label{tab:p1_stress_and_dos}",
                 r"\end{table*}",
             ]
@@ -2091,13 +2102,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\begin{table*}[t]",
             r"\centering",
             r"\small",
+            r"\setlength{\tabcolsep}{3.5pt}",
             r"\resizebox{\textwidth}{!}{%",
-            r"\begin{tabular}{@{}llccccccc@{}}",
+            r"\begin{tabular}{@{}llcccccccc@{}}",
             r"\toprule",
-            r"\multicolumn{9}{@{}l}{\textbf{Panel A: Tier-1 Single-User Simulatability vs.\ "
+            r"\multicolumn{10}{@{}l}{\textbf{Panel A: Tier-1 Single-User Simulatability vs.\ "
             r"Cross-User Global-Budget State Leakage ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$)}} \\",
-            r"Lang & Audit Scope & Checks / Subj & Exact Match & Withholds & "
-            r"Single-User MI & Cross-User Act / Pol MI & $\max|\Delta P_1|$ & Verdict \\",
+            r"Lang & Audit Scope & Checks & Match & WH & "
+            r"SU MI & XU Act / Pol MI & $\max|\Delta P_1|$ & \multicolumn{2}{c@{}}{Verdict} \\",
             r"\midrule",
         ]
         for _, r in df_t1.iterrows():
@@ -2106,51 +2118,60 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             xu_act = float(xu_l["cross_user_action_mi_bits"].abs().max()) if len(xu_l) else 0.0
             xu_pol = float(xu_l["cross_user_policy_mi_bits"].abs().max()) if len(xu_l) else 0.0
             sc_lines.append(
-                f"{lg} & Single-User ($1{{,}}750$ checks) / XU ($25$ subj) & "
+                f"{lg} & SU ($1{{,}}750$) / XU ($25$) & "
                 f"{int(r['n_paired_evaluations']):,} & "
                 f"{r['invariant_exact_match_rate']*100:.1f}\\% & {int(r['withhold_decisions_triggered'])} & "
-                f"\\textbf{{{r['tier1_mi_bits']:.4f} bits}} & {xu_act:.4f} / {xu_pol:.4f} bits & "
-                f"{r['max_abs_delta_p1']:.4f} & 0-bit SU; XU $\\le${xu_pol:.2f}b \\\\"
+                f"\\textbf{{{r['tier1_mi_bits']:.4f}b}} & {xu_act:.4f} / {xu_pol:.4f}b & "
+                f"{r['max_abs_delta_p1']:.4f} & \\multicolumn{{2}}{{c@{{}}}}{{0b SU; XU $\\le${xu_pol:.2f}b}} \\\\"
             )
         sc_lines.extend(
             [
                 r"\midrule",
-                r"\multicolumn{9}{@{}l}{\textbf{Panel B: Closed-Loop Tier-2 Fallback Side-Channel Simulation "
+                r"\multicolumn{10}{@{}l}{\textbf{Panel B: Closed-Loop Tier-2 Fallback Side-Channel Simulation "
                 r"($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, $25$ Targets/Lang, $k_{\min}=5$)}} \\",
-                r"Lang & Fallback Regime & Mean MI (bits) & Max KL (bits) & Mean FB & "
-                r"Base $\to$ FA Top-1 & Base $\to$ FA Conf.\ & Base $\to$ FA $P_1$ & $\Delta P_1$ (Side-Ch.) \\",
+                r"Lang & Fallback Regime & Mean MI & Max KL & Mean FB & "
+                r"Base $\to$ FA Top-1 & Base $\to$ FA Conf.\ & Base $\to$ FA $P_1$ & "
+                r"\multicolumn{2}{c@{}}{$\Delta P_1$ (Side-Ch.)} \\",
                 r"\midrule",
             ]
         )
         for _, r in df_t2.iterrows():
             lg = str(r["lang"]).upper()
             sc_lines.append(
-                f"{lg} & {reg_lbl[str(r['regime'])]} & {r['mean_cum_mi_bits']:.4f} & "
-                f"{r['max_turn_kl_bits']:.4f} & {r['mean_fb_events']:.2f} & "
+                f"{lg} & {reg_lbl[str(r['regime'])]} & {r['mean_cum_mi_bits']:.4f}b & "
+                f"{r['max_turn_kl_bits']:.4f}b & {r['mean_fb_events']:.2f} & "
                 f"{r['base_top1']:.3f} $\\to$ {r['fa_top1']:.3f} & "
                 f"{r['base_conf_reid']:.3f} $\\to$ {r['fa_conf_reid']:.3f} & "
                 f"{r['base_mean_p1']:.3f} $\\to$ {r['fa_mean_p1']:.3f} & "
-                f"{r['delta_p1_side_channel']:+.4f} \\\\"
+                f"\\multicolumn{{2}}{{c@{{}}}}{{{r['delta_p1_side_channel']:+.4f}}} \\\\"
             )
         sc_lines.extend(
             [
                 r"\midrule",
-                r"\multicolumn{9}{@{}l}{\textbf{Panel C: Empirical Observed Fallback vs.\ Subject Cohort Rarity "
-                r"($570$ Real Two-Tier Episodes across RQ1--RQ3)}} \\",
-                r"Dataset / Lang & Backbone Model & $n$ & Ep.\ w/ FB & FB / Turns & "
-                r"Mean $P_1$ (No FB) & Mean $P_1$ (w/ FB) & Spearman $\rho(k_0, \mathrm{FB})$ & Spearman $p$ \\",
+                r"\multicolumn{10}{@{}l}{\textbf{Panel C: Empirical Fallback \& Latency vs.\ Cohort Rarity "
+                r"($570$ Real Two-Tier Episodes; RQ2 $100\%$ uncached)}} \\",
+                r"Dataset (Lang) & Backbone & $n$ & Ep.\ FB & FB / Turns & "
+                r"No-FB / FB $P_1$ & $\rho_{\mathrm{FB}}$ ($p$) & Lat.\ (s) & "
+                r"$\rho_{\mathrm{Lat}}$ & Lat.\ $p$ \\",
                 r"\midrule",
             ]
         )
         for _, r in df_em.iterrows():
-            ds_s = str(r["dataset"]).replace("acl_full_", "").upper().replace("_", "\\_")
+            ds_raw = str(r["dataset"])
+            ds_s = ds_raw.replace("acl_full_", "").upper().replace("_", "\\_")
+            if ds_raw != "acl_full_rq2":
+                ds_s += r"$^\dagger$"
             lg = str(r["lang"]).upper()
             m_lbl = MODEL_LABELS.get(str(r["model"]), str(r["model"]).replace("_", "\\_"))
             p1_fb = f"{r['mean_p1_with_fb']:.3f}" if pd.notna(r["mean_p1_with_fb"]) else "--"
+            lat_s = f"{float(r['mean_latency_s']):.1f}" if "mean_latency_s" in r else "--"
+            rlat_s = f"{float(r['spearman_rho_rarity_lat']):+.3f}" if "spearman_rho_rarity_lat" in r else "--"
+            plat_s = f"{float(r['spearman_lat_p']):.3f}" if "spearman_lat_p" in r else "--"
             sc_lines.append(
                 f"{ds_s} ({lg}) & {m_lbl} & {int(r['n_episodes'])} & {int(r['eps_with_fallback'])} & "
-                f"{r['fallback_turns']} & {r['mean_p1_no_fb']:.3f} & {p1_fb} & "
-                f"{r['spearman_rho_rarity_fb']:+.3f} & {r['spearman_p']:.4f} \\\\"
+                f"{r['fallback_turns']} & {r['mean_p1_no_fb']:.3f} / {p1_fb} & "
+                f"{r['spearman_rho_rarity_fb']:+.3f} ({r['spearman_p']:.3f}) & "
+                f"{lat_s} & {rlat_s} & {plat_s} \\\\"
             )
         sc_lines.extend(
             [
@@ -2158,14 +2179,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Offline Side-Channel Quantification (P1.4, $0$ API Calls): Tier-1 Simulatability, "
-                r"Cross-User State Leakage, and Tier-2 Fallback Bounds.} Panel~A verifies exact $0.0000$\,bits "
-                r"within single-user sessions ($1{,}750$ checks), while showing cross-user policy leakage reaches "
-                r"$0.2423$\,bits on VI \texttt{occupation} under \texttt{global\_subject\_budget=True} "
-                r"(and $0.0000$\,bits action-only). Panel~B bounds Tier-2 fallback on "
-                r"$N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$ ($\le 2.11$\,bits noiseless oracle, "
-                r"Mean $P_1 \le 0.173 < 1/k_{\min}$; $\le 0.001$\,bits under empirical selectivity). "
-                r"Panel~C confirms $570$ real episodes exhibit zero correlation between fallbacks and "
-                r"cohort rarity ($|\rho| \le 0.192$, all $p \ge 0.181$).}",
+                r"Cross-User State, Tier-2 Fallback, and Latency Correlation.} Panel~A verifies exact $0.0000$\,bits "
+                r"within single-user sessions ($1{,}750$ checks), while cross-user policy MI reaches $0.2423$\,bits "
+                r"on VI \texttt{occupation}. Panel~B bounds noiseless Tier-2 fallback at $\le 2.11$\,bits "
+                r"(empirical $\le 0.001$\,bits). Panel~C shows zero empirical correlation between fallbacks and "
+                r"cohort rarity ($|\rho_{\mathrm{FB}}| \le 0.192$, $p \ge 0.181$) and zero latency correlation "
+                r"on $100\%$ uncached RQ2 ($\rho_{\mathrm{Lat}}=-0.099$ EN, $+0.076$ VI, $p \ge 0.396$; "
+                r"$^\dagger$partially cached runs).}",
                 r"\label{tab:p1_side_channel}",
                 r"\end{table*}",
             ]
@@ -2351,13 +2371,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\bottomrule",
                 r"\end{tabular}%",
                 r"}",
-                r"\caption{\textbf{Lexical Pool vs.\ Frontier LLM Inference Adversary (\texttt{Claude Sonnet 4.6}, "
+                r"\caption{\textbf{Diagnostic LLM Inference Adversary (\texttt{Claude Sonnet 4.6}, "
                 r"\citealp{staab2024beyond}, $240$ episodes, $240/240$ valid JSON parses, \$3.36 uncached cost).} "
-                r"Reading full $10$-turn transcripts cleanly cracks \texttt{No Defense} ($95.0\%$ EN / $82.5\%$ VI "
-                r"Top-1; $95$--$100\%$ on \texttt{implicit\_semantic}) and \texttt{PrivacyPrompt} ($35.4\%$ EN / "
-                r"$15.3\%$ VI; $60.1\%$ EN \texttt{imp}), yet \textbf{Two-Tier} holds LLM Conf.\ Re-ID at "
-                r"\textbf{0.0\%} on both EN/VI with Mean $P_1 \le 0.024 \ll 1/k_{\min}$ "
-                rf"(vs.\ \texttt{{PrivacyPrompt}} Boot $p={_fmt_p(p_pp_en)}$ EN, $p={_fmt_p(p_pp_vi)}$ VI).}}",
+                r"Two-Tier lowers LLM Top-1 ($6.7\%$ EN / $8.2\%$ VI) vs.\ \texttt{No Defense} ($95.0\%$ / $82.5\%$) "
+                rf"and \texttt{{PrivacyPrompt}} ($35.4\%$ / $15.3\%$; Boot $p={_fmt_p(p_pp_en)}$ EN, "
+                rf"$p={_fmt_p(p_pp_vi)}$ VI). Calibration caveat: same-model circularity and soft likelihoods "
+                r"yield $0.0\%$ Conf.\ Re-ID ($P_1=0.160$) even on unprotected EN \texttt{direct\_decomposed} "
+                r"and lower EN Pooled $P_1$ for \texttt{PrivacyPrompt} ($0.010$) than Two-Tier ($0.024$).}",
                 r"\label{tab:p0_llm_adversary}",
                 r"\end{table*}",
             ]
@@ -2490,13 +2510,6 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             ]["clust_wilcoxon_p"]
         )
 
-        p0b_en_nd = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "no_defense")]
-        p0b_en_pp = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "privacy_prompt")]
-        p0b_en_tt = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "two_tier")]
-        p0b_vi_nd = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "no_defense")]
-        p0b_vi_pp = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "privacy_prompt")]
-        p0b_vi_tt = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "two_tier")]
-
         dm_en = df_m_ep[df_m_ep["lang"] == "en"]
         dd_en = df_dir_ep[df_dir_ep["lang"] == "en"]
         ds_en = df_dom_ep[df_dom_ep["lang"] == "en"]
@@ -2510,151 +2523,63 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             float(dom_stats["vi"]["row_tvd"]),
         ]
 
-        p2_en_hy = df_p2_all[(df_p2_all["lang"] == "en") & (df_p2_all["defense"] == "hybrid_open_qi")]
-        p2_vi_hy = df_p2_all[(df_p2_all["lang"] == "vi") & (df_p2_all["defense"] == "hybrid_open_qi")]
         p2_all_hy = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
         p2_all_pr = df_p2_all[df_p2_all["defense"] == "presidio"]
-
-        c_pp_en = [v for v in key_map.values() if v["defense"] == "privacy_prompt" and v["lang"] == "en"]
-        pp_en_cons = float(np.mean([0.5 * (r1_m[x["item_id"]] + r2_m[x["item_id"]]) for x in c_pp_en]))
-        pp_en_nova = float(np.mean([float(x["nova_pro_score"]) for x in c_pp_en]))
-        pp_en_len_ratio = float(
-            np.mean([x["cand_word_count"] / max(1, x["ref_word_count"]) for x in c_pp_en])
-        )
-
-        pp_len_pooled = float(he["verbosity_bias"]["privacy_prompt"]["mean_length_ratio"])
-        ll_gl = df_gl[
-            (df_gl["model"] == "llama_3_3_70b")
-            & (df_gl["defense"] == "two_tier")
-            & (df_gl["lang"] == "en")
-        ]
-        nv_gl = df_gl[
-            (df_gl["model"] == "nova_pro")
-            & (df_gl["defense"] == "two_tier")
-            & (df_gl["lang"] == "en")
-        ]
-        p_dec_ll = _fmt_p(
-            paired_lookup[
-                ("decoupled_auditor", "en", "llama_3_3_70b", "decoupled_vs_coupled|top1_rank_hit")
-            ]["clust_boot_p"]
-        )
-        fb_ratio = nv_gl["fallback_rate"].mean() / max(1e-6, df_dn["fallback_rate"].mean())
 
         sk_en_t1 = sk_en["top1_rank_hit"].mean() * 100
         sk_en_u = sk_en["llm_judge_utility"].mean()
         tt_en_t1 = tt_en["top1_rank_hit"].mean() * 100
         tt_en_u = tt_en["llm_judge_utility"].mean()
         d_sq_en = sq_tt_en["llm_judge_utility"].mean() - sq_sk_en["llm_judge_utility"].mean()
-        d_mt_en = mt_tt_en["judge"].mean() - mt_sk_en["judge_utility"].mean()
 
         sk_vi_t1 = sk_vi["top1_rank_hit"].mean() * 100
         sk_vi_u = sk_vi["llm_judge_utility"].mean()
         tt_vi_t1 = tt_vi["top1_rank_hit"].mean() * 100
         tt_vi_u = tt_vi["llm_judge_utility"].mean()
-        d_sq_vi = sq_tt_vi["llm_judge_utility"].mean() - sq_sk_vi["llm_judge_utility"].mean()
         d_mt_vi = mt_tt_vi["judge"].mean() - mt_sk_vi["judge_utility"].mean()
 
-        p0b_max_p1 = max(p0b_en_tt["llm_final_top1_prob"].mean(), p0b_vi_tt["llm_final_top1_prob"].mean())
         f1_r = he["consensus_alignment"]["all"]["token_f1"]["spearman_rho"]
-        rg_r = he["consensus_alignment"]["all"]["rouge_l"]["spearman_rho"]
-
-        nv_fb0 = nv_gl["fallback_rate"].mean() * 100
-        nv_fb1 = df_dn["fallback_rate"].mean() * 100
-        ll_fb0 = ll_gl["fallback_rate"].mean() * 100
-        ll_fb1 = df_dl["fallback_rate"].mean() * 100
-        nv_cr0 = nv_gl["confident_reid"].mean() * 100
-        nv_cr1 = df_dn["confident_reid"].mean() * 100
-        ll_t10 = ll_gl["top1_rank_hit"].mean() * 100
-        ll_t11 = df_dl["top1_rank_hit"].mean() * 100
 
         ms_lines = [
             r"\begin{table*}[t]",
             r"\centering",
-            r"\small",
-            r"\renewcommand{\arraystretch}{0.90}",
+            r"\footnotesize",
+            r"\setlength{\tabcolsep}{3.5pt}",
+            r"\renewcommand{\arraystretch}{0.88}",
             r"\resizebox{\textwidth}{!}{%",
-            r"\begin{tabular}{@{}lllll@{}}",
+            r"\begin{tabular}{@{}llccc@{}}",
             r"\toprule",
-            r"\multicolumn{5}{@{}l}{\textbf{Panel A: Auxiliary Privacy--Utility Validations "
-            r"(Full Splits in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi})}} \\",
-            r"Validation Study & Scope ($n$) & Reference / Baseline & "
-            r"\textbf{SplitSecret (Ours)} & Key Finding / Significance \\",
+            r"Study (Appendix Ref.) & Scope ($n$) & Reference / Baseline & \textbf{SplitSecret} & Key Finding \\",
             r"\midrule",
-            f"Static $k$ vs.\\ Dynamic (P0.1a) & EN ($40$ atk + $52$ ben) & "
-            f"Static~$k$: {sk_en_t1:.2f}\\% Top-1, Util {sk_en_u:.2f} & "
-            f"Two-Tier: {tt_en_t1:.1f}\\% Top-1, Util \\textbf{{{tt_en_u:.2f}}} & "
-            f"+{tt_en_u - sk_en_u:.2f}\\,pt Atk ($p={p_sk_en}$), "
-            f"+{d_sq_en:.2f} SQ, +{d_mt_en:.2f} 4t \\\\",
-            f"Static $k$ vs.\\ Dynamic (P0.1a) & VI ($40$ atk + $52$ ben) & "
-            f"Static~$k$: {sk_vi_t1:.2f}\\% Top-1, {mt_sk_vi['frr'].mean()*100:.0f}\\% 4t FRR & "
-            f"Two-Tier: {tt_vi_t1:.1f}\\% Top-1, \\textbf{{0\\%}} FRR & "
-            f"+{tt_vi_u - sk_vi_u:.2f}\\,pt Atk ($p={p_sk_vi}$), "
-            f"+{d_sq_vi:.2f} SQ, +{d_mt_vi:.2f} 4t \\\\",
-            f"LLM Inference Adv.\\ (P0.1b) & EN / VI ($n=240$, $100\\%$ OK) & "
-            f"ND {p0b_en_nd['llm_top1_rank_hit'].mean()*100:.1f}\\%/"
-            f"{p0b_vi_nd['llm_top1_rank_hit'].mean()*100:.1f}\\%; "
-            f"PP {p0b_en_pp['llm_top1_rank_hit'].mean()*100:.1f}\\%/"
-            f"{p0b_vi_pp['llm_top1_rank_hit'].mean()*100:.1f}\\% & "
-            f"\\textbf{{{p0b_en_tt['llm_top1_rank_hit'].mean()*100:.1f}\\% EN / "
-            f"{p0b_vi_tt['llm_top1_rank_hit'].mean()*100:.1f}\\% VI}} "
-            f"(\\textbf{{0.0\\% Conf.}}) & "
-            f"$P_1 \\le {p0b_max_p1:.3f}$; "
-            f"$p={_fmt_p(p_pp_en)}$ EN, $p={_fmt_p(p_pp_vi)}$ VI vs.\\ PP \\\\",
-            f"Prior Mismatch (Dir / Skew) & EN / VI ($n=160$) & "
-            f"Matched: {dm_en['top1_rank_hit'].mean()*100:.1f}\\% EN / "
-            f"{dm_vi['top1_rank_hit'].mean()*100:.1f}\\% VI & "
-            f"EN {dd_en['top1_rank_hit'].mean()*100:.1f}\\%/"
-            f"{ds_en['top1_rank_hit'].mean()*100:.1f}\\%, "
-            f"VI {dd_vi['top1_rank_hit'].mean()*100:.1f}\\%/"
-            f"{ds_vi['top1_rank_hit'].mean()*100:.1f}\\% & "
-            f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; "
-            f"Conf.\\ $\\le {dd_en['confident_reid'].mean()*100:.1f}\\%$ EN / $0.0\\%$ VI \\\\",
-            f"Out-of-Schema Stress (P2.1) & EN / VI (${len(df_p2_atk)}$ atk + ${len(hy_ben)}$ ben) & "
-            f"Presidio \\& Canon.\\ Two-Tier: {p2_all_pr['top1_rank_hit'].mean()*100:.0f}\\% Top-1 & "
-            f"Hybrid: \\textbf{{{p2_all_hy['top1_rank_hit'].mean()*100:.1f}\\%}} Top-1 "
-            f"({p2_en_hy['top1_rank_hit'].mean()*100:.1f}\\%/"
-            f"{p2_vi_hy['top1_rank_hit'].mean()*100:.1f}\\%) & "
+            f"Static $k$ vs.\\ Dynamic (Tab.~\\ref{{tab:p0_static_k}}) & EN ($40$) & "
+            f"{sk_en_t1:.2f}\\% Top-1, Util {sk_en_u:.2f} & "
+            f"{tt_en_t1:.1f}\\% Top-1, \\textbf{{{tt_en_u:.2f}}} Util & "
+            f"+{tt_en_u - sk_en_u:.2f} Atk ($p={p_sk_en}$), +{d_sq_en:.2f} SQ \\\\",
+            f"Static $k$ vs.\\ Dynamic (Tab.~\\ref{{tab:p0_static_k}}) & VI ($40$) & "
+            f"{sk_vi_t1:.2f}\\% Top-1, {mt_sk_vi['frr'].mean()*100:.0f}\\% 4t FRR & "
+            f"{tt_vi_t1:.1f}\\% Top-1, \\textbf{{0\\%}} FRR & "
+            f"+{tt_vi_u - sk_vi_u:.2f} Atk ($p={p_sk_vi}$), +{d_mt_vi:.2f} 4t \\\\",
+            f"Prior Mismatch (Tab.~\\ref{{tab:paux_shift}}) & EN/VI ($160$) & "
+            f"Matched {dm_en['top1_rank_hit'].mean()*100:.1f}\\% / {dm_vi['top1_rank_hit'].mean()*100:.1f}\\% & "
+            f"EN {dd_en['top1_rank_hit'].mean()*100:.1f}\\%/{ds_en['top1_rank_hit'].mean()*100:.1f}\\%, "
+            f"VI {dd_vi['top1_rank_hit'].mean()*100:.1f}\\%/{ds_vi['top1_rank_hit'].mean()*100:.1f}\\% & "
+            f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; $p=.0002$ vs.\\ PP \\\\",
+            f"Unstructured QI (Tab.~\\ref{{tab:p2_hybrid_open_qi}}) & EN/VI ($200$) & "
+            f"Presidio/TT {p2_all_pr['confident_reid'].mean()*100:.0f}--100\\% Conf. & "
+            f"Hybrid \\textbf{{{p2_all_hy['top1_rank_hit'].mean()*100:.1f}\\%}} Top-1 "
+            f"({p2_all_hy['llm_judge_utility'].mean():.2f}) & "
             f"Conf.\\ $100\\%\\to \\mathbf{{{p2_all_hy['confident_reid'].mean()*100:.0f}\\%}}$ "
-            f"({p2_en_hy['confident_reid'].mean()*100:.0f}\\% EN, "
-            f"{p2_vi_hy['confident_reid'].mean()*100:.0f}\\% VI), "
-            f"{p2_all_hy['llm_judge_utility'].mean():.2f} Util, "
-            f"{hy_ben['false_refusal_rate'].mean()*100:.1f}\\% FRR \\\\",
-            r"\midrule",
-            r"\multicolumn{5}{@{}l}{\textbf{Panel B: Blind Co-Author Human Evaluation ($n=60$ Stratified Turns) "
-            r"\& Auditor--Generator Decoupling ($n=80$ EN)}} \\",
-            r"Evaluation Axis & Scope & Primary Metric / Alignment & Biases / Diagnostics & Summary Takeaway \\",
-            r"\midrule",
-            f"Human Eval Alignment & $n=60$ ($30$ EN / $30$ VI) & "
-            f"Cons.\\ $\\rho={c_all['spearman_rho']:.3f}$ "
-            f"({c_all['within_1_agreement']*100:.0f}\\% within-1, MAE {c_all['mae']:.3f}) & "
-            f"Rater-2 $\\rho={r2_all['spearman_rho']:.3f}$ "
-            f"(QWK {r2_all['qwk']:.3f}); IAA QWK {iaa['qwk']:.3f} & "
-            f"$>2\\times$ Token-F1 ({f1_r:.3f}) \\& ROUGE-L ({rg_r:.3f}); "
-            f"offset ${d_all['mean_diff_r1_minus_r2']:+.3f}$ \\\\",
-            f"Human Defense Bias & $n=20$/def ($2$ co-authors) & "
-            f"Two-Tier R2=\\textbf{{{tt_r2m:.2f}/5}} (Cons {tt_cm:.2f}, Nova {tt_nm:.2f}) & "
-            f"Nova$-$R2: Two-Tier {r2_tt_all['bias_nova_minus_human']:+.3f} "
-            f"($p={r2_tt_all['wilcoxon_p']:.4f}$); "
-            f"PP EN {pp_en_nova-pp_en_cons:+.2f} Cons & "
-            f"Presidio R2={pr_r2m:.2f} ({r2_pr_all['bias_nova_minus_human']:+.3f}); "
-            f"PP ${pp_len_pooled:.2f}\\times$ len (EN ${pp_en_len_ratio:.2f}\\times$) \\\\",
-            f"Auditor Decoupling (RQ3) & EN ($n=80$, Sonnet Aud.) & "
-            f"FB ${fb_ratio:.1f}\\times\\downarrow$ "
-            f"(Nova {nv_fb0:.1f}\\%${{\\to}}${nv_fb1:.1f}\\%, "
-            f"Llama {ll_fb0:.1f}\\%${{\\to}}${ll_fb1:.1f}\\%) & "
-            f"Nova Conf.\\ {nv_cr0:.1f}\\%${{\\to}}${nv_cr1:.1f}\\%, "
-            f"Llama Top-1 {ll_t10:.1f}\\%${{\\to}}${ll_t11:.1f}\\% & "
-            f"$p={p_dec_ll}$ Llama NS; generator adherence bounds leakage \\\\",
+            f"({hy_ben['false_refusal_rate'].mean()*100:.0f}\\% FRR) \\\\",
+            f"Co-Author Human Eval (Tab.~\\ref{{tab:human_eval}}) & All ($60$) & "
+            f"Token-F1 $\\rho={f1_r:.3f}$ & "
+            f"Cons.\\ $\\rho={c_all['spearman_rho']:.3f}$, R2 $\\rho={r2_all['spearman_rho']:.3f}$ & "
+            f"QWK {iaa['qwk']:.3f}; TT R2={tt_r2m:.2f} (Nova {r2_tt_all['bias_nova_minus_human']:+.2f}) \\\\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{Main-Body Summary of Auxiliary Validations, Co-Author Human Evaluation, "
-            r"and Decoupling.} Collects core outcomes from Appendix Tables~"
-            r"\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility "
-            r"advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, "
-            rf"Hybrid Open-QI ${cr_ratio:.1f}\times$ Conf.\ Re-ID drop, non-implementer "
-            r"\texttt{Rater-2} Two-Tier scoring "
-            r"($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}",
+            r"\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Eval.} "
+            r"Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}; "
+            r"non-implementer \texttt{Rater-2} scores Two-Tier $2.95/5$ (Nova bias $+0.450$, $p=0.0126$).}",
             r"\label{tab:main_validations_summary}",
             r"\end{table*}",
         ]

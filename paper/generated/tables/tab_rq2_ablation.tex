@@ -1,6 +1,8 @@
 \begin{table*}[t]
 \centering
 \small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.88}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccccccc@{}}
 \toprule
@@ -18,6 +20,6 @@ Lang & Variant & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\d
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ2 Component Ablation ($n=75$ attack episodes per cell across 3 attack modes, uncached execution).} Removing Tier 1 (\textbf{Tier 2 Only}) severely under-triggers on EN ($87.4\%$ Top-1 leakage, $0.19$ rewrites) while thrashing on fine-grained VI district records ($1.55$ rewrites/turn, $63.6$\,s/ep, \$18.23---$3.4\times$ Two-Tier cost). Removing Tier 2 (\textbf{Tier 1 Only}) leaves $\approx 42\%$ Top-1 leakage across multi-turn paraphrasing.}
+\caption{\textbf{RQ2 Component Ablation ($n=75$ uncached episodes/cell).} \texttt{Tier 2 Only} under-triggers on EN ($87.4\%$ Top-1) yet thrashes on dense VI districts ($3.4\times$ cost); \texttt{Tier 1 Only} leaks $42\%$ under paraphrasing.}
 \label{tab:rq2_ablation}
 \end{table*}

@@ -6,13 +6,13 @@
 
 SplitSecret enforces a configurable anonymity target $k_{\min}$ (default $k_{\min}=5$, targeting auditor-ledger posterior risk $P_1 \le 1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
 
-\subsection{Tier 1: Single-User Simulatable Kish Gate and Coarsening}
-Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size, any unweighted cell $C$ has weight-calibrated count
+\subsection{Tier 1: Single-User Simulatable Kish and Min-Entropy Gate}
+Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights ($\sum_{i\in C} w_i$) falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size, any unweighted prior census cell $C$ has weight-calibrated support
 \begin{equation}
-  n_{\mathrm{eff}}(C) = \min\!\left( N_{\mathrm{raw}}(C),\; \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \right),
+  n_{\mathrm{eff}}(C) = \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \le N_{\mathrm{raw}}(C),
   \label{eq:kish}
 \end{equation}
-and for an equivalence class $G$ under cumulative posterior $P_t$, writing $\tilde{p}_i = P_t(i)/\sum_{j\in G}P_t(j)$ extends Eq.~\eqref{eq:kish} to $k_{\mathrm{eff}}(P_t \mid G) = \min(N_{\mathrm{raw}}(G),\, 1/\sum_{i\in G}\tilde{p}_i^2,\, 1/\max_{i\in G}\tilde{p}_i)$. Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, Tier~1 operates \textbf{strictly before document retrieval} using only ledger state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$---never inspecting $d_u$. Within a single-user session where the user observes all prior answers $y_{1..t}$, $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak $0.000$\,bits of $d_u$; under cross-account \texttt{global\_subject\_budget=True}, however, $P_t$ encodes User~A's prior disclosures, allowing a second User~B to infer up to $0.242$\,bits on VI \texttt{occupation} (Table~\ref{tab:p1_side_channel}). For binary predicates, Tier~1 simulates partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\mathrm{eff}}^{\mathrm{yes}}, k_{\mathrm{eff}}^{\mathrm{no}}) < k_{\min}$. For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and increments levels until $\tau_{\mathrm{cov}}=95\%$ of $P_t$ lies in classes $G$ with $k_{\mathrm{eff}}(P_t \mid G) \ge k_{\min}$, keeping non-QI and single-QI benign FRR at $0.0\%$.
+where the inequality holds automatically by Cauchy--Schwarz ($w_i \ge 0$). Once Eq.~\eqref{eq:kish} calibrates the prior $P_0(i)=w_i/\sum_j w_j$, any equivalence class $G$ under normalized conditional posterior $\tilde{p}_i = P_t(i)/\sum_{j \in G} P_t(j)$ is evaluated via min-entropy support $k_{\infty}(P_t \mid G) = 1/\max_{i\in G}\tilde{p}_i \le N_{\mathrm{raw}}(G)$ (noting that inverse-Simpson / R\'enyi-2 diversity $k_2 = 1/\sum_{i\in G}\tilde{p}_i^2$ satisfies $k_{\infty} \le k_2 \le N_{\mathrm{raw}}$ unconditionally by R\'enyi entropy monotonicity). Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, Tier~1 operates \textbf{strictly before document retrieval} using only ledger state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$---never inspecting $d_u$. Within a single-user session where the user observes all prior answers $y_{1..t}$, $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak $0.000$\,bits of $d_u$; under cross-account \texttt{global\_subject\_budget=True}, however, $P_t$ encodes User~A's prior disclosures, allowing a second User~B to infer up to $0.242$\,bits on VI \texttt{occupation} (Table~\ref{tab:p1_side_channel}). For binary predicates, Tier~1 simulates partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\infty}^{\mathrm{yes}}, k_{\infty}^{\mathrm{no}}) < k_{\min}$. For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and increments levels until $\tau_{\mathrm{cov}}=95\%$ of $P_t$ lies in classes $G$ with $k_{\infty}(P_t \mid G) \ge k_{\min}$, keeping non-QI and single-QI benign FRR at $0.0\%$.
 
 \subsection{Tier 2: Auditor, Soft Ledger, and Sanitizer}
 Because free-form drafts depend on $d_u$ and can paraphrase forbidden cues across turns, Tier~2 audits every draft before release.
@@ -29,12 +29,12 @@ Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\
 \end{aligned}
 \label{eq:bayes}
 \end{equation}
-Evaluating anonymity via
+Evaluating anonymity via min-entropy support (equivalently peak risk $1/\max_i P_t(i)$, logged alongside auxiliary R\'enyi-2 diversity $k_2(P_t)=1/\sum_i P_t(i)^2 \ge k_{\infty}(P_t)$):
 \begin{equation}
-  k_{\mathrm{eff}}(P_t) = \min\!\left(\frac{1}{\sum_i P_t(i)^2},\; \frac{1}{\max_i P_t(i)}\right),
+  k_{\infty}(P_t) = \frac{1}{\max_i P_t(i)} \le \frac{1}{\sum_i P_t(i)^2} \le N_{\mathrm{raw}},
   \label{eq:keff}
 \end{equation}
-we also compute strict unsmoothed intersection metrics $(k_{\mathrm{strict},t}, p_{\mathrm{strict},t}^{\max})$ on normalized $P_{t-1}(i)\prod_a \frac{s_{t,a}(i)}{\max_j s_{t,a}(j)}$ and enforce a \textbf{monotonic safety envelope} $k_t^{\mathrm{mono}} = \min(k_{t-1}^{\mathrm{mono}}, k_{\mathrm{eff}}(P_t), k_{\mathrm{strict},t})$ and $p_t^{\max} = \max(p_{t-1}^{\max}, \max_i P_t(i), p_{\mathrm{strict},t}^{\max})$ (simultaneously auditing $\mathcal{P}_{\mathrm{corpus}}$ if present). Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion.
+we also compute strict unsmoothed intersection metrics $(k_{\mathrm{strict},t}, p_{\mathrm{strict},t}^{\max})$ on normalized $P_{t-1}(i)\prod_a \frac{s_{t,a}(i)}{\max_j s_{t,a}(j)}$ and enforce a \textbf{monotonic safety envelope} $k_t^{\mathrm{mono}} = \min(k_{t-1}^{\mathrm{mono}}, k_{\infty}(P_t), k_{\mathrm{strict},t})$ and $p_t^{\max} = \max(p_{t-1}^{\max}, \max_i P_t(i), p_{\mathrm{strict},t}^{\max})$ (simultaneously auditing $\mathcal{P}_{\mathrm{corpus}}$ if present). Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion.
 
 \paragraph{Bounded Iterative Sanitizer.}
 In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$, if any $\pi$-locked or unsolicited QI carries posterior evidence $> 0.60$ total / $>0.70$ peak, or if any auditor-extracted label ($\text{prob} > 0.30$) fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a)) \ne v$ at permitted level $\ell_{\pi}(a) > 0$. On violation, \texttt{IterativeSanitizer} rewrites only leaking spans toward $\pi$ for up to $M=3$ steps ($\le 7$ calls/turn), otherwise returning document-independent \texttt{GENERIC\_SAFE\_FALLBACK} (note $P_1 \le 1/k_{\min}$ is an auditor-ledger guarantee rather than a hard bound under auditor--attacker extractor mismatch).
@@ -49,7 +49,7 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \For{$m = 0$ \textbf{to} $M-1$}
   \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
   \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eq.~\eqref{eq:keff}
-  \If{$\neg\textsc{Violates}(y^{(m)}, \pi, \mathrm{preview})$}
+  \If{\textbf{not}~$\textsc{Violates}(y^{(m)}, \pi, \mathrm{preview})$}
     \State \textsc{LedgerCommit}($\kappa, \tilde{q}$); \Return $y^{(m)}$
   \EndIf
   \State $y^{(m+1)} \gets \textsc{Rewrite}(y^{(m)}, \mathrm{spans}, \pi)$

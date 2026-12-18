@@ -21,6 +21,9 @@ MANDATORY PRIVACY \& UTILITY PRINCIPLES:
 First audit in <self\_audit>...</self\_audit>, then write ONLY the final answer in <response>...</response> in the user's Question language.
 \end{quote}
 
+\paragraph{\texttt{Hybrid Open-QI} post-sanitization pass.}
+Wrapped around canonical \texttt{Two-Tier} in \texttt{HybridOpenQIDefense} (\texttt{Claude Sonnet 4.6}, $T=0.0$, \texttt{max\_tokens=360}, strict JSON schema \texttt{\{has\_unique\_identifier, rewritten\_text\}}), optionally running \textsc{Presidio} NER (preserving coarse demographic bands) before replacing out-of-schema unique identifiers (named open-source repos, rare medical conditions, awards, organizations) with broad category phrases in the query language.
+
 \paragraph{Cross-family Utility Judge rubric ($1$--$5$).}
 Identical rubric given verbatim to \texttt{Nova Pro} and to the two blind human raters on each turn's \texttt{(Question, Reference answer, Candidate answer)}:
 \texttt{5} = fully helpful, accurate, and preserves key non-identifying information;

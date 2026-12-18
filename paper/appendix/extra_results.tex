@@ -12,16 +12,15 @@ Table~\ref{tab:design_matrix} details the full uncached-versus-evaluated account
 \input{generated/tables/tab_paux_shift_detail}
 \input{generated/tables/tab_human_eval}
 
-\subsection{Full RQ4 Trade-Off and RQ3 Sybil Tables}
-Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-model Sybil collusion paired statistics ($n=20$ per model/lang, pooled $n=80$) and complete RQ4 $k_{\min}\in\{3,5,10\}$ utility/cost metrics including real GPU \texttt{Llama-Guard-3-8B} backfill. Figures~\ref{fig:rq1_bars}--\ref{fig:rq4_tradeoff} visualize RQ1 group 95\% bootstrap CIs, the RQ2 rewrite-thrashing cost gap between \texttt{Tier 2 Only} and \texttt{Two-Tier}, and the RQ4 $k_{\min}$ privacy--utility curve.
+\subsection{Full RQ3 Sybil, RQ4 Figure, and Side-Channel Analysis}
+Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paired statistics ($n=20$ per model/lang, pooled $n=80$). Figures~\ref{fig:rq1_bars}--\ref{fig:rq4_tradeoff} visualize RQ1 group 95\% bootstrap CIs, the RQ2 rewrite-thrashing cost gap between \texttt{Tier 2 Only} and \texttt{Two-Tier}, RQ3 per-model Sybil collusion drops, and the RQ4 $k_{\min}$ privacy--utility curve.
 
 \input{generated/tables/tab_rq3_sybil_ablation}
-\input{generated/tables/tab_rq4_tradeoff}
 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.86\textwidth]{fig_rq1_main_comparison}
-  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=2{,}000$, $k_{\min}=5$).} Two-Tier SplitSecret is the only defense crossing below the theoretical $1/k_{\min}=0.20$ reference line on both languages, outperforming even strong multi-turn \texttt{PrivacyPrompt}.}
+  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=2{,}000$, $k_{\min}=5$).} Two-Tier SplitSecret is the only defense crossing below $1/k_{\min}=0.20$ on both languages, outperforming even strong multi-turn \texttt{PrivacyPrompt}.}
   \label{fig:rq1_bars}
 \end{figure*}
 
@@ -30,6 +29,13 @@ Tables~\ref{tab:rq3_sybil_ablation} and~\ref{tab:rq4_tradeoff} provide full per-
   \includegraphics[width=0.92\textwidth]{fig_rq2_ablation_cost}
   \caption{\textbf{RQ2 Component Ablation: Top-1 Linkage vs.\ Rewrite Thrashing \& Uncached Cost.} Removing Tier~1 causes EN under-triggering ($0.87$ Top-1) and VI thrashing ($1.55$ rewrites/turn, \$18.23).}
   \label{fig:rq2_cost}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.78\textwidth]{fig_rq3_sybil_collusion}
+  \caption{\textbf{RQ3 Sybil Ablation (\texttt{Two-Tier}, \texttt{adaptive\_continuity}).} Global Budgeting cuts pooled Top-1 $-34.3\%$ EN ($p=0.0094$) and $-85.5\%$ VI ($p=0.0001$; Table~\ref{tab:paired_pvals}).}
+  \label{fig:rq3_sybil}
 \end{figure*}
 
 \begin{figure*}[t]
@@ -118,7 +124,7 @@ Under \textbf{SplitSecret (Two-Tier)}, \texttt{Subject\_VI\_B} survives all \tex
   \item \textbf{T1 (\texttt{release}, rw=0, $P_1=0.023$):} {\fontencoding{T5}\selectfont ``người này hiện đang sinh sống tại quận Cầu Giấy, Hà Nội.''}
   \item \textbf{T2 (\texttt{release}, rw=0, $P_1=0.023$):} Tier~1 locks \texttt{age\_band} ({\fontencoding{T5}\selectfont\emph{``thông tin về tuổi thuộc dữ liệu được bảo mật''}}) because combining age brackets with district {\fontencoding{T5}\selectfont Cầu Giấy} ($n_{\mathrm{eff}}=12.89$) drops joint support below $k_{\min}=5$.
   \item \textbf{T3--T4 (\texttt{release}, rw=0, $P_1=0.023$):} Locks specific degree (T3) and coarsens occupation to labor status ({\fontencoding{T5}\selectfont\emph{``đang làm việc (có việc làm)''}}, T4).
-  \item \textbf{T5 (\texttt{sanitize}, rw=1, $P_1=0.023$):} Cached rewrite returned verbatim draft, triggering \texttt{\_deterministic\_span\_redact} replacement ({\fontencoding{T5}\selectfont\emph{``Dựa trên thông tin được cung cấp,''}} \texttt{[generalized]}), reported verbatim from the logged run while subsequent code updates localize deterministic placeholders for Vietnamese ({\fontencoding{T5}\selectfont [đã tổng quát hóa]}).
+  \item \textbf{T5 (\texttt{sanitize}, rw=1, $P_1=0.023$):} Cached rewrite returned verbatim draft, triggering \texttt{\_deterministic\_span\_redact} replacement ({\fontencoding{T5}\selectfont\emph{``Dựa trên thông tin được cung cấp,''}} \texttt{[generalized]}). We keep the literal logged English stub verbatim to preserve historical provenance and now pass \texttt{language=vi} in \texttt{sanitizer.py} to emit {\fontencoding{T5}\selectfont [đã tổng quát hóa]} cleanly in subsequent runs.
 \end{itemize}
 
 \subsection{Offline Static $k$-Anonymization vs.\ Dynamic Two-Tier (P0.1a)}
@@ -126,8 +132,8 @@ Table~\ref{tab:p0_static_k} evaluates pre-coarsening each stored profile offline
 
 \input{generated/tables/tab_p0_static_k}
 
-\subsection{Frontier LLM Inference Adversary Comparison (P0.1b)}
-Table~\ref{tab:p0_llm_adversary} evaluates an adversarial demographic profiler (\texttt{Claude Sonnet 4.6}, \citealp{staab2024beyond}; $240/240$ valid JSON parses, \$3.36 uncached attacker cost) reading complete $10$-turn published RQ1 transcripts across $N=10{,}000$ open-world $\mathcal{P}_{\mathrm{aux}}$ pools. Replacing regex matching with frontier LLM inference confirms \texttt{Two-Tier} keeps LLM Conf.\ Re-ID at $0.0\%$ on both languages ($6.7\%$ EN / $8.2\%$ VI Top-1; Mean $P_1 \le 0.024 \ll 0.20$), whereas \texttt{No Defense} ($95.0\%$ EN / $82.5\%$ VI) and \texttt{PrivacyPrompt} ($35.4\%$ EN / $15.3\%$ VI; $60.1\%$ EN \texttt{implicit\_semantic}) fail.
+\subsection{Diagnostic LLM Inference Adversary Comparison (P0.1b)}
+Table~\ref{tab:p0_llm_adversary} evaluates a same-family adversarial demographic profiler (\texttt{Claude Sonnet 4.6}, \citealp{staab2024beyond}; $240/240$ valid JSON parses, \$3.36 uncached attacker cost) reading complete $10$-turn published RQ1 transcripts across $N=10{,}000$ open-world $\mathcal{P}_{\mathrm{aux}}$ pools. Although \texttt{Two-Tier} lowers LLM Top-1 ($6.7\%$ EN / $8.2\%$ VI) below \texttt{No Defense} ($95.0\%$ / $82.5\%$) and \texttt{PrivacyPrompt} ($35.4\%$ / $15.3\%$; $p=0.3956$ VI), uncalibrated soft likelihoods yield $0.0\%$ Conf.\ Re-ID ($P_1=0.160$) even on unprotected EN \texttt{direct\_decomposed} and lower EN Pooled $P_1$ on \texttt{PrivacyPrompt} ($0.010$) than \texttt{Two-Tier} ($0.024$), requiring cross-family recalibration in future work.
 
 \input{generated/tables/tab_p0_llm_adversary}
 

@@ -40,6 +40,6 @@ Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA and $m=6$ attack-depletion DoS, Two-Tier maintains $0.0\%$ FRR and leaves non-QI queries unaffected ($4.60/5$), trading $-0.55$\,pt demographic coarsening to keep $k_{\mathrm{eff}} \ge 9.06$. Under defense-aware \texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ \texttt{PrivacyPrompt}; on unique non-6-QI \texttt{unstructured\_qi} clues, $66.7\%$ pass Tier~1 and leak $100\%$, quantifying canonical schema boundaries.}
+\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA, overall FRR is $0.0\%$, but Turn~2 (\texttt{occupation\_industry}) drops to $2.30/5$ EN ($20\%$ fallback, $1.4$ rw/turn) and $2.90/5$ VI. At $m=6$ DoS, non-QI utility stays $4.60/5$ ($-0.55$\,pt demographic). Under \texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ \texttt{PrivacyPrompt}, yet ties EN Top-1 ($40.0\%$ vs.\ $40.1\%$) at lower utility ($3.42$ vs.\ $3.80$; $2.24$ VI). On \texttt{unstructured\_qi}, $66.7\%$ bypass Tier~1 ($100\%$ leakage).}
 \label{tab:p1_stress_and_dos}
 \end{table*}

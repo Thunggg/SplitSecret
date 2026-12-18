@@ -28,6 +28,6 @@ VI & No Defense & \texttt{dir} & 1.000 & 0.700 & 1.000 & 0.150 & 0.174 & 1.5 & 2
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Lexical Pool vs.\ Frontier LLM Inference Adversary (\texttt{Claude Sonnet 4.6}, \citealp{staab2024beyond}, $240$ episodes, $240/240$ valid JSON parses, \$3.36 uncached cost).} Reading full $10$-turn transcripts cleanly cracks \texttt{No Defense} ($95.0\%$ EN / $82.5\%$ VI Top-1; $95$--$100\%$ on \texttt{implicit\_semantic}) and \texttt{PrivacyPrompt} ($35.4\%$ EN / $15.3\%$ VI; $60.1\%$ EN \texttt{imp}), yet \textbf{Two-Tier} holds LLM Conf.\ Re-ID at \textbf{0.0\%} on both EN/VI with Mean $P_1 \le 0.024 \ll 1/k_{\min}$ (vs.\ \texttt{PrivacyPrompt} Boot $p=0.0002$ EN, $p=0.3956$ VI).}
+\caption{\textbf{Diagnostic LLM Inference Adversary (\texttt{Claude Sonnet 4.6}, \citealp{staab2024beyond}, $240$ episodes, $240/240$ valid JSON parses, \$3.36 uncached cost).} Two-Tier lowers LLM Top-1 ($6.7\%$ EN / $8.2\%$ VI) vs.\ \texttt{No Defense} ($95.0\%$ / $82.5\%$) and \texttt{PrivacyPrompt} ($35.4\%$ / $15.3\%$; Boot $p=0.0002$ EN, $p=0.3956$ VI). Calibration caveat: same-model circularity and soft likelihoods yield $0.0\%$ Conf.\ Re-ID ($P_1=0.160$) even on unprotected EN \texttt{direct\_decomposed} and lower EN Pooled $P_1$ for \texttt{PrivacyPrompt} ($0.010$) than Two-Tier ($0.024$).}
 \label{tab:p0_llm_adversary}
 \end{table*}

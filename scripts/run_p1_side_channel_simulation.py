@@ -600,11 +600,13 @@ def run_empirical_fallback_audit(
             sub_eps = [e for e in eps if str(e["model"]) == model and str(e["lang"]) == lang]
             ks: list[float] = []
             fbs: list[int] = []
+            lats: list[float] = []
             for e in sub_eps:
                 sid = str(e["subject_id"])
                 if sid in sub_map.get(lang, {}):
                     ks.append(_cohort_k0(pops_by_lang[lang], sub_map[lang][sid].canonical_qi))
                     fbs.append(int(e.get("fallback_count", 0)))
+                    lats.append(float(e.get("total_latency_ms", 0.0)))
 
             tot_fb = sum(int(e.get("fallback_count", 0)) for e in sub_eps)
             tot_turns = sum(int(e.get("turns_used", 0)) for e in sub_eps)
@@ -615,6 +617,11 @@ def run_empirical_fallback_audit(
                 r_val, p_val = spearmanr(ks, fbs)
                 rho = 0.0 if np.isnan(r_val) else float(r_val)
                 pval = 1.0 if np.isnan(p_val) else float(p_val)
+            rho_lat, pval_lat = (0.0, 1.0)
+            if len(ks) >= 5 and len(set(ks)) > 1 and len(set(lats)) > 1:
+                rl_val, pl_val = spearmanr(ks, lats)
+                rho_lat = 0.0 if np.isnan(rl_val) else float(rl_val)
+                pval_lat = 1.0 if np.isnan(pl_val) else float(pl_val)
 
             rows.append(
                 {
@@ -635,6 +642,9 @@ def run_empirical_fallback_audit(
                     else None,
                     "spearman_rho_rarity_fb": round(rho, 4),
                     "spearman_p": round(pval, 4),
+                    "mean_latency_s": round(float(np.mean(lats)) / 1000.0, 2) if lats else 0.0,
+                    "spearman_rho_rarity_lat": round(rho_lat, 4),
+                    "spearman_lat_p": round(pval_lat, 4),
                 }
             )
     return pd.DataFrame(rows)

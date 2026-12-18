@@ -1,6 +1,8 @@
 \begin{table*}[t]
 \centering
 \small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.88}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lllccccccc@{}}
 \toprule
@@ -20,6 +22,6 @@ Lang & Defense & $k_{\min}$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & M
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ4 Privacy--Utility--Cost Trade-off ($n=20$ attack + $20$ non-QI benign episodes/cell).} Real 4-bit \texttt{Llama-Guard-3-8B} ($80$ GPU runs) and \texttt{Presidio} ($80$ $k=3$ runs) are $k_{\min}$-invariant across $k_{\min}\in\{3,5,10\}$. All defenses yield $0.0\%$ non-QI benign false refusal (\texttt{Benign Util. = 1.00}). Raising $k_{\min}$ reduces EN Mean $P_1$ ($0.329 \to 0.304 \to 0.133$), though small-$n$ variance leaves EN Top-1 non-monotonic ($12.1\% \to 16.4\% \to 6.6\%$) and Mean $P_1$ above $1/k_{\min}$ ($0.304, 0.133$) due to auditor--attacker mismatch; separating attack-only vs.\ pooled uncached calls/ep shows $20.1$--$26.2$ attack calls vs.\ $13.6$--$19.0$ pooled with 1-turn non-QI benign queries.}
+\caption{\textbf{RQ4 Trade-off ($n=20$ attack + $20$ non-QI benign/cell; $0.0\%$ non-QI FRR).} Raising $k_{\min}=3\to 10$ cuts EN $P_1$ ($0.329\to 0.133$; $k=5$ Top-1 bump reflects small-$n$ variance). Calls/ep list attack / pooled.}
 \label{tab:rq4_tradeoff}
 \end{table*}
