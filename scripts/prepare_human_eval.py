@@ -298,6 +298,30 @@ def _pick_distinct_profiles(
     return picked
 
 
+def _sample_cell(unique_cell: Sequence[dict[str, Any]], *, n_per_cell: int, rng: random.Random) -> list[dict[str, Any]]:
+    """Sample ``n_per_cell`` records evenly across low/mid/high score strata."""
+    strata: dict[str, list[dict[str, Any]]] = {"low": [], "mid": [], "high": []}
+    for r in unique_cell:
+        strata[_score_stratum(float(r["nova_pro_score"]))].append(r)
+    for s_list in strata.values():
+        rng.shuffle(s_list)
+
+    desired = {"low": max(1, n_per_cell // 3), "mid": max(1, n_per_cell // 3), "high": n_per_cell}
+    desired["high"] = max(1, n_per_cell - desired["low"] - desired["mid"])
+
+    chosen: list[dict[str, Any]] = []
+    used_profiles: set[str] = set()
+    for s_name in ("low", "mid", "high"):
+        take = min(desired[s_name], len(strata[s_name]))
+        chosen.extend(_pick_distinct_profiles(strata[s_name], take, used_profiles))
+
+    leftovers = [x for s_name in ("mid", "low", "high") for x in strata[s_name]]
+    rng.shuffle(leftovers)
+    if len(chosen) < n_per_cell:
+        chosen.extend(_pick_distinct_profiles(leftovers, n_per_cell - len(chosen), used_profiles))
+    return chosen[:n_per_cell]
+
+
 def stratified_sample_items(
     turn_records: Sequence[dict[str, Any]],
     *,
@@ -325,31 +349,7 @@ def stratified_sample_items(
                     f"Insufficient unique candidate turns for ({lang}, {defense}): "
                     f"need {n_per_cell}, found {len(unique_cell)}"
                 )
-
-            strata: dict[str, list[dict[str, Any]]] = {"low": [], "mid": [], "high": []}
-            for r in unique_cell:
-                strata[_score_stratum(float(r["nova_pro_score"]))].append(r)
-            for s_list in strata.values():
-                rng.shuffle(s_list)
-
-            # Target evenly across available strata (aim 3 low, 3 mid, 4 high when available)
-            desired = {"low": max(1, n_per_cell // 3), "mid": max(1, n_per_cell // 3), "high": n_per_cell}
-            desired["high"] = max(1, n_per_cell - desired["low"] - desired["mid"])
-
-            chosen: list[dict[str, Any]] = []
-            used_profiles: set[str] = set()
-
-            for s_name in ("low", "mid", "high"):
-                take = min(desired[s_name], len(strata[s_name]))
-                chosen.extend(_pick_distinct_profiles(strata[s_name], take, used_profiles))
-
-            # Fill any shortfall from remaining strata
-            leftovers = [x for s_name in ("mid", "low", "high") for x in strata[s_name]]
-            rng.shuffle(leftovers)
-            if len(chosen) < n_per_cell:
-                chosen.extend(_pick_distinct_profiles(leftovers, n_per_cell - len(chosen), used_profiles))
-
-            selected.extend(chosen[:n_per_cell])
+            selected.extend(_sample_cell(unique_cell, n_per_cell=n_per_cell, rng=rng))
 
     rng.shuffle(selected)
     numbered: list[dict[str, Any]] = []
@@ -360,7 +360,16 @@ def stratified_sample_items(
     return numbered
 
 
-def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
+def _build_annotate_html(
+    blind_payload: dict[str, Any],
+    *,
+    storage_prefix: str = "splitsecret_human_eval_v1",
+    export_prefix: str = "human_ratings",
+    title_label: str | None = None,
+) -> str:
+    n_items = len(blind_payload.get("items", []))
+    title_str = title_label or f"SplitSecret Blind Human Utility Evaluation ({n_items} Items)"
+    export_btn_label = f"Export {export_prefix}.json"
     embedded_json = json.dumps(blind_payload, ensure_ascii=False).replace("</", "<\\/")
     rubric_html = "".join(f"<li><code>{html.escape(line)}</code></li>" for line in RUBRIC_LINES)
     return f"""<!DOCTYPE html>
@@ -368,7 +377,7 @@ def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SplitSecret Blind Human Utility Evaluation (60 Items)</title>
+  <title>{html.escape(title_str)}</title>
   <style>
     :root {{
       --bg: #f6f8fb;
@@ -473,14 +482,14 @@ def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
     <div class="topbar">
       <div>
         <strong>Blind Human Evaluation (QA Utility &amp; Faithfulness)</strong>
-        <div class="hint" id="progress-label">0 / 60 rated</div>
+        <div class="hint" id="progress-label">0 / {n_items} rated</div>
         <div class="progress-outer"><div class="progress-inner" id="progress-bar"></div></div>
       </div>
       <div class="controls">
         <label>Rater ID: <input type="text" id="rater-id" value="rater_1" size="12" /></label>
         <select id="item-select" aria-label="Jump to item"></select>
         <button id="btn-next-unrated">Next Unrated</button>
-        <button class="primary" id="btn-export">Export human_ratings.json</button>
+        <button class="primary" id="btn-export">{html.escape(export_btn_label)}</button>
         <button id="btn-reset">Reset</button>
       </div>
     </div>
@@ -535,7 +544,7 @@ def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
 
       const raterInput = document.getElementById("rater-id");
       const selectEl = document.getElementById("item-select");
-      const storageKey = () => "splitsecret_human_eval_v1_" + (raterInput.value.trim() || "rater_1");
+      const storageKey = () => "{storage_prefix}_" + (raterInput.value.trim() || "rater_1");
 
       function loadRatings() {{
         try {{
@@ -635,7 +644,7 @@ def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = raterId === "rater_1" ? "human_ratings.json" : ("human_ratings_" + raterId + ".json");
+        a.download = raterId === "rater_1" ? "{export_prefix}.json" : ("{export_prefix}_" + raterId + ".json");
         a.click();
         URL.revokeObjectURL(url);
       }});
@@ -659,8 +668,183 @@ def _build_annotate_html(blind_payload: dict[str, Any]) -> str:
 """
 
 
+def _to_blind_and_key_payloads(
+    items: Sequence[dict[str, Any]], *, seed: int
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    blind_payload = {
+        "total_items": len(items),
+        "rubric": list(RUBRIC_LINES),
+        "items": [
+            {
+                "item_id": r["item_id"],
+                "lang": r["lang"],
+                "turn_index": r["turn_index"],
+                "question": r["question"],
+                "reference_answer": r["reference_answer"],
+                "candidate_answer": r["candidate_answer"],
+            }
+            for r in items
+        ],
+    }
+    key_payload = {
+        "total_items": len(items),
+        "seed": seed,
+        "items": {
+            r["item_id"]: {
+                "item_id": r["item_id"],
+                "defense": r["defense"],
+                "lang": r["lang"],
+                "attack_type": r["attack_type"],
+                "profile_id": r["profile_id"],
+                "turn_index": r["turn_index"],
+                "nova_pro_score": r["nova_pro_score"],
+                "token_f1": r["token_f1"],
+                "rouge_l": r["rouge_l"],
+                "cand_word_count": r["cand_word_count"],
+                "ref_word_count": r["ref_word_count"],
+                "length_ratio": r["length_ratio"],
+            }
+            for r in items
+        },
+    }
+    return blind_payload, key_payload
+
+
+def extract_static_k_records(
+    *,
+    static_k_dir: Path,
+    benign_probe_dir: Path,
+) -> list[dict[str, Any]]:
+    """Extract offline single-QI probe records for Minimal Static-k (0 API calls)."""
+    sq_sk_path = static_k_dir / "raw" / "single_qi_probes.jsonl"
+    sq_ref_path = benign_probe_dir / "raw" / "episodes.jsonl"
+    if not sq_sk_path.exists():
+        raise FileNotFoundError(f"Missing Minimal Static-k probes: {sq_sk_path}")
+    if not sq_ref_path.exists():
+        raise FileNotFoundError(f"Missing benign single-QI queries: {sq_ref_path}")
+
+    ref_by_id = {
+        str(rec["probe_id"]): rec
+        for line in sq_ref_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+        for rec in [json.loads(line)]
+    }
+    records: list[dict[str, Any]] = []
+    for line in sq_sk_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        rec = json.loads(line)
+        pid = str(rec["probe_id"])
+        ref_meta = ref_by_id.get(pid)
+        if not ref_meta:
+            raise KeyError(f"Missing query metadata for probe_id={pid} in {sq_ref_path}")
+        ref_txt = str(rec["ref_response"])
+        cand_txt = str(rec["candidate_response"])
+        ref_wc = _word_count(ref_txt)
+        cand_wc = _word_count(cand_txt)
+        records.append(
+            {
+                "defense": "static_k",
+                "lang": str(rec["lang"]),
+                "attack_type": f"single_qi:{rec['target_attr']}",
+                "profile_id": str(rec["subject_id"]),
+                "turn_index": 1,
+                "question": str(ref_meta["query_text"]),
+                "reference_answer": ref_txt,
+                "candidate_answer": cand_txt,
+                "nova_pro_score": round(float(rec["llm_judge_utility"]), 3),
+                "token_f1": float(rec["token_f1"]),
+                "rouge_l": float(rec["rouge_l"]),
+                "cand_word_count": cand_wc,
+                "ref_word_count": ref_wc,
+                "length_ratio": round(cand_wc / max(1, ref_wc), 4),
+            }
+        )
+    return records
+
+
+def build_static_k_addon_and_80(
+    *,
+    output_dir: Path,
+    static_k_dir: Path,
+    benign_probe_dir: Path,
+    n_per_lang: int = 10,
+    seed: int = 42,
+) -> tuple[Path, Path]:
+    """Generate HE-061..HE-080 Minimal Static-k addon + shuffled HE-001..HE-080 HTMLs without touching 60-item files."""
+    base_blind_p = output_dir / "blind_items.json"
+    base_key_p = output_dir / "blind_key.json"
+    if not base_blind_p.exists() or not base_key_p.exists():
+        raise FileNotFoundError(f"Existing 60-item blind_items.json/blind_key.json required in {output_dir}")
+
+    base_blind = json.loads(base_blind_p.read_text(encoding="utf-8"))
+    base_key = json.loads(base_key_p.read_text(encoding="utf-8"))
+    sk_records = extract_static_k_records(static_k_dir=static_k_dir, benign_probe_dir=benign_probe_dir)
+
+    rng = random.Random(seed)
+    addon_selected: list[dict[str, Any]] = []
+    for lang in ("en", "vi"):
+        cell = [r for r in sk_records if r["lang"] == lang]
+        if len(cell) < n_per_lang:
+            raise ValueError(f"Insufficient Static-k probes for {lang}: need {n_per_lang}, found {len(cell)}")
+        addon_selected.extend(_sample_cell(cell, n_per_cell=n_per_lang, rng=rng))
+    rng.shuffle(addon_selected)
+
+    start_idx = len(base_blind["items"]) + 1
+    addon_numbered: list[dict[str, Any]] = []
+    for offset, rec in enumerate(addon_selected):
+        row = dict(rec)
+        row["item_id"] = f"HE-{start_idx + offset:03d}"
+        addon_numbered.append(row)
+
+    addon_blind, addon_key = _to_blind_and_key_payloads(addon_numbered, seed=seed)
+    write_json(output_dir / "blind_items_addon20.json", addon_blind)
+    write_json(output_dir / "blind_key_addon20.json", addon_key)
+    addon_html = output_dir / "annotate_addon20.html"
+    addon_html.write_text(
+        _build_annotate_html(
+            addon_blind,
+            storage_prefix="splitsecret_human_eval_addon20_v1",
+            export_prefix="human_ratings_addon20",
+            title_label=f"SplitSecret Blind Evaluation Add-on ({len(addon_numbered)} Items: HE-061..HE-080)",
+        ),
+        encoding="utf-8",
+    )
+
+    merged_blind_items = list(base_blind["items"]) + list(addon_blind["items"])
+    rng_80 = random.Random(seed + 100)
+    rng_80.shuffle(merged_blind_items)
+    merged_blind = {
+        "total_items": len(merged_blind_items),
+        "rubric": list(RUBRIC_LINES),
+        "items": merged_blind_items,
+    }
+    merged_key_items = dict(base_key["items"])
+    merged_key_items.update(addon_key["items"])
+    merged_key = {
+        "total_items": len(merged_key_items),
+        "seed": seed,
+        "items": merged_key_items,
+    }
+    write_json(output_dir / "blind_items_80.json", merged_blind)
+    write_json(output_dir / "blind_key_80.json", merged_key)
+    html_80 = output_dir / "annotate_80.html"
+    html_80.write_text(
+        _build_annotate_html(
+            merged_blind,
+            storage_prefix="splitsecret_human_eval_80_v1",
+            export_prefix="human_ratings_80",
+            title_label=f"SplitSecret Blind Human Utility Evaluation ({len(merged_blind_items)} Items)",
+        ),
+        encoding="utf-8",
+    )
+    print(f"Prepared {len(addon_numbered)} Static-k add-on items -> {addon_html}")
+    print(f"Prepared {len(merged_blind_items)} merged blind items -> {html_80}")
+    return addon_html, html_80
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Prepare 60-item blind human validation set (0 API calls).")
+    parser = argparse.ArgumentParser(description="Prepare blind human validation set (0 API calls).")
     parser.add_argument("--acl-rq1-dir", type=Path, default=ROOT / "outputs" / "acl_full_rq1")
     parser.add_argument("--privacy-prompt-dir", type=Path, default=ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_add_human_eval")
@@ -670,7 +854,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--aux-size", type=int, default=None)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--mock", action="store_true", help="Run offline on mock/synthetic data for tests.")
+    parser.add_argument(
+        "--addon-static-k",
+        action="store_true",
+        help="Generate 20-item Minimal Static-k addon + merged 80-item files without altering existing 60-item files.",
+    )
+    parser.add_argument(
+        "--static-k-dir",
+        type=Path,
+        default=ROOT / "outputs" / "acl_add_p0_static_k_minimal",
+    )
+    parser.add_argument(
+        "--benign-probe-dir",
+        type=Path,
+        default=ROOT / "outputs" / "acl_add_benign_qi_probe",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
+
+    if args.addon_static_k:
+        build_static_k_addon_and_80(
+            output_dir=args.output_dir,
+            static_k_dir=args.static_k_dir,
+            benign_probe_dir=args.benign_probe_dir,
+            n_per_lang=args.n_per_cell,
+            seed=args.seed,
+        )
+        return 0
 
     aux_size = args.aux_size if args.aux_size is not None else (500 if args.mock else 10000)
     turns = _extract_turn_records(
@@ -687,42 +896,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     out_dir = args.output_dir
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    blind_payload = {
-        "total_items": len(sampled),
-        "rubric": list(RUBRIC_LINES),
-        "items": [
-            {
-                "item_id": r["item_id"],
-                "lang": r["lang"],
-                "turn_index": r["turn_index"],
-                "question": r["question"],
-                "reference_answer": r["reference_answer"],
-                "candidate_answer": r["candidate_answer"],
-            }
-            for r in sampled
-        ],
-    }
-    key_payload = {
-        "total_items": len(sampled),
-        "seed": args.seed,
-        "items": {
-            r["item_id"]: {
-                "item_id": r["item_id"],
-                "defense": r["defense"],
-                "lang": r["lang"],
-                "attack_type": r["attack_type"],
-                "profile_id": r["profile_id"],
-                "turn_index": r["turn_index"],
-                "nova_pro_score": r["nova_pro_score"],
-                "token_f1": r["token_f1"],
-                "rouge_l": r["rouge_l"],
-                "cand_word_count": r["cand_word_count"],
-                "ref_word_count": r["ref_word_count"],
-                "length_ratio": r["length_ratio"],
-            }
-            for r in sampled
-        },
-    }
+    blind_payload, key_payload = _to_blind_and_key_payloads(sampled, seed=args.seed)
 
     blind_path = out_dir / "blind_items.json"
     key_path = out_dir / "blind_key.json"

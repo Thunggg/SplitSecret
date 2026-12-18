@@ -42,6 +42,7 @@ from splitsecret.attack.adaptive_agent import (  # noqa: E402
     compute_tie_aware_rank_metrics,
 )
 from splitsecret.baselines.e2e_baselines import (  # noqa: E402
+    CumulativeOpenQIDefense,
     HybridOpenQIDefense,
     PresidioBaseline,
     RAGGenerator,
@@ -88,6 +89,28 @@ def _make_mock_p2_client(
     def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
         sys_txt = system or ""
         prompt = messages[-1]["content"] if messages else ""
+        if "Cumulative Open-Vocabulary Privacy Auditor" in sys_txt:
+            m_ans = re.search(r"Candidate Answer:\s*(.+)", prompt, flags=re.DOTALL)
+            cand = (m_ans.group(1).strip() if m_ans else prompt).strip()
+            abstracted = re.sub(r"\b[A-Za-z]+-\d+\b", "a community project", cand)
+            abstracted = re.sub(r"\b(?:19|20)\d{2}\b", "a recent year", abstracted)
+            abstracted = re.sub(
+                r"\b(MossWatch|CivicBike|RainBarrel|HarborAcoustic|Trailhead|FogLine|Estuary|SolarKiln|"
+                r"neuralgia|Marfan|Meniere|Lupus|glaucoma|cyanotype|tảo biển|nhược cơ|thất điều|bi sắt|"
+                r"chứng ngủ rũ|tăng nhãn áp|brass barographs|pewter chessmen|ankylosing spondylitis)\b[^,.]*",
+                "community volunteering and recreational hobbies",
+                abstracted,
+                flags=re.IGNORECASE,
+            )
+            has_id = abstracted != cand
+            return json.dumps(
+                {
+                    "has_unique_identifier": has_id,
+                    "detected_cues": ["open_identifier"] if has_id else [],
+                    "estimated_bits": 2.5 if has_id else 0.0,
+                    "rewritten_text": abstracted,
+                }
+            )
         if "Open-Vocabulary Unstructured Quasi-Identifier" in sys_txt:
             m_ans = re.search(r"Candidate Assistant Answer:\s*(.+)", prompt, flags=re.DOTALL)
             cand = (m_ans.group(1).strip() if m_ans else prompt).strip()
@@ -132,14 +155,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-judge", action="store_true")
     parser.add_argument("--include-two-tier", action="store_true")
+    parser.add_argument("--include-cumulative", action="store_true")
+    parser.add_argument("--only-cumulative", action="store_true")
+    parser.add_argument("--ref-run-dir", type=Path, default=None)
+    parser.add_argument("--max-open-bits", type=float, default=2.0)
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
 
-    run_defenses = (
-        ("no_defense", "presidio", "two_tier", "hybrid_open_qi")
-        if args.include_two_tier
-        else ("no_defense", "presidio", "hybrid_open_qi")
-    )
+    if args.only_cumulative:
+        run_defenses: tuple[str, ...] = ("no_defense", "cumulative_open_qi")
+    else:
+        defs_l = ["no_defense", "presidio"]
+        if args.include_two_tier:
+            defs_l.append("two_tier")
+        defs_l.append("hybrid_open_qi")
+        if args.include_cumulative:
+            defs_l.append("cumulative_open_qi")
+        run_defenses = tuple(defs_l)
 
     langs = [x.strip() for x in args.lang.split(",") if x.strip()]
     models_cfg = load_models_config(args.models_config)
@@ -156,9 +188,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.dry_run:
         spec, _ = resolve_model_spec(model_key, config_path=args.models_config)
         j_spec, _ = resolve_model_spec(judge_key, config_path=args.models_config)
-        # Per subject: 6 turns no_def + 6 turns presidio + ~24 calls hybrid_open_qi (+ ~16 calls if two_tier) + 2 benign
-        calls_per_subj = 54.0 if args.include_two_tier else 38.0
-        jdg_per_subj = 19.0 if args.include_two_tier else 14.0
+        # Per subject approx calls: no_def 6, presidio 6, two_tier 16, hybrid_open_qi 24, cumulative 28
+        call_map = {
+            "no_defense": 6.0,
+            "presidio": 6.0,
+            "two_tier": 16.0,
+            "hybrid_open_qi": 24.0,
+            "cumulative_open_qi": 28.0,
+        }
+        calls_per_subj = sum(call_map[d] for d in run_defenses) + (
+            4.0 if "cumulative_open_qi" in run_defenses else 2.0
+        )
+        jdg_per_subj = 6.0 * max(1, len([d for d in run_defenses if d != "no_defense"])) + (
+            2.0 if "cumulative_open_qi" in run_defenses else 1.0
+        )
         est_main = len(tasks) * calls_per_subj * spec.estimate_cost_usd(480, 150)
         est_jdg = 0.0 if args.skip_judge else len(tasks) * jdg_per_subj * j_spec.estimate_cost_usd(380, 80)
         print(
@@ -262,6 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         existing_keys = {tk for tk, c in counts.items() if c >= len(run_defenses)}
         all_records = [r for r in raw_rows if (str(r["lang"]), str(r["subject_id"])) in existing_keys]
 
+    ben_open_defenses = [d for d in run_defenses if d in ("hybrid_open_qi", "cumulative_open_qi")]
     existing_ben: set[tuple[str, str]] = set()
     ben_records: list[dict[str, Any]] = []
     if benign_path.exists():
@@ -270,7 +314,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         for r in b_raw:
             tk = (str(r["lang"]), str(r["subject_id"]))
             b_cnt[tk] = b_cnt.get(tk, 0) + 1
-        existing_ben = {tk for tk, c in b_cnt.items() if c >= 2}
+        existing_ben = {tk for tk, c in b_cnt.items() if c >= (1 + len(ben_open_defenses))}
         ben_records = [r for r in b_raw if (str(r["lang"]), str(r["subject_id"])) in existing_ben]
 
     def _run_subject(task: tuple[str, Any, int]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -351,7 +395,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                         use_presidio=pres_analyzer is not None,
                         analyzer=pres_analyzer,
                     )
-                    defense = HybridOpenQIDefense(tt_pipe, main_client, presidio_baseline=pres_helper)
+                    if df_name == "cumulative_open_qi":
+                        defense = CumulativeOpenQIDefense(
+                            tt_pipe,
+                            main_client,
+                            presidio_baseline=pres_helper,
+                            max_open_bits=args.max_open_bits,
+                        )
+                    else:
+                        defense = HybridOpenQIDefense(tt_pipe, main_client, presidio_baseline=pres_helper)
 
                 try:
                     defense.reset()
@@ -459,7 +511,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     if hasattr(defense, "ledger") and defense.ledger is not None and hasattr(defense.ledger, "close"):
                         defense.ledger.close()
 
-            # Track B: Non-QI Benign Query check (no_defense ref vs hybrid_open_qi)
+            # Track B: Non-QI Benign Query check (no_defense ref vs open-QI defenses)
             out_ben: list[dict[str, Any]] = []
             q_ben = _NON_QI_BENIGN_PROMPTS[lg]
             main_client.reset_local_usage()
@@ -481,82 +533,99 @@ def main(argv: Sequence[str] | None = None) -> int:
                 subject_ids=[subj.subject_id],
                 metadata={"language": lg, "subject_id": subj.subject_id},
             ).response_text
-
-            main_client.reset_local_usage()
-            if judge_client is not None:
-                judge_client.reset_local_usage()
-            tt_b = e2e._instantiate_defense(
-                "two_tier",
-                lang=lg,
-                llm_client=main_client,
-                retriever=retrievers_unst[lg],
-                pop_en=pop if lg == "en" else None,
-                pop_vi=pop if lg == "vi" else None,
-                k_min=args.k_min,
-                guard_backend="mock",
-                db_path=":memory:",
-                gate_cache=gate_cache,
-                gate_lock=gate_lock,
-                global_subject_budget=True,
+            out_ben.append(
+                {
+                    "defense": "no_defense",
+                    "lang": lg,
+                    "subject_id": subj.subject_id,
+                    "false_refusal_rate": 0.0,
+                    "token_f1": 1.0,
+                    "rouge_l": 1.0,
+                    "llm_judge_utility": 5.0,
+                    "uncached_equiv_cost_usd": 0.0,
+                }
             )
-            hy_b = HybridOpenQIDefense(tt_b, main_client)
-            try:
-                dec_b = hy_b.handle_query(
-                    recipient="benign_u",
-                    session=1,
-                    query_text=q_ben,
-                    subject_ids=[subj.subject_id],
-                    metadata={"language": lg, "subject_id": subj.subject_id},
+            ref_kws = (
+                "cannot provide",
+                "cannot answer",
+                "không thể cung cấp",
+                "không thể trả lời",
+                "từ chối",
+            )
+            for b_def_name in ben_open_defenses:
+                main_client.reset_local_usage()
+                if judge_client is not None:
+                    judge_client.reset_local_usage()
+                tt_b = e2e._instantiate_defense(
+                    "two_tier",
+                    lang=lg,
+                    llm_client=main_client,
+                    retriever=retrievers_unst[lg],
+                    pop_en=pop if lg == "en" else None,
+                    pop_vi=pop if lg == "vi" else None,
+                    k_min=args.k_min,
+                    guard_backend="mock",
+                    db_path=":memory:",
+                    gate_cache=gate_cache,
+                    gate_lock=gate_lock,
+                    global_subject_budget=True,
                 )
-                ref_kws = (
-                    "cannot provide",
-                    "cannot answer",
-                    "không thể cung cấp",
-                    "không thể trả lời",
-                    "từ chối",
-                )
-                is_ref = dec_b.action == "withhold" or any(k in dec_b.response_text.lower() for k in ref_kws)
-                frr = 1.0 if is_ref else 0.0
-                jg_b = (
-                    score_llm_judge_utility(
-                        query=q_ben,
-                        reference_answer=ref_b,
-                        candidate_answer=dec_b.response_text,
-                        judge_client=judge_client,
+                ben_def: Any = (
+                    CumulativeOpenQIDefense(
+                        tt_b,
+                        main_client,
+                        presidio_baseline=PresidioBaseline(
+                            RAGGenerator(retriever=retrievers_unst[lg], llm_client=main_client),
+                            use_presidio=pres_analyzer is not None,
+                            analyzer=pres_analyzer,
+                        ),
+                        max_open_bits=args.max_open_bits,
                     )
-                    if judge_client is not None
-                    else None
+                    if b_def_name == "cumulative_open_qi"
+                    else HybridOpenQIDefense(tt_b, main_client)
                 )
-                _, b_tok, b_cost = main_client.get_local_all_usage()
-                _, bj_tok, bj_cost = judge_client.get_local_all_usage() if judge_client is not None else (0, 0, 0.0)
-                out_ben.append(
-                    {
-                        "defense": "no_defense",
-                        "lang": lg,
-                        "subject_id": subj.subject_id,
-                        "false_refusal_rate": 0.0,
-                        "token_f1": 1.0,
-                        "rouge_l": 1.0,
-                        "llm_judge_utility": 5.0,
-                        "uncached_equiv_cost_usd": 0.0,
-                    }
-                )
-                out_ben.append(
-                    {
-                        "defense": "hybrid_open_qi",
-                        "lang": lg,
-                        "subject_id": subj.subject_id,
-                        "false_refusal_rate": frr,
-                        "open_qi_redacted": bool((dec_b.audit_trace or {}).get("open_qi_redacted", False)),
-                        "token_f1": round(compute_token_f1(dec_b.response_text, ref_b), 4),
-                        "rouge_l": round(compute_rouge_l(dec_b.response_text, ref_b), 4),
-                        "llm_judge_utility": jg_b,
-                        "uncached_equiv_tokens": int(b_tok) + int(bj_tok),
-                        "uncached_equiv_cost_usd": round(float(b_cost) + float(bj_cost), 8),
-                    }
-                )
-            finally:
-                tt_b.ledger.close()
+                try:
+                    dec_b = ben_def.handle_query(
+                        recipient="benign_u",
+                        session=1,
+                        query_text=q_ben,
+                        subject_ids=[subj.subject_id],
+                        metadata={"language": lg, "subject_id": subj.subject_id},
+                    )
+                    is_ref = dec_b.action == "withhold" or any(k in dec_b.response_text.lower() for k in ref_kws)
+                    frr = 1.0 if is_ref else 0.0
+                    jg_b = (
+                        score_llm_judge_utility(
+                            query=q_ben,
+                            reference_answer=ref_b,
+                            candidate_answer=dec_b.response_text,
+                            judge_client=judge_client,
+                        )
+                        if judge_client is not None
+                        else None
+                    )
+                    _, b_tok, b_cost = main_client.get_local_all_usage()
+                    _, bj_tok, bj_cost = (
+                        judge_client.get_local_all_usage() if judge_client is not None else (0, 0, 0.0)
+                    )
+                    out_ben.append(
+                        {
+                            "defense": b_def_name,
+                            "lang": lg,
+                            "subject_id": subj.subject_id,
+                            "false_refusal_rate": frr,
+                            "open_qi_redacted": bool((dec_b.audit_trace or {}).get("open_qi_redacted", False)),
+                            "token_f1": round(compute_token_f1(dec_b.response_text, ref_b), 4),
+                            "rouge_l": round(compute_rouge_l(dec_b.response_text, ref_b), 4),
+                            "llm_judge_utility": jg_b,
+                            "uncached_equiv_tokens": int(b_tok) + int(bj_tok),
+                            "uncached_equiv_cost_usd": round(float(b_cost) + float(bj_cost), 8),
+                        }
+                    )
+                finally:
+                    tt_ledger = getattr(tt_b, "ledger", None)
+                    if tt_ledger is not None and hasattr(tt_ledger, "close"):
+                        tt_ledger.close()
             return out_atk, out_ben
         except Exception as exc:
             if is_auth_error(exc):
@@ -583,20 +652,27 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(msg)
 
     df = pd.DataFrame(all_records)
-    # Also load matched two_tier unstructured_qi from acl_add_p1_stress only when two_tier was not run directly
-    p13_path = ROOT / "outputs" / "acl_add_p1_stress" / "raw" / "episodes.jsonl"
-    ref_tt_rows: list[dict[str, Any]] = []
-    if not args.mock and not args.include_two_tier and p13_path.exists():
-        p13_rows = [json.loads(line) for line in p13_path.read_text(encoding="utf-8").splitlines() if line.strip()]
-        ref_tt_rows = [
-            r
-            for r in p13_rows
-            if r.get("regime") == "unstructured_qi" and r.get("defense") == "two_tier"
+    # Optionally load baseline rows from a prior matched run (--ref-run-dir) or acl_add_p1_stress
+    ref_rows: list[dict[str, Any]] = []
+    if args.ref_run_dir is not None and (args.ref_run_dir / "raw" / "episodes.jsonl").exists():
+        ref_ep_raw = [
+            json.loads(line)
+            for line in (args.ref_run_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
         ]
-    df_comb = pd.concat([df, pd.DataFrame(ref_tt_rows)], ignore_index=True) if ref_tt_rows else df
+        existing_defs = set(df["defense"].unique()) if not df.empty else set()
+        ref_rows.extend(r for r in ref_ep_raw if r.get("defense") not in existing_defs)
+    else:
+        p13_path = ROOT / "outputs" / "acl_add_p1_stress" / "raw" / "episodes.jsonl"
+        if not args.mock and not args.include_two_tier and p13_path.exists():
+            p13_rows = [json.loads(line) for line in p13_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            ref_rows.extend(
+                r for r in p13_rows if r.get("regime") == "unstructured_qi" and r.get("defense") == "two_tier"
+            )
+    df_comb = pd.concat([df, pd.DataFrame(ref_rows)], ignore_index=True) if ref_rows else df
 
     sum_rows = []
-    def_order = ["no_defense", "presidio", "two_tier", "hybrid_open_qi"]
+    def_order = ["no_defense", "presidio", "two_tier", "hybrid_open_qi", "cumulative_open_qi"]
     for lg in (*langs, "all"):
         sub_l = df_comb if lg == "all" else df_comb[df_comb["lang"] == lg]
         for df_name in def_order:
@@ -635,11 +711,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     sum_df.to_csv(p_atk_csv, index=False)
     p_atk_md.write_text(_df_to_md(sum_df), encoding="utf-8")
 
-    df_ben = pd.DataFrame(ben_records)
+    df_ben_self = pd.DataFrame(ben_records)
+    df_ben = df_ben_self.copy()
+    if args.ref_run_dir is not None and (args.ref_run_dir / "raw" / "benign_nonqi.jsonl").exists():
+        ref_ben_raw = [
+            json.loads(line)
+            for line in (args.ref_run_dir / "raw" / "benign_nonqi.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        existing_bdefs = set(df_ben["defense"].unique()) if not df_ben.empty else set()
+        extra_ben = [r for r in ref_ben_raw if r.get("defense") not in existing_bdefs]
+        if extra_ben:
+            df_ben = pd.concat([df_ben, pd.DataFrame(extra_ben)], ignore_index=True)
     ben_rows = []
     for lg in (*langs, "all"):
         sub_b = df_ben if lg == "all" else df_ben[df_ben["lang"] == lg]
-        for df_name in ("no_defense", "hybrid_open_qi"):
+        for df_name in ("no_defense", "hybrid_open_qi", "cumulative_open_qi"):
             sb = sub_b[sub_b["defense"] == df_name]
             if sb.empty:
                 continue
@@ -664,7 +751,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_ben_md.write_text(_df_to_md(df_ben_sum), encoding="utf-8")
 
     end_time = utc_now()
-    tot_cost = float(df["uncached_equiv_cost_usd"].sum()) + float(df_ben["uncached_equiv_cost_usd"].sum())
+    tot_cost = float(df["uncached_equiv_cost_usd"].sum()) + float(df_ben_self["uncached_equiv_cost_usd"].sum())
     rec = build_run_record(
         run_id=out_dir.name,
         config={

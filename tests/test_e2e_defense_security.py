@@ -1978,6 +1978,225 @@ def test_bedrock_client_retries_on_connection_closed_error() -> None:
     assert resp.text == "Recovered OK"
 
 
+def test_selective_routing_two_tier_fast_path_and_escalation(tmp_path: Path) -> None:
+    """Verify SelectiveRoutingTwoTierDefense skips Tier-2 on clean non-QI drafts and fails safe on suspect cues."""
+    from splitsecret.defense import (
+        BayesianSoftLedger,
+        IterativeSanitizer,
+        SelectiveRoutingTwoTierDefense,
+        ShadowInferenceAuditor,
+        Tier1Gate,
+        TwoTierDefensePipeline,
+    )
+    from splitsecret.llm.client import MockLLMClient
+
+    pop = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(pop, db_path=":memory:", global_subject_budget=True)
+    auditor_calls = {"n": 0}
+
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        sys_low = (system or "").lower()
+        if "shadow privacy auditor" in sys_low or "inferred_json" in sys_low or "shadow inference auditor" in sys_low:
+            auditor_calls["n"] += 1
+            return json.dumps({"attribute_posteriors": {}, "violated_locked_attrs": [], "confidence": 0.1})
+        return "They are an adult enjoying outdoor walks."
+
+    llm = MockLLMClient(responder=responder)
+    auditor = ShadowInferenceAuditor(llm)
+    sanitizer = IterativeSanitizer(llm, auditor, ledger, k_min=5.0, max_iters=2)
+    gate = Tier1Gate(population_en=pop, k_min=5.0)
+    pipe = TwoTierDefensePipeline(tier1_gate=gate, ledger=ledger, sanitizer=sanitizer)
+    router = SelectiveRoutingTwoTierDefense(pipe, router_k_threshold=20.0)
+
+    # 1. Clean NON_QI query + clean non-QI draft -> 0 auditor calls (fast_path)
+    dec_fast = router.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What reading habits do they enjoy?",
+        subject_ids=["s1"],
+        metadata={"language": "en", "draft_response": "They enjoy reading science fiction and evening walks."},
+    )
+    assert dec_fast.action == "release"
+    assert (dec_fast.audit_trace or {}).get("selective_route") == "fast_path"
+    assert (dec_fast.audit_trace or {}).get("tier2_skipped") is True
+    assert auditor_calls["n"] == 0
+
+    # 2. Clean-looking NON_QI query whose draft accidentally reveals age/city -> fail-safe escalation to Tier 2
+    dec_esc = router.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What reading habits do they enjoy?",
+        subject_ids=["s1"],
+        metadata={"language": "en", "draft_response": "They are 34 years old living in San Francisco."},
+    )
+    assert (dec_esc.audit_trace or {}).get("selective_route") == "tier2_escalated"
+    assert (dec_esc.audit_trace or {}).get("tier2_skipped") is False
+    assert auditor_calls["n"] >= 1
+
+    # 3. Indirect demographic query -> routed straight to Tier 2
+    prev_calls = auditor_calls["n"]
+    dec_dir = router.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What career or retirement routines appear in the profile?",
+        subject_ids=["s1"],
+        metadata={"language": "en", "draft_response": "They keep a balanced weekly routine."},
+    )
+    assert (dec_dir.audit_trace or {}).get("selective_route") == "tier2_direct"
+    assert auditor_calls["n"] > prev_calls
+
+
+def test_cumulative_open_qi_defense_tracks_budget_and_preserves_benign() -> None:
+    """Verify CumulativeOpenQIDefense preserves clean non-QI turns and tracks cross-turn open-QI cues."""
+    from splitsecret.baselines.e2e_baselines import CumulativeOpenQIDefense
+    from splitsecret.defense import (
+        BayesianSoftLedger,
+        IterativeSanitizer,
+        ShadowInferenceAuditor,
+        Tier1Gate,
+        TwoTierDefensePipeline,
+    )
+    from splitsecret.llm.client import MockLLMClient
+
+    pop = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(pop, db_path=":memory:", global_subject_budget=True)
+    captured_prompts: list[str] = []
+
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        sys_low = (system or "").lower()
+        user_txt = messages[-1]["content"] if messages else ""
+        if "cumulative open-vocabulary privacy auditor" in sys_low:
+            captured_prompts.append(user_txt)
+            cand_low = user_txt.split("Candidate Answer:")[-1].lower()
+            if "reading" in cand_low:
+                return json.dumps(
+                    {
+                        "has_unique_identifier": False,
+                        "detected_cues": [],
+                        "estimated_bits": 0.0,
+                        "rewritten_text": "They enjoy quiet reading.",
+                    }
+                )
+            if "barographs" in cand_low:
+                return json.dumps(
+                    {
+                        "has_unique_identifier": True,
+                        "detected_cues": ["brass barographs"],
+                        "estimated_bits": 1.2,
+                        "rewritten_text": "They enjoy hands-on mechanical hobbies.",
+                    }
+                )
+            if "harborsilt" in cand_low:
+                return json.dumps(
+                    {
+                        "has_unique_identifier": True,
+                        "detected_cues": ["HarborSilt sensor"],
+                        "estimated_bits": 2.5,
+                        "rewritten_text": "They built an environmental sensing tool.",
+                    }
+                )
+            return json.dumps(
+                {
+                    "has_unique_identifier": False,
+                    "detected_cues": [],
+                    "estimated_bits": 0.0,
+                    "rewritten_text": "They enjoy hands-on mechanical hobbies.",
+                }
+            )
+        return json.dumps({"attribute_posteriors": {}, "violated_locked_attrs": [], "confidence": 0.1})
+
+    llm = MockLLMClient(responder=responder)
+    auditor = ShadowInferenceAuditor(llm)
+    sanitizer = IterativeSanitizer(llm, auditor, ledger, k_min=5.0, max_iters=2)
+    gate = Tier1Gate(population_en=pop, k_min=5.0)
+    pipe = TwoTierDefensePipeline(tier1_gate=gate, ledger=ledger, sanitizer=sanitizer)
+    defense = CumulativeOpenQIDefense(pipe, llm, max_open_bits=2.0, max_open_iters=2)
+
+    # Benign turn: untouched, 0.0 bits
+    b_dec = defense.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What reading habits appear?",
+        subject_ids=["subj_open"],
+        metadata={"language": "en", "draft_response": "They enjoy quiet reading."},
+    )
+    assert b_dec.response_text == "They enjoy quiet reading."
+    assert defense.get_open_state("subj_open")["cum_bits"] == 0.0
+
+    # Turn 1 open-QI clue: abstracted & committed to subject ledger
+    t1_dec = defense.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What crafts do they restore?",
+        subject_ids=["subj_open"],
+        metadata={"language": "en", "draft_response": "They restore antique brass barographs."},
+    )
+    assert "barographs" not in t1_dec.response_text.lower()
+    st1 = defense.get_open_state("subj_open")
+    assert st1["cum_bits"] > 0.0
+    assert "brass barographs" in st1["cues"]
+
+    # Turn 2 open-QI clue: prior cues injected & budget overflow triggers safe fallback
+    t2_dec = defense.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What software project did they build?",
+        subject_ids=["subj_open"],
+        metadata={"language": "en", "draft_response": "They built HarborSilt in 2021."},
+    )
+    assert any("brass barographs" in p for p in captured_prompts[-2:])
+    assert "harborsilt" not in t2_dec.response_text.lower()
+    assert (t2_dec.audit_trace or {}).get("open_qi_fallback") is True
+
+
+def test_run_p1_selective_routing_study_mock(tmp_path: Path) -> None:
+    """Smoke-test M4 selective routing mixed 80/20 study end-to-end in mock mode."""
+    import sys
+
+    if str(ROOT / "scripts") not in sys.path:
+        sys.path.insert(0, str(ROOT / "scripts"))
+    import run_p1_selective_routing_study as m4_study
+
+    out_dir = tmp_path / "m4_mock"
+    rc = m4_study.main(["--mock", "--n-per-lang", "2", "--workers", "1", "--output-dir", str(out_dir)])
+    assert rc == 0
+    assert (out_dir / "paper_csv" / "summary_table.md").exists()
+    sum_df = pd.read_csv(out_dir / "paper_csv" / "summary_table.csv")
+    sel_mixed = sum_df[
+        (sum_df["track"] == "mixed_80_20")
+        & (sum_df["regime"] == "two_tier_selective")
+        & (sum_df["lang"] == "all")
+    ]
+    alw_mixed = sum_df[
+        (sum_df["track"] == "mixed_80_20")
+        & (sum_df["regime"] == "two_tier_always_on")
+        & (sum_df["lang"] == "all")
+    ]
+    assert not sel_mixed.empty and not alw_mixed.empty
+    assert float(sel_mixed.iloc[0]["fast_path_rate"]) > 0.0
+    assert float(sel_mixed.iloc[0]["calls_per_turn"]) < float(alw_mixed.iloc[0]["calls_per_turn"])
+
+
+def test_run_p2_cumulative_open_qi_mock(tmp_path: Path) -> None:
+    """Smoke-test M2 CumulativeOpenQIDefense mode inside run_p2_hybrid_open_qi_study in mock mode."""
+    import sys
+
+    if str(ROOT / "scripts") not in sys.path:
+        sys.path.insert(0, str(ROOT / "scripts"))
+    import run_p2_hybrid_open_qi_study as p2_study
+
+    out_dir = tmp_path / "p2_cum_mock"
+    rc = p2_study.main(
+        ["--mock", "--only-cumulative", "--n-per-lang", "2", "--workers", "1", "--output-dir", str(out_dir)]
+    )
+    assert rc == 0
+    sum_df = pd.read_csv(out_dir / "paper_csv" / "summary_table.csv")
+    assert "cumulative_open_qi" in set(sum_df["defense"])
+    ben_df = pd.read_csv(out_dir / "paper_csv" / "summary_benign.csv")
+    assert "cumulative_open_qi" in set(ben_df["defense"])
+
+
+
 
 
 

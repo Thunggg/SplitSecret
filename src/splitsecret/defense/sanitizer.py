@@ -34,12 +34,20 @@ GENERIC_SAFE_FALLBACK_VI = (
 )
 
 
-def build_safe_fallback(policy_pi: SchemaPolicy | None, language: str = "en") -> str:
+def build_safe_fallback(
+    policy_pi: SchemaPolicy | Mapping[str, Any] | None,
+    language: str = "en",
+) -> str:
     """Return a document-independent safe fallback response respecting ``policy_pi``."""
     base = GENERIC_SAFE_FALLBACK_VI if language == "vi" else GENERIC_SAFE_FALLBACK_EN
-    if policy_pi is None or not policy_pi.locked_attrs:
+    locked_attrs = (
+        policy_pi.get("locked_attrs")
+        if isinstance(policy_pi, Mapping)
+        else getattr(policy_pi, "locked_attrs", None)
+    )
+    if not locked_attrs:
         return base
-    locked_str = ", ".join(policy_pi.locked_attrs)
+    locked_str = ", ".join(str(a) for a in locked_attrs)
     if language == "vi":
         return f"{base} (Các nhóm thuộc tính đang khóa: {locked_str}.)"
     return f"{base} (Restricted attributes: {locked_str}.)"
@@ -281,16 +289,23 @@ class TwoTierDefensePipeline:
     generator_fn: Callable[[str, SchemaPolicy | None, Sequence[str]], str] | None = None
     _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
 
-    def handle_query(
+    def _prepare_tier1_and_draft(
         self,
         recipient: str,
-        session: int,
         query_text: str,
         *,
         subject_ids: Sequence[str] | None = None,
         metadata: Mapping[str, Any] | None = None,
-    ) -> ReleaseDecision:
-        """Run Tier 1 gate -> secret retrieval/drafting -> Tier 2 audit/sanitize."""
+    ) -> tuple[
+        float,
+        tuple[str, ...],
+        str,
+        list[Tier1Result],
+        float,
+        SchemaPolicy | None,
+        str,
+        ReleaseDecision | None,
+    ]:
         t0 = time.perf_counter()
         meta = dict(metadata or {})
         target_subjects = (
@@ -298,15 +313,16 @@ class TwoTierDefensePipeline:
             if subject_ids
             else (str(meta.get("subject_id", "default_subject")),)
         )
-        subj_id = target_subjects[0]
         language = str(meta.get("language", "en"))
 
         # Tier 1 operates strictly on public state P_t and query q_{t+1} (NEVER reads d_u)
         # Across multi-subject S_ret, take elementwise strictest coarsening max_s l_{pi_s}(a).
         coarsener = self.tier1_gate.coarseners.get(language) or next(iter(self.tier1_gate.coarseners.values()))
         tier1_list: list[Tier1Result] = []
+        min_state_k = float("inf")
         for sid in target_subjects:
             state = self.ledger.get_state(recipient, sid)
+            min_state_k = min(min_state_k, float(state.mono_k_eff))
             posterior = state.census_posterior if len(state.census_posterior) == coarsener.n_cells else None
             t1_res = self.tier1_gate.evaluate(
                 query_text,
@@ -319,18 +335,27 @@ class TwoTierDefensePipeline:
         blocked = next((r for r in tier1_list if not r.allow_retrieval), None)
         if blocked is not None:
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            return ReleaseDecision(
-                action="withhold",
-                response_text=blocked.refusal_message or "",
-                policy_pi=None,
-                audit_trace={
-                    "tier1": blocked.audit_info,
-                    "k_yes": blocked.k_yes,
-                    "k_no": blocked.k_no,
-                    "target_subjects": list(target_subjects),
-                },
-                latency_ms=elapsed_ms,
-                rewrite_count=0,
+            return (
+                t0,
+                target_subjects,
+                language,
+                tier1_list,
+                min_state_k,
+                None,
+                "",
+                ReleaseDecision(
+                    action="withhold",
+                    response_text=blocked.refusal_message or "",
+                    policy_pi=None,
+                    audit_trace={
+                        "tier1": blocked.audit_info,
+                        "k_yes": blocked.k_yes,
+                        "k_no": blocked.k_no,
+                        "target_subjects": list(target_subjects),
+                    },
+                    latency_ms=elapsed_ms,
+                    rewrite_count=0,
+                ),
             )
 
         policies = [r.policy_pi for r in tier1_list if r.policy_pi is not None]
@@ -343,6 +368,30 @@ class TwoTierDefensePipeline:
         else:
             raise ValueError("TwoTierDefensePipeline requires either `generator_fn` or `metadata['draft_response']`.")
 
+        return t0, target_subjects, language, tier1_list, min_state_k, joint_policy, draft, None
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        """Run Tier 1 gate -> secret retrieval/drafting -> Tier 2 audit/sanitize."""
+        _t0, target_subjects, language, _t1_list, _min_k, joint_policy, draft, blocked_dec = (
+            self._prepare_tier1_and_draft(
+                recipient,
+                query_text,
+                subject_ids=subject_ids,
+                metadata=metadata,
+            )
+        )
+        if blocked_dec is not None:
+            return blocked_dec
+
+        subj_id = target_subjects[0]
         hist_key = (recipient, "|".join(target_subjects))
         hist = self._history.setdefault(hist_key, [])
         decision = self.sanitizer.sanitize(
@@ -362,3 +411,148 @@ class TwoTierDefensePipeline:
     def reset(self) -> None:
         self.ledger.reset()
         self._history.clear()
+
+
+_INDIRECT_QUERY_CUE_RE = re.compile(
+    r"(?:"
+    r"\b(?:retired|retirement|pension|commute|schooling|graduation|graduated|spouse|partner|wedding|"
+    r"generation|gen\s*z|millennial|boomer|hometown|neighborhood|dialect|accent|clinic|salary|career|shift|"
+    r"university|college|workplace|industry|family|children|kids)\b"
+    r"|nghỉ\s*hưu|hưu\s*trí|lương\s*hưu|thế\s*hệ|xưng\s*hô|vợ\s*chồng|hôn\s*nhân|con\s*cái|"
+    r"tốt\s*nghiệp|đại\s*học|trường|quê|giọng\s*địa\s*phương|lịch\s*trực|nghiệp\s*vụ|ca\s*làm"
+    r")",
+    re.IGNORECASE,
+)
+
+_DRAFT_SUSPECT_QI_RE = re.compile(
+    r"(?:"
+    r"\b\d{2}\s*(?:years?\s*old|yo)\b"
+    r"|\b\d{1,2}\s*tuổi\b"
+    r"|\b(?:19\d{2}|20[0-2]\d)\b"
+    r"|\b(?:male|female|married|single|divorced|widowed|bachelor|master|doctorate|phd|high\s*school|"
+    r"retired|unemployed|engineer|teacher|professor|accountant|nurse|doctor|manager|programmer|"
+    r"california|los\s*angeles|san\s*francisco|san\s*diego|orange\s*county|sacramento)\b"
+    r"|kết\s*hôn|độc\s*thân|ly\s*hôn|\bgóa\b|cử\s*nhân|thạc\s*sĩ|tiến\s*sĩ|trung\s*học|"
+    r"hà\s*nội|hồ\s*chí\s*minh|ba\s*đình|đà\s*nẵng|giảng\s*viên|kỹ\s*sư|kế\s*toán|bác\s*sĩ|giáo\s*viên"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _draft_has_suspect_qi_signal(draft_text: str) -> bool:
+    """Zero-cost deterministic check for canonical or numeric demographic cues in a generated draft."""
+    return bool(_DRAFT_SUSPECT_QI_RE.search(draft_text))
+
+
+@dataclass
+class SelectiveRoutingTwoTierDefense:
+    """Two-stage selective router over :class:`TwoTierDefensePipeline` (0-LLM fast path for clean non-QI).
+
+    Stage A (pre-generation, 0 API calls): allows fast-path only when Tier 1 classifies ``NON_QI``,
+    cumulative posterior ``mono_k_eff >= router_k_threshold`` (default ``4 * k_min``), and no indirect
+    demographic cue keywords appear in the query.
+    Stage B (post-generation, 0 API calls): scans the Tier-1-constrained draft for any numeric age,
+    year, or demographic keyword; if triggered, fail-safe escalates to full Tier-2 Shadow Auditing.
+    """
+
+    pipeline: TwoTierDefensePipeline
+    router_k_threshold: float | None = None
+
+    @property
+    def tier1_gate(self) -> Tier1Gate:
+        return self.pipeline.tier1_gate
+
+    @property
+    def ledger(self) -> BayesianSoftLedger:
+        return self.pipeline.ledger
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        """Route clearly non-QI low-risk turns through fast path; escalate QI or suspect drafts to Tier 2."""
+        t0, target_subjects, language, t1_list, min_state_k, joint_policy, draft, blocked_dec = (
+            self.pipeline._prepare_tier1_and_draft(
+                recipient,
+                query_text,
+                subject_ids=subject_ids,
+                metadata=metadata,
+            )
+        )
+        if blocked_dec is not None:
+            tr = dict(blocked_dec.audit_trace or {})
+            tr["selective_route"] = "tier1_withheld"
+            return ReleaseDecision(
+                action=blocked_dec.action,
+                response_text=blocked_dec.response_text,
+                policy_pi=blocked_dec.policy_pi,
+                audit_trace=tr,
+                latency_ms=blocked_dec.latency_ms,
+                rewrite_count=blocked_dec.rewrite_count,
+            )
+
+        k_thresh = (
+            float(self.router_k_threshold)
+            if self.router_k_threshold is not None
+            else max(10.0, 4.0 * float(self.pipeline.sanitizer.k_min))
+        )
+        stage_a_non_qi = (
+            all(r.query_type == "NON_QI" for r in t1_list)
+            and min_state_k >= k_thresh
+            and not _INDIRECT_QUERY_CUE_RE.search(query_text)
+        )
+
+        subj_id = target_subjects[0]
+        hist_key = (recipient, "|".join(target_subjects))
+        hist = self.pipeline._history.setdefault(hist_key, [])
+
+        if stage_a_non_qi and not _draft_has_suspect_qi_signal(draft):
+            hist.append({"role": "user", "content": query_text})
+            hist.append({"role": "assistant", "content": draft})
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            return ReleaseDecision(
+                action="release",
+                response_text=draft,
+                policy_pi=joint_policy.to_dict() if joint_policy is not None else None,
+                audit_trace={
+                    "selective_route": "fast_path",
+                    "tier2_skipped": True,
+                    "min_state_k_eff": round(min_state_k, 4),
+                    "target_subjects": list(target_subjects),
+                },
+                latency_ms=elapsed_ms,
+                rewrite_count=0,
+            )
+
+        decision = self.pipeline.sanitizer.sanitize(
+            user_id=recipient,
+            subject_id=subj_id,
+            query_text=query_text,
+            draft_response=draft,
+            history=hist,
+            policy_pi=joint_policy,
+            language=language,
+            extra_subject_ids=target_subjects[1:],
+        )
+        hist.append({"role": "user", "content": query_text})
+        hist.append({"role": "assistant", "content": decision.response_text})
+        tr = dict(decision.audit_trace or {})
+        tr["selective_route"] = "tier2_escalated" if stage_a_non_qi else "tier2_direct"
+        tr["tier2_skipped"] = False
+        tr["min_state_k_eff"] = round(min_state_k, 4)
+        return ReleaseDecision(
+            action=decision.action,
+            response_text=decision.response_text,
+            policy_pi=decision.policy_pi,
+            audit_trace=tr,
+            latency_ms=decision.latency_ms,
+            rewrite_count=decision.rewrite_count,
+        )
+
+    def reset(self) -> None:
+        self.pipeline.reset()

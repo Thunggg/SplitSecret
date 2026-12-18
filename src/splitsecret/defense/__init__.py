@@ -5,6 +5,7 @@ from splitsecret.defense.sanitizer import (
     GENERIC_SAFE_FALLBACK_EN,
     GENERIC_SAFE_FALLBACK_VI,
     IterativeSanitizer,
+    SelectiveRoutingTwoTierDefense,
     TwoTierDefensePipeline,
 )
 from splitsecret.defense.shadow_auditor import ShadowAuditResult, ShadowInferenceAuditor
@@ -37,6 +38,7 @@ __all__ = [
     "REFUSAL_MESSAGE_SIMULATABLE_VI",
     "SchemaCoarsener",
     "SchemaPolicy",
+    "SelectiveRoutingTwoTierDefense",
     "ShadowAuditResult",
     "ShadowInferenceAuditor",
     "Tier1Gate",

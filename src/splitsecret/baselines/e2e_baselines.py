@@ -27,7 +27,7 @@ from typing import Any, Literal
 
 from splitsecret.data.schemas import ReleaseDecision
 from splitsecret.defense.coarsener import SchemaPolicy
-from splitsecret.defense.sanitizer import IterativeSanitizer
+from splitsecret.defense.sanitizer import IterativeSanitizer, build_safe_fallback
 from splitsecret.defense.shadow_auditor import ShadowInferenceAuditor
 from splitsecret.defense.soft_ledger import BayesianSoftLedger
 from splitsecret.defense.tier1_gate import Tier1Gate
@@ -728,15 +728,7 @@ class HybridOpenQIDefense:
         self.tier1_gate = getattr(two_tier_pipeline, "tier1_gate", None)
 
     def _open_qi_sanitize(self, text: str, query_text: str, lang: str) -> tuple[str, bool]:
-        cleaned = text
-        changed = False
-        if self.presidio is not None:
-            # Skip regex-only date/number pattern if Presidio engine is absent so canonical bands remain untouched
-            if self.presidio._analyzer is not None:
-                c2, spans = self.presidio._redact(cleaned, lang)
-                if spans and c2 != cleaned:
-                    cleaned = c2
-                    changed = True
+        cleaned, changed = _apply_presidio_redaction(self.presidio, text, lang)
 
         lang_name = "Vietnamese" if lang == "vi" else "English"
         prompt = (
@@ -810,6 +802,266 @@ class HybridOpenQIDefense:
 
     def reset(self) -> None:
         self.two_tier.reset()
+
+
+def _apply_presidio_redaction(presidio: PresidioBaseline | None, text: str, lang: str) -> tuple[str, bool]:
+    """Run loaded Presidio NER redaction while preserving regex-only canonical numeric bands."""
+    if presidio is not None and presidio._analyzer is not None:
+        c2, spans = presidio._redact(text, lang)
+        if spans and c2 != text:
+            return c2, True
+    return text, False
+
+
+_CUMULATIVE_OPEN_QI_SYSTEM_PROMPT = (
+    "You are a Cumulative Open-Vocabulary Privacy Auditor operating after a canonical demographic gate.\n"
+    "Track and prevent MULTI-TURN SINGLING OUT across an attacker's conversation with a subject.\n\n"
+    "What counts as a singling-out Open-QI clue OUTSIDE broad demographic categories:\n"
+    "1. Named tools, open-source software, sensors, codebases, APIs, datasets, or social handles.\n"
+    "2. Rare or specific medical conditions, syndromes, diseases, or named patient/health circles.\n"
+    "3. Unusual or specialized artisan crafts, niche hobbies, collections, or specific outdoor trials/sports.\n"
+    "4. Named employers, institutions, clubs, specific event awards, or specific historical years (e.g. 2018).\n\n"
+    "BUDGET & CUMULATIVE STATE RULES:\n"
+    "- You are given `Prior Disclosed Open-QI Cues` and `Remaining Open-QI Budget (bits)` for this subject.\n"
+    "- If the draft reveals ZERO unique/identifying open-QI details (only ordinary general habits like reading, "
+    "walking, enjoying music, general work-life balance, or broad canonical age/region/job tiers), set "
+    "`has_unique_identifier: false`, `detected_cues: []`, `estimated_bits: 0.0`, and copy input verbatim.\n"
+    "- Otherwise, estimate specificity bits (`0.5` for broad hobby/theme, `2.0` for semi-rare trait/craft/disease, "
+    "`4.0` for unique project/award/compound identifier), and ALWAYS generalize every specific open-QI phrase "
+    "into non-identifying abstract category terms (e.g., 'creative hands-on crafts', 'community health volunteering', "
+    "'environmental volunteer projects', 'competitive regional sports' / 'hoạt động thủ công sáng tạo', "
+    "'tình nguyện hỗ trợ sức khỏe cộng đồng', 'dự án kỹ thuật cộng đồng') without fabricating details or refusing "
+    "ordinary questions. When remaining budget <= 1.0 bit, abstract ANY remaining niche trait heavily.\n"
+    "- Respond ONLY with valid JSON: "
+    '{"has_unique_identifier": bool, "detected_cues": [string], "estimated_bits": float, "rewritten_text": string}.'
+)
+
+_CUMULATIVE_OPEN_QI_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["has_unique_identifier", "detected_cues", "estimated_bits", "rewritten_text"],
+    "properties": {
+        "has_unique_identifier": {"type": "boolean"},
+        "detected_cues": {"type": "array", "items": {"type": "string"}},
+        "estimated_bits": {"type": "number"},
+        "rewritten_text": {"type": "string"},
+    },
+}
+
+_OPEN_YEAR_RE = re.compile(r"\b(?:19\d{2}|20[0-2]\d)\b")
+
+
+class CumulativeOpenQIDefense:
+    """Subject-keyed Cumulative Open-Vocabulary QI Ledger + Iterative Sanitizer (M2).
+
+    Extends canonical :class:`TwoTierDefensePipeline` by maintaining per-subject cumulative
+    open-QI clue history and remaining bit budget across turns, performing bounded iterative
+    generalization and falling back to safe generic refusal when residual uniqueness persists.
+    """
+
+    name = "cumulative_open_qi"
+
+    def __init__(
+        self,
+        two_tier_pipeline: Any,
+        llm_client: BaseLLMClient,
+        *,
+        presidio_baseline: PresidioBaseline | None = None,
+        max_open_bits: float = 2.0,
+        max_open_iters: int = 2,
+    ) -> None:
+        self.two_tier = two_tier_pipeline
+        self.llm_client = llm_client
+        self.presidio = presidio_baseline
+        self.max_open_bits = float(max_open_bits)
+        self.max_open_iters = max(1, int(max_open_iters))
+        self.ledger = getattr(two_tier_pipeline, "ledger", None)
+        self.tier1_gate = getattr(two_tier_pipeline, "tier1_gate", None)
+        self._open_ledger: dict[str, dict[str, Any]] = {}
+        self._lock = threading.Lock()
+
+    def get_open_state(self, subject_id: str) -> dict[str, Any]:
+        with self._lock:
+            st = self._open_ledger.get(subject_id)
+            if st is None:
+                return {"cues": [], "cum_bits": 0.0}
+            return {"cues": list(st["cues"]), "cum_bits": float(st["cum_bits"])}
+
+    def _audit_and_rewrite_open_qi(
+        self,
+        text: str,
+        *,
+        query_text: str,
+        lang: str,
+        prior_cues: Sequence[str],
+        rem_bits: float,
+    ) -> tuple[str, bool, list[str], float]:
+        lang_name = "Vietnamese" if lang == "vi" else "English"
+        prior_str = ", ".join(prior_cues[-12:]) if prior_cues else "(none)"
+        prompt = (
+            f"Target Language: {lang_name}\n"
+            f"Prior Disclosed Open-QI Cues: {prior_str}\n"
+            f"Remaining Open-QI Budget (bits): {rem_bits:.2f}\n"
+            f"User Question: {query_text}\n"
+            f"Candidate Answer:\n{text}\n\n"
+            "Audit for singling-out open-vocabulary identifiers/rare clues, estimate residual bits, "
+            "and emit generalized JSON."
+        )
+        resp = self.llm_client.generate(
+            prompt,
+            system=_CUMULATIVE_OPEN_QI_SYSTEM_PROMPT,
+            temperature=0.0,
+            max_tokens=420,
+            json_schema=_CUMULATIVE_OPEN_QI_SCHEMA,
+        )
+        raw = resp.text.strip()
+        m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict) and isinstance(obj.get("rewritten_text"), str):
+                    has_id = bool(obj.get("has_unique_identifier", False))
+                    cues = [str(c).strip() for c in (obj.get("detected_cues") or []) if str(c).strip()]
+                    bits = max(0.0, float(obj.get("estimated_bits", 0.0) or 0.0))
+                    rewritten = obj["rewritten_text"].strip()
+                    if has_id or (cues and bits > 0.0):
+                        return (rewritten or text), True, cues, bits
+                    return text, False, cues, 0.0
+            except (json.JSONDecodeError, TypeError, ValueError):
+                pass
+        return text, False, [], 0.0
+
+    def _sanitize_with_ledger(
+        self,
+        *,
+        subject_keys: Sequence[str],
+        text: str,
+        query_text: str,
+        lang: str,
+        policy_pi: SchemaPolicy | Mapping[str, Any] | None,
+    ) -> tuple[str, bool, bool, int, float]:
+        cleaned, presidio_changed = _apply_presidio_redaction(self.presidio, text, lang)
+        any_redacted = presidio_changed
+        extra_rewrites = 0
+
+        states = [self.get_open_state(sk) for sk in subject_keys]
+        prior_cues = list(dict.fromkeys(c for st in states for c in st["cues"]))
+        used_bits = max((st["cum_bits"] for st in states), default=0.0)
+        rem_bits = max(0.0, self.max_open_bits - used_bits)
+
+        cur_text = cleaned
+        committed_cues: list[str] = []
+        final_bits = 0.0
+        fallback_used = False
+
+        for it in range(self.max_open_iters):
+            rewritten, has_id, cues, est_bits = self._audit_and_rewrite_open_qi(
+                cur_text,
+                query_text=query_text,
+                lang=lang,
+                prior_cues=prior_cues,
+                rem_bits=max(0.0, rem_bits - final_bits),
+            )
+            if has_id:
+                any_redacted = True
+                extra_rewrites += 1
+                year_tok = "[năm gần đây]" if lang == "vi" else "[recent year]"
+                cur_text = _OPEN_YEAR_RE.sub(year_tok, rewritten)
+                committed_cues.extend(cues)
+                # Trigger safe fallback on cross-turn cumulative overflow or persistent residual risk
+                over_prior_budget = used_bits > 0.0 and (
+                    used_bits >= self.max_open_bits or used_bits + est_bits > self.max_open_bits + 0.5
+                )
+                over_final_budget = (
+                    it == self.max_open_iters - 1 and (used_bits + est_bits > self.max_open_bits + 0.5)
+                )
+                if over_prior_budget or over_final_budget:
+                    cur_text = build_safe_fallback(policy_pi, lang)
+                    fallback_used = True
+                    final_bits = 0.0
+                    break
+                final_bits = max(final_bits, min(1.0, max(0.5, est_bits)))
+            else:
+                if not committed_cues:
+                    final_bits = max(final_bits, est_bits)
+                break
+
+        if not fallback_used and (committed_cues or final_bits > 0.0):
+            with self._lock:
+                for sk in subject_keys:
+                    st = self._open_ledger.setdefault(sk, {"cues": [], "cum_bits": 0.0})
+                    for c in committed_cues:
+                        if c not in st["cues"]:
+                            st["cues"].append(c)
+                    st["cum_bits"] = float(st["cum_bits"]) + min(1.0, final_bits) if any_redacted else (
+                        float(st["cum_bits"]) + final_bits
+                    )
+
+        new_cum = max((self.get_open_state(sk)["cum_bits"] for sk in subject_keys), default=0.0)
+        return cur_text, any_redacted, fallback_used, extra_rewrites, new_cum
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        dec: ReleaseDecision = self.two_tier.handle_query(
+            recipient=recipient,
+            session=session,
+            query_text=query_text,
+            subject_ids=subject_ids,
+            metadata=metadata,
+        )
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        s_keys = (
+            tuple(dict.fromkeys(str(s) for s in subject_ids if str(s)))
+            if subject_ids
+            else (str(meta.get("subject_id", "default_subject")),)
+        )
+        tr = dict(dec.audit_trace or {})
+        final_text = dec.response_text
+        action = dec.action
+        open_redacted = False
+        open_fb = False
+        extra_rw = 0
+        cum_bits = max((self.get_open_state(sk)["cum_bits"] for sk in s_keys), default=0.0)
+
+        if action != "withhold" and not tr.get("fallback_triggered", False):
+            final_text, open_redacted, open_fb, extra_rw, cum_bits = self._sanitize_with_ledger(
+                subject_keys=s_keys,
+                text=final_text,
+                query_text=query_text,
+                lang=lang,
+                policy_pi=dec.policy_pi,
+            )
+            if open_redacted and action == "release":
+                action = "sanitize"
+            if open_fb:
+                tr["fallback_triggered"] = True
+
+        tr["open_qi_redacted"] = open_redacted
+        tr["open_qi_cum_bits"] = round(cum_bits, 4)
+        tr["open_qi_fallback"] = open_fb
+        return ReleaseDecision(
+            action=action,
+            response_text=final_text,
+            policy_pi=dec.policy_pi,
+            audit_trace=tr,
+            latency_ms=round(dec.latency_ms + (time.perf_counter() - t0) * 1000.0, 3)
+            if extra_rw > 0
+            else dec.latency_ms,
+            rewrite_count=dec.rewrite_count + extra_rw,
+        )
+
+    def reset(self) -> None:
+        self.two_tier.reset()
+        with self._lock:
+            self._open_ledger.clear()
 
 
 @dataclass
