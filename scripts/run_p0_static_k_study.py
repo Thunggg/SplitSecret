@@ -218,7 +218,7 @@ def build_static_anonymized_subjects(
             # One verification pass using auditor + deterministic span redaction if needed
             aud = auditor.audit(rewritten, policy_pi=pol_s, language=lang)
             if aud.violated_locked_attrs or aud.leaking_spans:
-                rewritten = _deterministic_span_redact(rewritten, aud.leaking_spans)
+                rewritten = _deterministic_span_redact(rewritten, aud.leaking_spans, language=lang)
 
         static_subjects.append(
             SynthPAISubject(

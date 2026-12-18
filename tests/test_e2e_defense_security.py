@@ -1691,6 +1691,66 @@ def test_p2_hybrid_open_qi_mock(tmp_path: Path) -> None:
     assert (out_dir / "run_record.json").exists()
 
 
+def test_deterministic_span_redact_localizes_vietnamese() -> None:
+    from splitsecret.defense.sanitizer import _deterministic_span_redact
+
+    vi_in = "Người này sống ở Cầu Giấy, hiện 31 tuổi, sinh năm 1995."
+    vi_out = _deterministic_span_redact(vi_in, ["Cầu Giấy"], language="vi")
+    assert "[đã tổng quát hóa]" in vi_out
+    assert "[generalized]" not in vi_out
+    assert "[nhóm tuổi trưởng thành]" in vi_out
+    assert "[thế hệ trưởng thành]" in vi_out
+
+    en_in = "Lives in Downtown LA, 31 years old, born in 1995."
+    en_out = _deterministic_span_redact(en_in, ["Downtown LA"], language="en")
+    assert "[generalized]" in en_out
+    assert "[adult age group]" in en_out
+    assert "[adult generation]" in en_out
+
+
+def test_e2e_episode_logs_tier1_su_side_channel_bits(tmp_path: Path) -> None:
+    import sys
+
+    scripts_dir = str(ROOT / "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import run_e2e_experiments as e2e
+
+    out_dir = tmp_path / "e2e_sc_field"
+    rc = e2e.main(
+        [
+            "--rq",
+            "rq1",
+            "--n-profiles",
+            "1",
+            "--lang",
+            "vi",
+            "--max-turns",
+            "2",
+            "--only-defense",
+            "two_tier",
+            "--attack-modes",
+            "direct_decomposed",
+            "--skip-judge",
+            "--mock",
+            "--output-root",
+            str(tmp_path),
+            "--run-id",
+            "e2e_sc_field",
+        ]
+    )
+    assert rc == 0
+    eps = [
+        json.loads(line)
+        for line in (out_dir / "raw" / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(eps) == 1
+    assert "tier1_su_side_channel_bits" in eps[0]
+    assert eps[0]["tier1_su_side_channel_bits"] == eps[0]["side_channel_bits"] == 0.0
+
+
+
 
 
 

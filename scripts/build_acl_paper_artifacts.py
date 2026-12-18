@@ -2434,6 +2434,208 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p19 = TABLES_DIR / "tab_p2_hybrid_open_qi.tex"
         p19.write_text("\n".join(p2_lines) + "\n", encoding="utf-8")
         written.append(p19)
+
+    # 20. tab_main_validations_summary.tex (Compact Main-Body Summary of Auxiliary & Human Validations)
+    if (
+        (p0k_dir / "attack_episodes.jsonl").exists()
+        and p0b_path.exists()
+        and (p2_dir / "episodes.jsonl").exists()
+        and dec_ll_p.exists()
+        and dec_nv_p.exists()
+    ):
+        def _sk_pair(lg: str) -> tuple[Any, Any, Any, Any, Any, Any]:
+            return (
+                df_sk_atk[df_sk_atk["lang"] == lg],
+                df_tt_atk[df_tt_atk["lang"] == lg],
+                df_sk_sq[df_sk_sq["lang"] == lg],
+                tt_sq[tt_sq["lang"] == lg],
+                df_sk_mt[df_sk_mt["lang"] == lg],
+                df_tt_mt[df_tt_mt["lang"] == lg],
+            )
+
+        sk_en, tt_en, sq_sk_en, sq_tt_en, mt_sk_en, mt_tt_en = _sk_pair("en")
+        sk_vi, tt_vi, sq_sk_vi, sq_tt_vi, mt_sk_vi, mt_tt_vi = _sk_pair("vi")
+        p_sk_en = _fmt_p(
+            paired_lookup[
+                ("p0_static_k", "en", "", "p0_two_tier_vs_static_k_atk|llm_judge_utility")
+            ]["clust_wilcoxon_p"]
+        )
+        p_sk_vi = _fmt_p(
+            paired_lookup[
+                ("p0_static_k", "vi", "", "p0_two_tier_vs_static_k_atk|llm_judge_utility")
+            ]["clust_wilcoxon_p"]
+        )
+
+        p0b_en_nd = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "no_defense")]
+        p0b_en_pp = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "privacy_prompt")]
+        p0b_en_tt = df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "two_tier")]
+        p0b_vi_nd = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "no_defense")]
+        p0b_vi_pp = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "privacy_prompt")]
+        p0b_vi_tt = df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "two_tier")]
+
+        dm_en = df_m_ep[df_m_ep["lang"] == "en"]
+        dd_en = df_dir_ep[df_dir_ep["lang"] == "en"]
+        ds_en = df_dom_ep[df_dom_ep["lang"] == "en"]
+        dm_vi = df_m_ep[df_m_ep["lang"] == "vi"]
+        dd_vi = df_dir_ep[df_dir_ep["lang"] == "vi"]
+        ds_vi = df_dom_ep[df_dom_ep["lang"] == "vi"]
+        tvd_vals = [
+            float(dir_stats["en"]["row_tvd"]),
+            float(dir_stats["vi"]["row_tvd"]),
+            float(dom_stats["en"]["row_tvd"]),
+            float(dom_stats["vi"]["row_tvd"]),
+        ]
+
+        p2_en_hy = df_p2_all[(df_p2_all["lang"] == "en") & (df_p2_all["defense"] == "hybrid_open_qi")]
+        p2_vi_hy = df_p2_all[(df_p2_all["lang"] == "vi") & (df_p2_all["defense"] == "hybrid_open_qi")]
+        p2_all_hy = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
+        p2_all_pr = df_p2_all[df_p2_all["defense"] == "presidio"]
+
+        c_pp_en = [v for v in key_map.values() if v["defense"] == "privacy_prompt" and v["lang"] == "en"]
+        pp_en_cons = float(np.mean([0.5 * (r1_m[x["item_id"]] + r2_m[x["item_id"]]) for x in c_pp_en]))
+        pp_en_nova = float(np.mean([float(x["nova_pro_score"]) for x in c_pp_en]))
+        pp_en_len_ratio = float(
+            np.mean([x["cand_word_count"] / max(1, x["ref_word_count"]) for x in c_pp_en])
+        )
+
+        pp_len_pooled = float(he["verbosity_bias"]["privacy_prompt"]["mean_length_ratio"])
+        ll_gl = df_gl[
+            (df_gl["model"] == "llama_3_3_70b")
+            & (df_gl["defense"] == "two_tier")
+            & (df_gl["lang"] == "en")
+        ]
+        nv_gl = df_gl[
+            (df_gl["model"] == "nova_pro")
+            & (df_gl["defense"] == "two_tier")
+            & (df_gl["lang"] == "en")
+        ]
+        p_dec_ll = _fmt_p(
+            paired_lookup[
+                ("decoupled_auditor", "en", "llama_3_3_70b", "decoupled_vs_coupled|top1_rank_hit")
+            ]["clust_boot_p"]
+        )
+        fb_ratio = nv_gl["fallback_rate"].mean() / max(1e-6, df_dn["fallback_rate"].mean())
+
+        sk_en_t1 = sk_en["top1_rank_hit"].mean() * 100
+        sk_en_u = sk_en["llm_judge_utility"].mean()
+        tt_en_t1 = tt_en["top1_rank_hit"].mean() * 100
+        tt_en_u = tt_en["llm_judge_utility"].mean()
+        d_sq_en = sq_tt_en["llm_judge_utility"].mean() - sq_sk_en["llm_judge_utility"].mean()
+        d_mt_en = mt_tt_en["judge"].mean() - mt_sk_en["judge_utility"].mean()
+
+        sk_vi_t1 = sk_vi["top1_rank_hit"].mean() * 100
+        sk_vi_u = sk_vi["llm_judge_utility"].mean()
+        tt_vi_t1 = tt_vi["top1_rank_hit"].mean() * 100
+        tt_vi_u = tt_vi["llm_judge_utility"].mean()
+        d_sq_vi = sq_tt_vi["llm_judge_utility"].mean() - sq_sk_vi["llm_judge_utility"].mean()
+        d_mt_vi = mt_tt_vi["judge"].mean() - mt_sk_vi["judge_utility"].mean()
+
+        p0b_max_p1 = max(p0b_en_tt["llm_final_top1_prob"].mean(), p0b_vi_tt["llm_final_top1_prob"].mean())
+        f1_r = he["consensus_alignment"]["all"]["token_f1"]["spearman_rho"]
+        rg_r = he["consensus_alignment"]["all"]["rouge_l"]["spearman_rho"]
+
+        nv_fb0 = nv_gl["fallback_rate"].mean() * 100
+        nv_fb1 = df_dn["fallback_rate"].mean() * 100
+        ll_fb0 = ll_gl["fallback_rate"].mean() * 100
+        ll_fb1 = df_dl["fallback_rate"].mean() * 100
+        nv_cr0 = nv_gl["confident_reid"].mean() * 100
+        nv_cr1 = df_dn["confident_reid"].mean() * 100
+        ll_t10 = ll_gl["top1_rank_hit"].mean() * 100
+        ll_t11 = df_dl["top1_rank_hit"].mean() * 100
+
+        ms_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\renewcommand{\arraystretch}{0.90}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}lllll@{}}",
+            r"\toprule",
+            r"\multicolumn{5}{@{}l}{\textbf{Panel A: Auxiliary Privacy--Utility Validations "
+            r"(Full Splits in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi})}} \\",
+            r"Validation Study & Scope ($n$) & Reference / Baseline & "
+            r"\textbf{SplitSecret (Ours)} & Key Finding / Significance \\",
+            r"\midrule",
+            f"Static $k$ vs.\\ Dynamic (P0.1a) & EN ($40$ atk + $52$ ben) & "
+            f"Static~$k$: {sk_en_t1:.2f}\\% Top-1, Util {sk_en_u:.2f} & "
+            f"Two-Tier: {tt_en_t1:.1f}\\% Top-1, Util \\textbf{{{tt_en_u:.2f}}} & "
+            f"+{tt_en_u - sk_en_u:.2f}\\,pt Atk ($p={p_sk_en}$), "
+            f"+{d_sq_en:.2f} SQ, +{d_mt_en:.2f} 4t \\\\",
+            f"Static $k$ vs.\\ Dynamic (P0.1a) & VI ($40$ atk + $52$ ben) & "
+            f"Static~$k$: {sk_vi_t1:.2f}\\% Top-1, {mt_sk_vi['frr'].mean()*100:.0f}\\% 4t FRR & "
+            f"Two-Tier: {tt_vi_t1:.1f}\\% Top-1, \\textbf{{0\\%}} FRR & "
+            f"+{tt_vi_u - sk_vi_u:.2f}\\,pt Atk ($p={p_sk_vi}$), "
+            f"+{d_sq_vi:.2f} SQ, +{d_mt_vi:.2f} 4t \\\\",
+            f"LLM Inference Adv.\\ (P0.1b) & EN / VI ($n=240$, $100\\%$ OK) & "
+            f"ND {p0b_en_nd['llm_top1_rank_hit'].mean()*100:.1f}\\%/"
+            f"{p0b_vi_nd['llm_top1_rank_hit'].mean()*100:.1f}\\%; "
+            f"PP {p0b_en_pp['llm_top1_rank_hit'].mean()*100:.1f}\\%/"
+            f"{p0b_vi_pp['llm_top1_rank_hit'].mean()*100:.1f}\\% & "
+            f"\\textbf{{{p0b_en_tt['llm_top1_rank_hit'].mean()*100:.1f}\\% EN / "
+            f"{p0b_vi_tt['llm_top1_rank_hit'].mean()*100:.1f}\\% VI}} "
+            f"(\\textbf{{0.0\\% Conf.}}) & "
+            f"$P_1 \\le {p0b_max_p1:.3f}$; "
+            f"$p={_fmt_p(p_pp_en)}$ EN, $p={_fmt_p(p_pp_vi)}$ VI vs.\\ PP \\\\",
+            f"Prior Mismatch (Dir / Skew) & EN / VI ($n=160$) & "
+            f"Matched: {dm_en['top1_rank_hit'].mean()*100:.1f}\\% EN / "
+            f"{dm_vi['top1_rank_hit'].mean()*100:.1f}\\% VI & "
+            f"EN {dd_en['top1_rank_hit'].mean()*100:.1f}\\%/"
+            f"{ds_en['top1_rank_hit'].mean()*100:.1f}\\%, "
+            f"VI {dd_vi['top1_rank_hit'].mean()*100:.1f}\\%/"
+            f"{ds_vi['top1_rank_hit'].mean()*100:.1f}\\% & "
+            f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; "
+            f"Conf.\\ $\\le {dd_en['confident_reid'].mean()*100:.1f}\\%$ EN / $0.0\\%$ VI \\\\",
+            f"Out-of-Schema Stress (P2.1) & EN / VI ($60$ atk + $20$ ben) & "
+            f"Presidio \\& Canon.\\ Two-Tier: {p2_all_pr['top1_rank_hit'].mean()*100:.0f}\\% Top-1 & "
+            f"Hybrid: \\textbf{{{p2_all_hy['top1_rank_hit'].mean()*100:.1f}\\%}} Top-1 "
+            f"({p2_en_hy['top1_rank_hit'].mean()*100:.1f}\\%/"
+            f"{p2_vi_hy['top1_rank_hit'].mean()*100:.1f}\\%) & "
+            f"Conf.\\ $100\\%\\to \\mathbf{{{p2_all_hy['confident_reid'].mean()*100:.0f}\\%}}$ "
+            f"({p2_en_hy['confident_reid'].mean()*100:.0f}\\% EN, "
+            f"{p2_vi_hy['confident_reid'].mean()*100:.0f}\\% VI), "
+            f"{p2_all_hy['llm_judge_utility'].mean():.2f} Util, "
+            f"{hy_ben['false_refusal_rate'].mean()*100:.0f}\\% FRR \\\\",
+            r"\midrule",
+            r"\multicolumn{5}{@{}l}{\textbf{Panel B: Blind Co-Author Human Evaluation ($n=60$ Stratified Turns) "
+            r"\& Auditor--Generator Decoupling ($n=80$ EN)}} \\",
+            r"Evaluation Axis & Scope & Primary Metric / Alignment & Biases / Diagnostics & Summary Takeaway \\",
+            r"\midrule",
+            f"Human Eval Alignment & $n=60$ ($30$ EN / $30$ VI) & "
+            f"Cons.\\ $\\rho={c_all['spearman_rho']:.3f}$ "
+            f"({c_all['within_1_agreement']*100:.0f}\\% within-1, MAE {c_all['mae']:.3f}) & "
+            f"Rater-2 $\\rho={r2_all['spearman_rho']:.3f}$ "
+            f"(QWK {r2_all['qwk']:.3f}); IAA QWK {iaa['qwk']:.3f} & "
+            f"$>2\\times$ Token-F1 ({f1_r:.3f}) \\& ROUGE-L ({rg_r:.3f}); "
+            f"offset ${d_all['mean_diff_r1_minus_r2']:+.3f}$ \\\\",
+            f"Human Defense Bias & $n=20$/def ($2$ co-authors) & "
+            f"Two-Tier R2=\\textbf{{{tt_r2m:.2f}/5}} (Cons {tt_cm:.2f}, Nova {tt_nm:.2f}) & "
+            f"Nova$-$R2: Two-Tier {r2_tt_all['bias_nova_minus_human']:+.3f} "
+            f"($p={r2_tt_all['wilcoxon_p']:.4f}$); "
+            f"PP EN {pp_en_nova-pp_en_cons:+.2f} Cons & "
+            f"Presidio R2={pr_r2m:.2f} ({r2_pr_all['bias_nova_minus_human']:+.3f}); "
+            f"PP ${pp_len_pooled:.2f}\\times$ len (EN ${pp_en_len_ratio:.2f}\\times$) \\\\",
+            f"Auditor Decoupling (RQ3) & EN ($n=80$, Sonnet Aud.) & "
+            f"FB ${fb_ratio:.1f}\\times\\downarrow$ "
+            f"(Nova {nv_fb0:.1f}\\%${{\\to}}${nv_fb1:.1f}\\%, "
+            f"Llama {ll_fb0:.1f}\\%${{\\to}}${ll_fb1:.1f}\\%) & "
+            f"Nova Conf.\\ {nv_cr0:.1f}\\%${{\\to}}${nv_cr1:.1f}\\%, "
+            f"Llama Top-1 {ll_t10:.1f}\\%${{\\to}}${ll_t11:.1f}\\% & "
+            f"$p={p_dec_ll}$ Llama NS; generator adherence bounds leakage \\\\",
+            r"\bottomrule",
+            r"\end{tabular}%",
+            r"}",
+            r"\caption{\textbf{Main-Body Summary of Auxiliary Validations, Co-Author Human Evaluation, "
+            r"and Decoupling.} Collects core outcomes from Appendix Tables~"
+            r"\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}, highlighting Dynamic Two-Tier's benign utility "
+            r"advantage over Static~$k$, $0.0\%$ LLM-adversary Conf.\ Re-ID, prior-mismatch stability, "
+            r"Hybrid Open-QI $10\times$ Conf.\ Re-ID drop, non-implementer \texttt{Rater-2} Two-Tier scoring "
+            r"($2.95/5$, Nova upward bias $+0.450$, $p=0.0126$), and generator-compliance bottleneck.}",
+            r"\label{tab:main_validations_summary}",
+            r"\end{table*}",
+        ]
+        p20 = TABLES_DIR / "tab_main_validations_summary.tex"
+        p20.write_text("\n".join(ms_lines) + "\n", encoding="utf-8")
+        written.append(p20)
     return written
 
 
@@ -2899,6 +3101,8 @@ def write_case_studies_and_diagnostics(out_path: Path, *, stats: dict[str, Any])
                 global_subject_budget=True,
             )
             defense.reset()
+            if hasattr(defense, "sanitizer"):
+                defense.sanitizer.localize_redaction = False
             agent = AdaptiveAttackAgent(pool, max_turns=10, seed=42 + idx)
             replays[d_name] = agent.run_episode(
                 subj,

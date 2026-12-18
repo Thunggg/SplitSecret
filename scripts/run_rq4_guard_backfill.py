@@ -381,6 +381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "tied_top_count": ep_res.tied_top_count,
                 "queries_to_success": ep_res.queries_to_success,
                 "final_top1_prob": round(ep_res.final_top1_prob, 6),
+                "tier1_su_side_channel_bits": ep_res.side_channel_bits,
                 "side_channel_bits": ep_res.side_channel_bits,
                 "total_latency_ms": ep_res.total_latency_ms,
                 "avg_rewrites": round(avg_rw, 4),

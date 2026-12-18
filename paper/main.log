@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  18 DEC 2026 14:51
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  18 DEC 2026 15:11
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1328,37 +1328,10 @@ Underfull \hbox (badness 3657) in paragraph at lines 15--16
  []
 
 
-Underfull \hbox (badness 4341) in paragraph at lines 16--17
-[]\T1/ptm/b/n/10.95 (+20) Cross-Model, Sybil & Stress Ro-bust-
- []
-
-
-Underfull \hbox (badness 1231) in paragraph at lines 16--17
-\OMS/cmsy/m/n/10.95 f\OT1/cmr/m/n/10.95 3\OML/cmm/m/it/10.95 ; \OT1/cmr/m/n/10.
-95 5\OML/cmm/m/it/10.95 ; \OT1/cmr/m/n/10.95 10\OMS/cmsy/m/n/10.95 g$\T1/ptm/m/
-n/10.95 (+20) , Global Bud-get-ing curbs Sybil
- []
-
-
-Underfull \hbox (badness 3724) in paragraph at lines 16--17
-\T1/ptm/m/n/10.95 (+20) col-lu-sion ($\OMS/cmsy/m/n/10.95 ^^@\OT1/cmr/m/n/10.95
- 34\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 3%$ \T1/ptm/m/n/10.95 (+20) EN, $\OM
-L/cmm/m/it/10.95 p \OT1/cmr/m/n/10.95 = 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.9
-5 0094$\T1/ptm/m/n/10.95 (+20) ;
- []
-
-
-Underfull \hbox (badness 4291) in paragraph at lines 16--17
-\OMS/cmsy/m/n/10.95 ^^@\OT1/cmr/m/n/10.95 85\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/1
-0.95 5%$ \T1/ptm/m/n/10.95 (+20) VI, $\OML/cmm/m/it/10.95 p \OT1/cmr/m/n/10.95 
-= 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 0001$\T1/ptm/m/n/10.95 (+20) ) and D
-oS
- []
-
-
-Underfull \hbox (badness 2443) in paragraph at lines 16--17
-\T1/ptm/m/n/10.95 (+20) cuts \T1/zi4/m/n/10.95 auditor_evading \T1/ptm/m/n/10.9
-5 (+20) Conf. Re-ID $\OT1/cmr/m/n/10.95 3\OMS/cmsy/m/n/10.95 ^^B$
+Underfull \hbox (badness 1406) in paragraph at lines 16--17
+\T1/ptm/b/n/10.95 (+20) (RQ3--RQ4): \T1/ptm/m/n/10.95 (+20) Across four LLMs ($
+\OT1/cmr/m/n/10.95 13\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 6$\T1/ptm/m/n/10.9
+5 (+20) --
  []
 
 ) (sections/related_work.tex) (sections/threat_model.tex [2]
@@ -1378,6 +1351,44 @@ te
 Underfull \hbox (badness 2035) in paragraph at lines 12--13
 \T1/ptm/m/n/10.95 (+20) ter-nat-ing dis-tinct user ac-counts (\T1/zi4/m/n/10.95
  acct_0\T1/ptm/m/n/10.95 (+20) ,
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--14
+[]\T1/zi4/m/n/10.95 side_channel_prober\T1/ptm/m/n/10.95 (+20) : struc-tured
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--14
+\T1/ptm/m/n/10.95 (+20) prompts prob-ing age/region speci-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--14
+\T1/ptm/m/n/10.95 (+20) ficity and re-fusal bound-aries ($\OT1/cmr/m/n/10.95 20
+0$
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--14
+\T1/ptm/m/n/10.95 (+20) RQ2 episodes, Ap-pendix Ta-ble [][]7[][];
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 13--14
+\T1/ptm/m/n/10.95 (+20) logged \T1/zi4/m/n/10.95 tier1_su_side_channel_bits
+ []
+
+
+Underfull \hbox (badness 4846) in paragraph at lines 13--14
+\T1/ptm/m/n/10.95 (+20) Tier-1 \T1/zi4/m/n/10.95 withhold \T1/ptm/m/n/10.95 (+2
+0) de-ci-sions, which leak
+ []
+
+
+Underfull \hbox (badness 2005) in paragraph at lines 13--14
+\OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 000$\T1/ptm/m/n/10.
+95 (+20) bits by sim-u-lata-bil-ity, while cross-
  []
 
 ) (sections/method.tex (figures/fig_overview.tex) (figures/fig_pipeline.tex)
@@ -1473,124 +1484,190 @@ Underfull \hbox (badness 1888) in paragraph at lines 36--38
 .95 (+20) de-feats multi-account
  []
 
+[4]
 Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on in
 put line 43.
-) (sections/experiments.tex [4]
+LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
+(Font)              scaled to size 10.95pt on input line 62.
+) (sections/experiments.tex
+Underfull \hbox (badness 1072) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) clues (e.g., named open-source projects, rare
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) med-i-cal con-di-tions, awards, or or-ga-ni-za-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) tions), \T1/zi4/m/n/10.95 HybridOpenQIDefense \T1/ptm/m
+/n/10.95 (+20) ap-pends an
+ []
+
+
+Underfull \hbox (badness 1490) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) open-vocabulary post-sanitization pass to any
+ []
+
+
+Underfull \hbox (badness 3989) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) non-withheld, non-fallback \T1/zi4/m/n/10.95 Two-Tier \
+T1/ptm/m/n/10.95 (+20) out-put:
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) (\T1/zi4/m/n/10.95 has_unique_identifier\T1/ptm/m/n/10.
+95 (+20) , \T1/zi4/m/n/10.95 rewritten_text\T1/ptm/m/n/10.95 (+20) ;
+ []
+
+
+Underfull \hbox (badness 3009) in paragraph at lines 62--1
+\OT1/cmr/m/n/10.95 360$\T1/ptm/m/n/10.95 (+20) -token cap) that gen-er-al-izes 
+only out-of-
+ []
+
+
+Underfull \hbox (badness 2529) in paragraph at lines 62--1
+\T1/ptm/m/n/10.95 (+20) sub-jects $\OML/cmm/m/it/10.95 S[]$\T1/ptm/m/n/10.95 (+
+20) , Tier 1 takes the el-e-men-t-wise
+ []
+
+
 Underfull \hbox (badness 2035) in paragraph at lines 13--14
 \T1/ptm/m/n/10.95 (+20) nia 2024 ($\OT1/cmr/m/n/10.95 26[]253$ \T1/ptm/m/n/10.9
 5 (+20) weighted rows across $\OT1/cmr/m/n/10.95 281$
  []
 
-(generated/tables/tab_design_matrix.tex)
-Underfull \hbox (badness 1442) in paragraph at lines 18--19
-\T1/ptm/m/n/10.95 (+20) els (\T1/zi4/m/n/10.95 Claude Sonnet 4.6\T1/ptm/m/n/10.
-95 (+20) , \T1/zi4/m/n/10.95 DeepSeek V3.2\T1/ptm/m/n/10.95 (+20) ,
+
+Underfull \hbox (badness 8038) in paragraph at lines 16--17
+ []\T1/ptm/b/n/10.95 (+20) Real mod-els, ex-e-cu-tion ac-count-ing, and
  []
 
-(generated/tables/tab_rq1_main.tex) (generated/tables/tab_rq2_ablation.tex)
-Underfull \hbox (badness 10000) in paragraph at lines 30--31
+
+Underfull \hbox (badness 3291) in paragraph at lines 16--17
+\T1/ptm/b/n/10.95 (+20) statis-tics.[] \T1/ptm/m/n/10.95 (+20) Ap-pendix Ta-ble
+ [][]5[][] de-tails all $\OT1/cmr/m/n/10.95 11$
+ []
+
+
+Underfull \hbox (badness 2065) in paragraph at lines 16--17
+\T1/ptm/m/n/10.95 (+20) splits to-tal-ing $\OT1/cmr/m/n/10.95 2[]759$ \T1/ptm/m
+/n/10.95 (+20) unique un-cached ex-e-cu-
+ []
+
+
+Underfull \hbox (badness 1466) in paragraph at lines 16--17
+\T1/ptm/m/n/10.95 (+20) tions ($\OT1/cmr/m/n/10.95 2[]579$ \T1/ptm/m/n/10.95 (+
+20) Bedrock API calls + $\OT1/cmr/m/n/10.95 180$ \T1/ptm/m/n/10.95 (+20) GPU
+ []
+
+
+Underfull \hbox (badness 1412) in paragraph at lines 16--17
+\T1/ptm/m/n/10.95 (+20) turns by cross-family \T1/zi4/m/n/10.95 Nova Pro \T1/pt
+m/m/n/10.95 (+20) (or \T1/zi4/m/n/10.95 Claude
+ []
+
+(generated/tables/tab_rq1_main.tex) [5] (generated/tables/tab_rq2_ablation.tex)
+
+Underfull \hbox (badness 10000) in paragraph at lines 28--29
 \T1/ptm/m/n/10.95 (+20) Three-mode RQ2 ab-la-tions ($\OT1/cmr/m/n/10.95 600$ \T
 1/ptm/m/n/10.95 (+20) un-cached
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 30--31
+Underfull \hbox (badness 10000) in paragraph at lines 28--29
 \T1/ptm/m/n/10.95 (+20) cut-ting \T1/zi4/m/n/10.95 side_channel_prober \T1/ptm/
 m/n/10.95 (+20) Top-1 from
  []
 
-LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
-(Font)              scaled to size 10.95pt on input line 32.
 
-Underfull \hbox (badness 3724) in paragraph at lines 33--34
+Underfull \hbox (badness 3724) in paragraph at lines 31--32
 []\T1/zi4/b/n/10.95 Tier 2 Only\T1/ptm/b/n/10.95 (+20) ---EN under-trigger vs.
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 33--34
+Underfull \hbox (badness 10000) in paragraph at lines 31--32
 \T1/ptm/b/n/10.95 (+20) VI thrash-ing: \T1/ptm/m/n/10.95 (+20) With-out \T1/zi4
 /m/n/10.95 policy_pi\T1/ptm/m/n/10.95 (+20) ,
  []
 
 
-Underfull \hbox (badness 1533) in paragraph at lines 33--34
+Underfull \hbox (badness 1533) in paragraph at lines 31--32
 \T1/zi4/m/n/10.95 IterativeSanitizer \T1/ptm/m/n/10.95 (+20) trig-gers only whe
 n
  []
 
 
-Underfull \hbox (badness 2189) in paragraph at lines 33--34
+Underfull \hbox (badness 2189) in paragraph at lines 31--32
 \OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 19$ \T1/ptm/m/n/10.
 95 (+20) rewrites/turn and leaks $\OT1/cmr/m/n/10.95 87\OML/cmm/m/it/10.95 :\OT
 1/cmr/m/n/10.95 4%$\T1/ptm/m/n/10.95 (+20) ; on
  []
 
-[5] (generated/tables/tab_rq3_cross_model.tex)
-<generated/figures/fig_rq3_sybil_collusion.pdf, id=309, 612.95007pt x 218.17279
+(generated/tables/tab_rq3_cross_model.tex)
+<generated/figures/fig_rq3_sybil_collusion.pdf, id=307, 612.95007pt x 218.17279
 pt>
 File: generated/figures/fig_rq3_sybil_collusion.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq3_sybil_collusion.pdf>
 Package pdftex.def Info: generated/figures/fig_rq3_sybil_collusion.pdf  used on
- input line 42.
-(pdftex.def)             Requested size: 314.11954pt x 111.80927pt.
+ input line 40.
+(pdftex.def)             Requested size: 291.35594pt x 103.70638pt.
 LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
-(Font)              scaled to size 10.0pt on input line 43.
+(Font)              scaled to size 10.0pt on input line 41.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 49.
+(hyperref)                removing `math shift' on input line 47.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `subscript' on input line 49.
+(hyperref)                removing `subscript' on input line 47.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\min' on input line 49.
+(hyperref)                removing `\min' on input line 47.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 49.
+(hyperref)                removing `math shift' on input line 47.
 
-<generated/figures/fig_rq4_kmin_tradeoff.pdf, id=315, 612.70544pt x 255.69528pt
->
-File: generated/figures/fig_rq4_kmin_tradeoff.pdf Graphic file (type pdf)
-<use generated/figures/fig_rq4_kmin_tradeoff.pdf>
-Package pdftex.def Info: generated/figures/fig_rq4_kmin_tradeoff.pdf  used on i
-nput line 53.
-(pdftex.def)             Requested size: 314.11954pt x 131.08954pt.
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 60.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 60.
-
-) (sections/discussion.tex
-Underfull \hbox (badness 1173) in paragraph at lines 63--1
-\OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 037$\T1/ptm/m/n/10.
-95 (+20) ) de-spite $\OT1/cmr/m/n/10.95 52\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.
-95 5%$ \T1/ptm/m/n/10.95 (+20) EN Dirich-let $\OML/cmm/m/it/10.95 k[]$ \T1/ptm/
-m/n/10.95 (+20) over-
- []
-
-[6]
+[6] (generated/tables/tab_main_validations_summary.tex)
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
-
+)
+(sections/discussion.tex
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
  [7])
-(sections/conclusion.tex) [8 <./generated/figures/fig_rq3_sybil_collusion.pdf> 
-<./generated/figures/fig_rq4_kmin_tradeoff.pdf>] (sections/limitations.tex)
-(sections/ethics.tex
+Underfull \hbox (badness 3690) in paragraph at lines 11--40
+\T1/ptm/m/n/10.95 (+20) in-ter-sec-tion) and bounds cross-user DoS to
+ []
+
+(sections/conclusion.tex)
+Underfull \hbox (badness 3861) in paragraph at lines 4--42
+\T1/ptm/m/n/10.95 (+20) We in-tro-duced Split-Se-cret, a Two-Tier pre-
+ []
+
+
+Underfull \hbox (badness 2165) in paragraph at lines 4--42
+\T1/ptm/m/n/10.95 (+20) in bilin-gual pro-file QA. Pair-ing Kish coars-
+ []
+
+
+Underfull \hbox (badness 1490) in paragraph at lines 4--42
+\T1/ptm/m/n/10.95 (+20) ledger and bounded san-i-tizer (Tier 2), Split-
+ []
+
+[8 <./generated/figures/fig_rq3_sybil_collusion.pdf>] (sections/limitations.tex
+) (sections/ethics.tex
 Underfull \hbox (badness 1565) in paragraph at lines 7--1
 \T1/ptm/b/n/10.95 (+20) Budget DoS, and hu-man eval.[] \T1/ptm/m/n/10.95 (+20) 
 Single-user
@@ -1628,12 +1705,12 @@ Underfull \hbox (badness 1082) in paragraph at lines 12--16
 \T1/ptm/m/n/10 (+20) con-tex-tual in-tegrity eval-u-a-tion for LLM agents[][].
  []
 
-
+[9]
 Underfull \hbox (badness 1783) in paragraph at lines 26--30
 []\T1/ptm/m/n/10 (+20) Tatsuki Koga, Rui-han Wu, Zhiyuan Zhang, and
  []
 
-[9]
+
 Underfull \hbox (badness 3271) in paragraph at lines 41--49
 [][]\T1/ptm/m/n/10 (+20) Retrieval-augmented gen-er-a-tion for knowledge-
  []
@@ -1771,17 +1848,17 @@ Underfull \hbox (badness 4660) in paragraph at lines 16--22
  []
 
 ) (appendix/extra_results.tex
-Underfull \hbox (badness 1024) in paragraph at lines 5--6
-\T1/ptm/m/n/10.95 (+20) Tables [][]5[][]--[][]9[][] and [][]6[][] re-port (a) t
-he attack-mode
+Underfull \hbox (badness 1661) in paragraph at lines 5--6
+\T1/ptm/m/n/10.95 (+20) unique un-cached API/GPU ex-e-cu-tions across
  []
 
 [11
 
-] (generated/tables/tab_rq1_pp_breakdown.tex)
-(generated/tables/tab_rq2_modes.tex
+] (generated/tables/tab_design_matrix.tex)
+(generated/tables/tab_rq1_pp_breakdown.tex) (generated/tables/tab_rq2_modes.tex
+
 Underfull \hbox (badness 1014) in paragraph at lines 41--41
-[]\T1/ptm/m/n/10 (+20) Table 6: |\T1/ptm/b/n/10 (+20) RQ2 Attack-Mode Break-dow
+[]\T1/ptm/m/n/10 (+20) Table 7: |\T1/ptm/b/n/10 (+20) RQ2 Attack-Mode Break-dow
 n In-clud-ing \T1/zi4/b/n/10 side_channel_prober \T1/ptm/b/n/10 (+20) ($\OML/cm
 m/m/it/10 n \OT1/cmr/m/n/10 = 25$\T1/ptm/b/n/10 (+20) /cell, 100% un-
  []
@@ -1791,23 +1868,30 @@ m/m/it/10 n \OT1/cmr/m/n/10 = 25$\T1/ptm/b/n/10 (+20) /cell, 100% un-
 (generated/tables/tab_human_eval.tex)
 (generated/tables/tab_rq3_sybil_ablation.tex)
 (generated/tables/tab_rq4_tradeoff.tex)
-<generated/figures/fig_rq1_main_comparison.pdf, id=636, 465.50575pt x 287.94778
+<generated/figures/fig_rq1_main_comparison.pdf, id=546, 465.50575pt x 287.94778
 pt>
 File: generated/figures/fig_rq1_main_comparison.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq1_main_comparison.pdf>
 Package pdftex.def Info: generated/figures/fig_rq1_main_comparison.pdf  used on
- input line 21.
+ input line 23.
 (pdftex.def)             Requested size: 391.51021pt x 242.17764pt.
-<generated/figures/fig_rq2_ablation_cost.pdf, id=637, 540.41914pt x 291.38632pt
+<generated/figures/fig_rq2_ablation_cost.pdf, id=547, 540.41914pt x 291.38632pt
 >
 File: generated/figures/fig_rq2_ablation_cost.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq2_ablation_cost.pdf>
 Package pdftex.def Info: generated/figures/fig_rq2_ablation_cost.pdf  used on i
-nput line 28.
+nput line 30.
 (pdftex.def)             Requested size: 418.82375pt x 225.8265pt.
+<generated/figures/fig_rq4_kmin_tradeoff.pdf, id=548, 612.70544pt x 255.69528pt
+>
+File: generated/figures/fig_rq4_kmin_tradeoff.pdf Graphic file (type pdf)
+<use generated/figures/fig_rq4_kmin_tradeoff.pdf>
+Package pdftex.def Info: generated/figures/fig_rq4_kmin_tradeoff.pdf  used on i
+nput line 37.
+(pdftex.def)             Requested size: 355.08984pt x 148.1902pt.
 
 (generated/tables/tab_decoupled_auditor.tex)
-Underfull \hbox (badness 1831) in paragraph at lines 71--72
+Underfull \hbox (badness 1831) in paragraph at lines 80--81
 \OT1/cmr/m/n/10.95 16\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 2$\T1/ptm/m/n/10.9
 5 (+20) , scor-ing $\OT1/cmr/m/n/10.95 5\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95
  0\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 5$ \T1/ptm/m/n/10.95 (+20) on com-mon
@@ -1815,8 +1899,8 @@ Underfull \hbox (badness 1831) in paragraph at lines 71--72
  []
 
 (generated/tables/tab_benign_qi_probe.tex)
-Underfull \hbox (badness 1158) in paragraph at lines 76--77
-\T1/ptm/m/n/10.95 (+20) Table [][]15[][] re-ports two de-ploy-ment stress tests
+Underfull \hbox (badness 1158) in paragraph at lines 85--86
+\T1/ptm/m/n/10.95 (+20) Table [][]16[][] re-ports two de-ploy-ment stress tests
 
  []
 
@@ -1825,116 +1909,298 @@ LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
 (Font)              scaled to size 9.0pt on input line 42.
 )
 (generated/tables/tab_p1_side_channel.tex)
-Underfull \hbox (badness 10000) in paragraph at lines 86--87
+Underfull \hbox (badness 10000) in paragraph at lines 95--96
 \T1/ptm/m/n/10.95 (+20) Below we ex-cerpt side-by-side tran-scripts
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 86--87
+Underfull \hbox (badness 10000) in paragraph at lines 95--96
 \T1/ptm/m/n/10.95 (+20) re-played of-fline from RQ2 cache un-der
  []
 
 
-Underfull \hbox (badness 4353) in paragraph at lines 86--87
+Underfull \hbox (badness 4353) in paragraph at lines 95--96
 \T1/zi4/m/n/10.95 direct_decomposed \T1/ptm/m/n/10.95 (+20) (\T1/zi4/m/n/10.95 
 Claude Sonnet 4.6\T1/ptm/m/n/10.95 (+20) ,
  []
 
 
-Underfull \hbox (badness 7308) in paragraph at lines 89--90
+Underfull \hbox (badness 7308) in paragraph at lines 98--99
  []\T1/ptm/b/n/10.95 (+20) English Case Study (\T1/zi4/b/n/10.95 Subject_EN_A\T
 1/ptm/b/n/10.95 (+20) ):[] \T1/ptm/m/n/10.95 (+20) Un-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 89--90
+Underfull \hbox (badness 10000) in paragraph at lines 98--99
 \T1/ptm/m/n/10.95 (+20) der \T1/zi4/m/n/10.95 No Defense \T1/ptm/m/n/10.95 (+20
 ) (and iden-ti-cal to real
  []
 
 [12]
-LaTeX Font Info:    Trying to load font information for T5+ptm on input line 10
-4.
+LaTeX Font Info:    Trying to load font information for T5+ptm on input line 11
+3.
  (C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5ptm.fd
 File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
 )
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/ptm/m/n/10.95'. Switching off
-(microtype)                protrusion for this font on input line 104.
+(microtype)                protrusion for this font on input line 113.
 
-[13{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}]
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/ptm/m/it/10.95'. Switching off
-(microtype)                protrusion for this font on input line 110.
+(microtype)                protrusion for this font on input line 119.
 
 
-Underfull \hbox (badness 2443) in paragraph at lines 112--113
+Underfull \hbox (badness 2443) in paragraph at lines 121--122
 \T1/ptm/m/n/10.95 (+20) (\T5/ptm/m/it/10.95 (+20) ``Düa tr¶n thæng tin ^^_÷ñc c
 ung c§p,''
  []
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 115.
+(hyperref)                removing `math shift' on input line 124.
 
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 115.
+(hyperref)                removing `math shift' on input line 124.
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [13{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}]
 
 (generated/tables/tab_p0_static_k.tex)
-(generated/tables/tab_p0_llm_adversary.tex) [14]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+(generated/tables/tab_p0_llm_adversary.tex)
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [14]
 (generated/tables/tab_p2_hybrid_open_qi.tex)) [15
 
 ] [16 <./generated/figures/fig_rq1_main_comparison.pdf>] [17 <./generated/figur
-es/fig_rq2_ablation_cost.pdf>] [18] [19] [20] (main.aux)
+es/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_rq4_kmin_tradeoff.pdf>] 
+[18] [19] [20] (main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: D9EBDBA37536C02B5673F2A9423EE9C1;7617.
+(rerunfilecheck)             Checksum: CA6F047C300D472501026A0D72B80D50;7532.
  ) 
 Here is how much of TeX's memory you used:
- 38566 strings out of 467871
- 869930 string characters out of 5418860
- 1536654 words of memory out of 5000000
- 66074 multiletter control sequences out of 15000+600000
- 724922 words of font info for 449 fonts, out of 8000000 for 9000
+ 38571 strings out of 467871
+ 870390 string characters out of 5418860
+ 1550533 words of memory out of 5000000
+ 66080 multiletter control sequences out of 15000+600000
+ 724671 words of font info for 445 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,12n,94p,2834b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,12n,94p,2332b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
 nconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiK
 TeX/fonts/type1/public/amsfonts/cm/cmbx10.pfb><C:/Users/ASUS/AppData/Local/Prog
-rams/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/ASUS/AppData/Lo
-cal/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/ASUS/Ap
-pData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi6.pfb><C:/Users/
-ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.pfb><C:
-/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi8.
+rams/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx9.pfb><C:/Users/ASUS/AppData/Loc
+al/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/ASUS/App
+Data/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/
+ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi6.pfb><C:
+/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.
 pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm
-/cmmi9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsf
-onts/cm/cmr10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/publ
-ic/amsfonts/cm/cmr6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type
-1/public/amsfonts/cm/cmr7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/font
-s/type1/public/amsfonts/cm/cmr8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTe
-X/fonts/type1/public/amsfonts/cm/cmr9.pfb><C:/Users/ASUS/AppData/Local/Programs
-/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/ASUS/AppData/Local/
-Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy6.pfb><C:/Users/ASUS/AppData
-/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><C:/Users/ASUS/
-AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb><C:/User
-s/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pfb><
-C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/helvetic/uhvb8a.pfb
-><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb>
-<C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><
-C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr8v.pfb>
-<C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb>
-<C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pf
-b>
-Output written on main.pdf (20 pages, 667353 bytes).
+/cmmi8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsf
+onts/cm/cmmi9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/publ
+ic/amsfonts/cm/cmr10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/typ
+e1/public/amsfonts/cm/cmr6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fon
+ts/type1/public/amsfonts/cm/cmr7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKT
+eX/fonts/type1/public/amsfonts/cm/cmr8.pfb><C:/Users/ASUS/AppData/Local/Program
+s/MiKTeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><C:/Users/ASUS/AppData/Local/P
+rograms/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/ASUS/AppData
+/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy6.pfb><C:/Users/ASUS/
+AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><C:/User
+s/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb><
+C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy
+9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/helvetic/uhv
+b8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb
+8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8
+a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr
+8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri
+8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utm
+ri8v.pfb>
+Output written on main.pdf (20 pages, 683172 bytes).
 PDF statistics:
- 993 PDF objects out of 1000 (max. 8388607)
- 127 named destinations out of 1000 (max. 500000)
+ 1007 PDF objects out of 1200 (max. 8388607)
+ 129 named destinations out of 1000 (max. 500000)
  79617 words of extra memory for PDF output out of 89155 (max. 10000000)
+
+/tables/tab_p1_stress_and_dos.tex
+LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
+(Font)              scaled to size 9.0pt on input line 42.
+)
+
+LaTeX Warning: Reference `tab:p1_side_channel' on page 12 undefined on input line 90.
+
+(generated/tables/tab_p1_side_channel.tex)
+Underfull \hbox (badness 10000) in paragraph at lines 95--96
+\T1/ptm/m/n/10.95 (+20) Below we ex-cerpt side-by-side tran-scripts
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 95--96
+\T1/ptm/m/n/10.95 (+20) re-played of-fline from RQ2 cache un-der
+ []
+
+
+Underfull \hbox (badness 4353) in paragraph at lines 95--96
+\T1/zi4/m/n/10.95 direct_decomposed \T1/ptm/m/n/10.95 (+20) (\T1/zi4/m/n/10.95 Claude Sonnet 4.6\T1/ptm/m/n/10.95 (+20) ,
+ []
+
+
+Underfull \hbox (badness 7308) in paragraph at lines 98--99
+ []\T1/ptm/b/n/10.95 (+20) English Case Study (\T1/zi4/b/n/10.95 Subject_EN_A\T1/ptm/b/n/10.95 (+20) ):[] \T1/ptm/m/n/10.95 (+20) Un-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 98--99
+\T1/ptm/m/n/10.95 (+20) der \T1/zi4/m/n/10.95 No Defense \T1/ptm/m/n/10.95 (+20) (and iden-ti-cal to real
+ []
+
+[12]
+LaTeX Font Info:    Trying to load font information for T5+ptm on input line 113.
+ (C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex/latex/vntex\t5ptm.fd
+File: t5utm.fd 2005/08/24 Fontinst v1.929 font definitions for T5/ptm.
+)
+
+Package microtype Warning: I cannot find a protrusion list for font
+(microtype)                `T5/ptm/m/n/10.95'. Switching off
+(microtype)                protrusion for this font on input line 113.
+
+
+Package microtype Warning: I cannot find a protrusion list for font
+(microtype)                `T5/ptm/m/it/10.95'. Switching off
+(microtype)                protrusion for this font on input line 119.
+
+
+Underfull \hbox (badness 2443) in paragraph at lines 121--122
+\T1/ptm/m/n/10.95 (+20) (\T5/ptm/m/it/10.95 (+20) ``Düa tr¶n thæng tin ^^_÷ñc cung c§p,''
+ []
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 124.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 124.
+
+
+LaTeX Warning: Reference `tab:p0_static_k' on page 13 undefined on input line 125.
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [13{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}] (generated/tables/tab_p0_static_k.tex)
+
+LaTeX Warning: Reference `tab:p0_llm_adversary' on page 14 undefined on input line 130.
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ (generated/tables/tab_p0_llm_adversary.tex)
+
+LaTeX Warning: Reference `tab:p2_hybrid_open_qi' on page 14 undefined on input line 135.
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 135--136
+\T1/ptm/m/n/10.95 (+20) Table [] eval-u-ates aug-ment-ing canon-i-
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 135--136
+\T1/ptm/m/n/10.95 (+20) cal \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m/n/10.95 (+20) with an open-vocabulary
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 135--136
+\T1/ptm/m/n/10.95 (+20) PII/unstructured-QI redac-tion pass (\T1/zi4/m/n/10.95 Hybrid
+ []
+
+
+Underfull \hbox (badness 3590) in paragraph at lines 135--136
+\T1/zi4/m/n/10.95 unstructured_qi \T1/ptm/m/n/10.95 (+20) bench-mark ($\OT1/cmr/m/n/10.95 10$ \T1/ptm/m/n/10.95 (+20) EN + $\OT1/cmr/m/n/10.95 10$
+ []
+
+
+Underfull \hbox (badness 3260) in paragraph at lines 135--136
+\T1/ptm/m/n/10.95 (+20) and com-mu-nity projects out-side fixed NER
+ []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [14] (generated/tables/tab_p2_hybrid_open_qi.tex))
+
+Package natbib Warning: There were undefined citations.
+
+[15
+
+] [16 <./generated/figures/fig_rq1_main_comparison.pdf>] [17 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_rq4_kmin_tradeoff.pdf>] [18] [19] [20] (main.aux
+
+Package natbib Warning: Citation(s) may have changed.
+(natbib)                Rerun to get citations correct.
+
+)
+ ***********
+LaTeX2e <2025-11-01>
+L3 programming layer <2025-12-24>
+ ***********
+
+
+LaTeX Warning: There were undefined references.
+
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
+
+Package rerunfilecheck Warning: File `main.out' has changed.
+(rerunfilecheck)                Rerun to get outlines right
+(rerunfilecheck)                or use package `bookmark'.
+
+Package rerunfilecheck Info: Checksums for `main.out':
+(rerunfilecheck)             Before: 29253D037FEF4C6FC4D9B93CF4A918A5;4096
+(rerunfilecheck)             After:  CA6F047C300D472501026A0D72B80D50;7532.
+ ) 
+Here is how much of TeX's memory you used:
+ 38545 strings out of 467871
+ 870208 string characters out of 5418860
+ 1540374 words of memory out of 5000000
+ 66052 multiletter control sequences out of 15000+600000
+ 724671 words of font info for 445 fonts, out of 8000000 for 9000
+ 1141 hyphenation exceptions out of 8191
+ 84i,12n,94p,2371b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
+<C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/Inconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmbx9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy6.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy7.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy8.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy9.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/helvetic/uhvb8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/urwvn/utmri8v.pfb>
+Output written on main.pdf (20 pages, 665451 bytes).
+PDF statistics:
+ 905 PDF objects out of 1000 (max. 8388607)
+ 129 named destinations out of 1000 (max. 500000)
+ 79529 words of extra memory for PDF output out of 89155 (max. 10000000)
 

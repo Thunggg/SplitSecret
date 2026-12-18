@@ -57,3 +57,6 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \State \Return \textsc{SafeFallback}($\mathrm{lang}$)
 \end{algorithmic}
 \end{algorithm}
+
+\paragraph{Open-Vocabulary Extension (\texttt{Hybrid Open-QI}) and Multi-Subject Scope.}
+Because canonical 6-QI schemas cannot catch unique non-census clues (e.g., named open-source projects, rare medical conditions, awards, or organizations), \texttt{HybridOpenQIDefense} appends an open-vocabulary post-sanitization pass to any non-withheld, non-fallback \texttt{Two-Tier} output: it optionally runs \textsc{Presidio} NER (preserving coarse demographic bands) and then invokes a single structured-JSON LLM classifier--rewriter (\texttt{has\_unique\_identifier}, \texttt{rewritten\_text}; $360$-token cap) that generalizes only out-of-schema identifiers into broad thematic phrases while leaving benign non-QI answers untouched. Finally, when FAISS top-$k$ retrieval spans multiple subjects $S_{\mathrm{ret}}$, Tier~1 takes the elementwise strictest coarsening level $\max_{s\in S_{\mathrm{ret}}}\ell_{\pi_s}(a)$ before generation and Tier~2 commits audit updates to each ledger $s\in S_{\mathrm{ret}}$.

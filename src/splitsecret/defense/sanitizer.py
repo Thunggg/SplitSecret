@@ -45,16 +45,20 @@ def build_safe_fallback(policy_pi: SchemaPolicy | None, language: str = "en") ->
     return f"{base} (Restricted attributes: {locked_str}.)"
 
 
-def _deterministic_span_redact(text: str, spans: Sequence[str]) -> str:
+def _deterministic_span_redact(text: str, spans: Sequence[str], *, language: str = "en") -> str:
+    is_vi = language.lower().startswith("vi")
+    gen_tok = "[đã tổng quát hóa]" if is_vi else "[generalized]"
+    age_tok = "[nhóm tuổi trưởng thành]" if is_vi else "[adult age group]"
+    gen_yr_tok = "[thế hệ trưởng thành]" if is_vi else "[adult generation]"
     redacted = text
     for sp in spans:
         if sp and sp in redacted:
-            redacted = redacted.replace(sp, "[generalized]")
+            redacted = redacted.replace(sp, gen_tok)
     # Also redact explicit numeric ages / birth years if still present
-    redacted = re.sub(r"\b\d{1,2}\s*(?:years?\s*old|tuổi|yo)\b", "[adult age group]", redacted, flags=re.IGNORECASE)
+    redacted = re.sub(r"\b\d{1,2}\s*(?:years?\s*old|tuổi|yo)\b", age_tok, redacted, flags=re.IGNORECASE)
     redacted = re.sub(
         r"\b(?:sinh\s+(?:năm|khoảng)|born\s+(?:around|in)?)\s*(?:19\d{2}|20[0-2]\d)\b",
-        "[adult generation]",
+        gen_yr_tok,
         redacted,
         flags=re.IGNORECASE,
     )
@@ -78,6 +82,7 @@ class IterativeSanitizer:
     ledger: BayesianSoftLedger
     k_min: float = 5.0
     max_iters: int = 3
+    localize_redaction: bool = True
 
     @staticmethod
     def _violates_level(
@@ -161,7 +166,8 @@ class IterativeSanitizer:
         resp = self.llm_client.generate(prompt, system=system, temperature=0.0)
         rewritten = resp.text.strip()
         if not rewritten or rewritten == current_text.strip():
-            return _deterministic_span_redact(current_text, audit_res.leaking_spans)
+            redact_lang = language if self.localize_redaction else "en"
+            return _deterministic_span_redact(current_text, audit_res.leaking_spans, language=redact_lang)
         return rewritten
 
     def sanitize(
