@@ -670,6 +670,34 @@ def classify_occupation_text(text: str) -> tuple[str, str, str]:
             "analyst",
             "researcher",
             "designer",
+            "psycholog",
+            "economist",
+            "historian",
+            "anthropolog",
+            "archaeolog",
+            "archeolog",
+            "astronomer",
+            "biologist",
+            "chemist",
+            "geologist",
+            "geophysicist",
+            "librarian",
+            "curator",
+            "journalist",
+            "reporter",
+            "editor",
+            "writer",
+            "lexicographer",
+            "translator",
+            "critic",
+            "artist",
+            "painter",
+            "sculptor",
+            "principal",
+            "pharmacist",
+            "therapist",
+            "dentist",
+            "nutritionist",
             "kỹ sư",
             "lập trình",
             "phần mềm",
@@ -680,13 +708,18 @@ def classify_occupation_text(text: str) -> tuple[str, str, str]:
             "dược sĩ",
             "giáo viên",
             "giảng viên",
+            "hiệu trưởng",
+            "tâm lý",
             "nghiên cứu",
             "luật sư",
             "thiết kế",
             "phân tích",
         )
     ):
-        if any(k in low for k in ("teacher", "professor", "lecturer", "giáo viên", "giảng viên")):
+        if any(
+            k in low
+            for k in ("teacher", "professor", "lecturer", "principal", "giáo viên", "giảng viên", "hiệu trưởng")
+        ):
             ind = "Education"
         elif any(
             k in low
@@ -696,10 +729,14 @@ def classify_occupation_text(text: str) -> tuple[str, str, str]:
                 "nurse",
                 "pharmacist",
                 "therapist",
+                "psycholog",
+                "dentist",
+                "nutritionist",
                 "bác sĩ",
                 "điều dưỡng",
                 "y tá",
                 "dược sĩ",
+                "tâm lý",
             )
         ):
             ind = "Health and social work"

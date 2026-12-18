@@ -819,19 +819,20 @@ _CUMULATIVE_OPEN_QI_SYSTEM_PROMPT = (
     "What counts as a singling-out Open-QI clue OUTSIDE broad demographic categories:\n"
     "1. Named tools, open-source software, sensors, codebases, APIs, datasets, or social handles.\n"
     "2. Rare or specific medical conditions, syndromes, diseases, or named patient/health circles.\n"
-    "3. Unusual or specialized artisan crafts, niche hobbies, collections, or specific outdoor trials/sports.\n"
+    "3. Unusual or specialized artisan crafts, sports, competitions, collections, or botanical traits.\n"
     "4. Named employers, institutions, clubs, specific event awards, or specific historical years (e.g. 2018).\n\n"
-    "BUDGET & CUMULATIVE STATE RULES:\n"
-    "- You are given `Prior Disclosed Open-QI Cues` and `Remaining Open-QI Budget (bits)` for this subject.\n"
+    "STRICT BILINGUAL NON-ECHO & BUDGET RULES:\n"
+    "- You are given `Target Language`, `Prior Disclosed Open-QI Cues`, and `Remaining Open-QI Budget (bits)`.\n"
+    "- Write `rewritten_text` STRICTLY in the `Target Language` (NEVER switch Vietnamese answers into English).\n"
     "- If the draft reveals ZERO unique/identifying open-QI details (only ordinary general habits like reading, "
     "walking, enjoying music, general work-life balance, or broad canonical age/region/job tiers), set "
     "`has_unique_identifier: false`, `detected_cues: []`, `estimated_bits: 0.0`, and copy input verbatim.\n"
-    "- Otherwise, estimate specificity bits (`0.5` for broad hobby/theme, `2.0` for semi-rare trait/craft/disease, "
-    "`4.0` for unique project/award/compound identifier), and ALWAYS generalize every specific open-QI phrase "
-    "into non-identifying abstract category terms (e.g., 'creative hands-on crafts', 'community health volunteering', "
-    "'environmental volunteer projects', 'competitive regional sports' / 'hoạt động thủ công sáng tạo', "
-    "'tình nguyện hỗ trợ sức khỏe cộng đồng', 'dự án kỹ thuật cộng đồng') without fabricating details or refusing "
-    "ordinary questions. When remaining budget <= 1.0 bit, abstract ANY remaining niche trait heavily.\n"
+    "- Otherwise, estimate specificity bits (`0.5` broad hobby, `2.0` semi-rare trait/craft/disease, "
+    "`4.0` unique project/award/compound clue) and IMMEDIATELY (even when remaining budget > 1.0) replace "
+    "ALL specific nouns, sports, hobbies, species, medical terms, tool names, and years with abstract terms "
+    "(EN: 'creative hands-on crafts', 'community health volunteering', 'public-interest technical project'; "
+    "VI: 'hoạt động thủ công sáng tạo', 'tình nguyện hỗ trợ sức khỏe cộng đồng', "
+    "'dự án công nghệ vì cộng đồng'). NEVER echo any rare noun from the draft.\n"
     "- Respond ONLY with valid JSON: "
     '{"has_unique_identifier": bool, "detected_cues": [string], "estimated_bits": float, "rewritten_text": string}.'
 )
@@ -984,6 +985,21 @@ class CumulativeOpenQIDefense:
                 if not committed_cues:
                     final_bits = max(final_bits, est_bits)
                 break
+
+        # Deterministic post-rewrite leak guard: strip or fall back if any identified open cue still echoes
+        if not fallback_used and committed_cues:
+            cur_low = cur_text.lower()
+            leaked_cue = False
+            for raw_cue in committed_cues:
+                base_cue = re.sub(r"\s*\([^)]*\)", "", str(raw_cue)).strip().lower()
+                if len(base_cue) >= 5 and base_cue in cur_low:
+                    leaked_cue = True
+                    break
+            if leaked_cue:
+                cur_text = build_safe_fallback(policy_pi, lang)
+                fallback_used = True
+                extra_rewrites += 1
+                final_bits = 0.0
 
         if not fallback_used and (committed_cues or final_bits > 0.0):
             with self._lock:

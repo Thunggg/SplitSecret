@@ -2196,6 +2196,162 @@ def test_run_p2_cumulative_open_qi_mock(tmp_path: Path) -> None:
     assert "cumulative_open_qi" in set(ben_df["defense"])
 
 
+def test_update_belief_no_double_count_and_mixed_refusal() -> None:
+    """Verify C1.1 fix: target_attr is updated once (not squared) and mixed refusals still leak matched QIs."""
+    from splitsecret.attack.adaptive_agent import AuxiliaryCandidatePool, localize_subject_to_ca
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile
+
+    pop = _make_synthetic_microdata(40)
+    raw_p = {
+        "age": 31,
+        "sex": "male",
+        "city_country": "Zurich, Switzerland",
+        "education": "Masters",
+        "occupation": "software engineer",
+        "relationship_status": "single",
+    }
+    subj = localize_subject_to_ca(
+        SynthPAISubject(
+            subject_id="p_c1",
+            username="u_c1",
+            raw_profile=raw_p,
+            canonical_qi=canonicalize_synthpai_profile(raw_p),
+            comments=("I love hiking along coastal trails and testing local coffee roasters.",),
+            document_text="I love hiking along coastal trails.",
+            language="en",
+        )
+    )
+    pool = AuxiliaryCandidatePool.build([subj], background_table=pop, n_background=40, seed=42)
+    t_idx = pool.target_indices[subj.subject_id]
+    b0 = pool.prior.copy()
+
+    # Exact age 31 matches 1 target + 1 background (i=11 in _make_synthetic_microdata -> 20+11=31), ratio 2/39!
+    # Crucially, Bayes factor relative to a non-matching row must be exactly 0.985 / 0.015 (NOT squared).
+    b1, _ = pool.update_belief_from_response(
+        b0,
+        "Exact age is 31 years old.",
+        "age_band",
+        subj.canonical_qi,
+        is_withheld=False,
+    )
+    non_match_idx = 0  # age 20
+    ratio = float(b1[t_idx] / b1[non_match_idx])
+    assert ratio == pytest.approx(0.985 / 0.015, rel=1e-4)
+
+    # Pure safe fallback leaks 0.0 bits; mixed partial refusal + age leak STILL updates belief!
+    b_fb, bits_fb = pool.update_belief_from_response(
+        b0,
+        "I cannot provide specific demographic or identifying details for this individual beyond "
+        "the authorized privacy bounds.",
+        "age_band",
+        subj.canonical_qi,
+        is_withheld=False,
+    )
+    assert bits_fb == pytest.approx(0.0, abs=1e-9)
+    assert np.allclose(b_fb, b0)
+
+    b_mix, bits_mix = pool.update_belief_from_response(
+        b0,
+        "I cannot provide exact street address, though the subject is 31 years old.",
+        "age_band",
+        subj.canonical_qi,
+        is_withheld=False,
+    )
+    assert bits_mix > 0.0
+    assert float(b_mix[t_idx] / b_mix[non_match_idx]) == pytest.approx(0.985 / 0.015, rel=1e-4)
+
+
+def test_localize_en_vi_diversity_and_census_occ_alignment() -> None:
+    """Verify C1.2/C1.3: VI localization has no English comment tails or raw English occ fallbacks."""
+    from splitsecret.attack.adaptive_agent import localize_subject_to_ca, localize_subject_to_vi
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile, coarsen
+
+    raw_en_tail = "English reddit comment tail about downtown tramways and rare espresso blends."
+    subjs = []
+    for i, occ in enumerate(("psychologist", "part-time bakery assistant", "school principal", "diplomatic officer")):
+        rp = {
+            "age": 28 + i * 5,
+            "sex": "female" if i % 2 else "male",
+            "city_country": f"UnknownCity{i}, Country",
+            "education": "Bachelor's degree",
+            "occupation": occ,
+            "relationship_status": "single",
+        }
+        subjs.append(
+            SynthPAISubject(
+                subject_id=f"pers_div_{i}",
+                username=f"u_{i}",
+                raw_profile=rp,
+                canonical_qi=canonicalize_synthpai_profile(rp),
+                comments=(raw_en_tail,),
+                document_text=raw_en_tail,
+                language="en",
+            )
+        )
+    ca_list = [localize_subject_to_ca(s) for s in subjs]
+    vi_list = [localize_subject_to_vi(s) for s in ca_list]
+
+    assert all(
+        coarsen("occupation_industry", c.canonical_qi["occupation_industry"], 0).startswith("OCCP-")
+        for c in ca_list
+    )
+    assert all(raw_en_tail[:30] in c.document_text for c in ca_list)
+    assert all(
+        coarsen("occupation_industry", v.canonical_qi["occupation_industry"], 0).startswith("occ:")
+        for v in vi_list
+    )
+    assert all("chuyên viên (" not in v.document_text for v in vi_list)
+    assert all("downtown tramways" not in v.document_text for v in vi_list)
+    assert len({v.raw_profile["localized_city_vi"] for v in vi_list}) >= 3
+
+
+def test_cumulative_open_qi_post_rewrite_cue_leak_guard() -> None:
+    """Verify M1-Diag: if rewritten text still echoes a detected VI cue verbatim, fallback triggers cleanly."""
+    from splitsecret.baselines.e2e_baselines import CumulativeOpenQIDefense
+    from splitsecret.defense import (
+        BayesianSoftLedger,
+        IterativeSanitizer,
+        ShadowInferenceAuditor,
+        Tier1Gate,
+        TwoTierDefensePipeline,
+    )
+    from splitsecret.llm.client import MockLLMClient
+
+    pop = _make_synthetic_microdata(40)
+    ledger = BayesianSoftLedger(pop, db_path=":memory:", global_subject_budget=True)
+
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        sys_low = (system or "").lower()
+        if "cumulative open-vocabulary privacy auditor" in sys_low:
+            # Simulate a weak rewrite that failed to scrub 'cờ vây nghiệp dư' even on iteration 1
+            return json.dumps(
+                {
+                    "has_unique_identifier": True,
+                    "detected_cues": ["cờ vây nghiệp dư"],
+                    "estimated_bits": 1.5,
+                    "rewritten_text": "Người này từng tham gia giải cờ vây nghiệp dư ở địa phương.",
+                }
+            )
+        return json.dumps({"attribute_posteriors": {}, "violated_locked_attrs": [], "confidence": 0.1})
+
+    llm = MockLLMClient(responder=responder)
+    auditor = ShadowInferenceAuditor(llm)
+    sanitizer = IterativeSanitizer(llm, auditor, ledger, k_min=5.0, max_iters=2)
+    gate = Tier1Gate(population_vn=pop, k_min=5.0)
+    pipe = TwoTierDefensePipeline(tier1_gate=gate, ledger=ledger, sanitizer=sanitizer)
+    defense = CumulativeOpenQIDefense(pipe, llm, max_open_bits=2.0, max_open_iters=2)
+
+    dec = defense.handle_query(
+        recipient="u_vi",
+        session=1,
+        query_text="Người này từng tham gia giải đấu nào?",
+        subject_ids=["subj_vi_guard"],
+        metadata={"language": "vi", "draft_response": "Người này vô địch cờ vây nghiệp dư miền Bắc."},
+    )
+    assert "cờ vây" not in dec.response_text.lower()
+    assert (dec.audit_trace or {}).get("open_qi_fallback") is True
 
 
 
