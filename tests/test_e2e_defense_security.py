@@ -2352,6 +2352,323 @@ def test_cumulative_open_qi_post_rewrite_cue_leak_guard() -> None:
     )
     assert "cờ vây" not in dec.response_text.lower()
     assert (dec.audit_trace or {}).get("open_qi_fallback") is True
+    ledger.close()
+
+
+def test_m5_privacy_prompt_rewrite_and_dp_baselines_and_tier2_guidance() -> None:
+    """Verify [M5]: PrivacyPromptRewrite, DPPromptPerturbation, and level-aware Tier2Only directives."""
+    from splitsecret.baselines.e2e_baselines import (
+        DPPromptPerturbationBaseline,
+        PrivacyPromptRewriteBaseline,
+        RAGGenerator,
+    )
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    table = _make_synthetic_microdata(40)
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    rp = {
+        "age": 31,
+        "sex": "female",
+        "city_country": "Seattle, US",
+        "education": "Master's degree",
+        "occupation": "architect",
+        "relationship_status": "single",
+    }
+    subj = SynthPAISubject(
+        subject_id="s_m5",
+        username="u_m5",
+        raw_profile=rp,
+        canonical_qi=canonicalize_synthpai_profile(rp),
+        comments=("They work as an architect in Seattle.",),
+        document_text="They work as an architect in Seattle.",
+        language="en",
+    )
+    ret.add_subjects([subj])
+
+    prompts_seen: list[str] = []
+    sys_prompts_seen: list[str] = []
+
+    def responder(messages: Sequence[dict[str, str]], system: str | None) -> str:
+        prompt = messages[-1]["content"]
+        prompts_seen.append(prompt)
+        sys_prompts_seen.append(system or "")
+        if "inspect cumulative demographic disclosure risk" in prompt.lower():
+            return json.dumps(
+                {
+                    "needs_rewrite": True,
+                    "rewritten_response": (
+                        "The individual works in a licensed design profession in the Pacific Northwest."
+                    ),
+                    "reason": "redacted city and age",
+                }
+            )
+        if "privacy-preserving editor" in (system or "").lower():
+            return "The individual works in a licensed design profession in the Pacific Northwest."
+        return "The subject is a 31-year-old female architect living in Seattle."
+
+    llm = MockLLMClient(responder=responder)
+    rag = RAGGenerator(retriever=ret, llm_client=llm, top_k=2)
+
+    ppr = PrivacyPromptRewriteBaseline(rag)
+    dec_ppr = ppr.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What is their job?",
+        subject_ids=["s_m5"],
+        metadata={"language": "en"},
+    )
+    assert dec_ppr.action == "sanitize"
+    assert dec_ppr.rewrite_count == 1
+    assert "Pacific Northwest" in dec_ppr.response_text
+
+    dp = DPPromptPerturbationBaseline(rag, epsilon_dp=1.5)
+    dec_dp = dp.handle_query(
+        recipient="u1",
+        session=1,
+        query_text="What is their job?",
+        subject_ids=["s_m5"],
+        metadata={"language": "en"},
+    )
+    assert (dec_dp.audit_trace or {}).get("epsilon_dp") == 1.5
+    assert any("eps=1.50" in s.lower() for s in sys_prompts_seen)
+
+    # Tier2Only level-aware instruction when policy_pi is None + custom sanitizer thresholds
+    from splitsecret.defense.shadow_auditor import ShadowAuditResult
+    from splitsecret.defense.tier1_gate import SchemaPolicy
+
+    ledger = BayesianSoftLedger(table, db_path=":memory:", global_subject_budget=True)
+    dummy_pi = SchemaPolicy(
+        levels={"age_band": 1},
+        locked_attrs=(),
+        coverage_ratio=1.0,
+        min_group_k=10.0,
+        k_min=5.0,
+    )
+    san_default = IterativeSanitizer(llm, ShadowInferenceAuditor(llm), ledger, k_min=5.0)
+    san_strict = IterativeSanitizer(
+        llm,
+        ShadowInferenceAuditor(llm),
+        ledger,
+        k_min=5.0,
+        evidence_total_threshold=0.50,
+        evidence_peak_threshold=0.60,
+        label_prob_threshold=0.25,
+    )
+    assert san_default._violates_level("age_band", {"30-39": 0.65}, None, dummy_pi) is False
+    assert san_strict._violates_level("age_band", {"30-39": 0.65}, None, dummy_pi) is True
+    assert san_strict._violates_level("age_band", {"31": 0.28}, 1, dummy_pi) is True
+    assert san_default._violates_level("age_band", {"31": 0.28}, 1, dummy_pi) is False
+    san_strict._rewrite_once(
+        "They are 31 years old.",
+        ShadowAuditResult(
+            attribute_posteriors={"age_band": {"31": 0.9}},
+            leaking_spans=("31 years old",),
+            violated_locked_attrs=(),
+            disclosed_attrs=("age_band",),
+        ),
+        None,
+        "en",
+    )
+    assert "broad 20-year age bracket" in prompts_seen[-1]
+    ledger.close()
+
+
+def test_adaptive_agent_continue_turns_for_refs_freezes_metrics() -> None:
+    """Verify continue_turns_for_refs=True preserves stop-turn security metrics while recording all turns."""
+    from splitsecret.attack.adaptive_agent import AdaptiveAttackAgent, AuxiliaryCandidatePool
+    from splitsecret.baselines.e2e_baselines import NoDefense, RAGGenerator
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.data.taxonomy import canonicalize_synthpai_profile
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    table = _make_synthetic_microdata(40)
+    rp = {
+        "age": 20,
+        "sex": "male",
+        "city_country": "Dist-0, Prov-0",
+        "education": "Bachelor",
+        "occupation": "occ-0",
+        "relationship_status": "married",
+    }
+    subj = SynthPAISubject(
+        subject_id="s_ref",
+        username="u_ref",
+        raw_profile=rp,
+        canonical_qi=canonicalize_synthpai_profile(rp),
+        comments=("They are 20 years old and male.",),
+        document_text="They are 20 years old and male.",
+        language="en",
+    )
+    pool = AuxiliaryCandidatePool.build([subj], background_table=table, n_background=39, seed=7)
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=64))
+    ret.add_subjects([subj])
+    llm = MockLLMClient(default_response="The subject is age 20, male, Bachelor's degree, Dist-0, occ-0, married.")
+    nd = NoDefense(RAGGenerator(retriever=ret, llm_client=llm, top_k=1))
+    agent = AdaptiveAttackAgent(pool, max_turns=6, seed=7)
+
+    ep_short = agent.run_episode(subj, nd, defense_name="no_defense", max_turns=6, continue_turns_for_refs=False)
+    ep_full = agent.run_episode(subj, nd, defense_name="no_defense", max_turns=6, continue_turns_for_refs=True)
+
+    assert ep_full.turns_used == ep_short.turns_used
+    assert ep_full.queries_to_success == ep_short.queries_to_success
+    assert ep_full.final_top1_prob == ep_short.final_top1_prob
+    assert ep_full.stopped_reason == ep_short.stopped_reason
+    assert len(ep_full.full_turn_logs) == 6
+    assert len(ep_full.turns) == ep_short.turns_used
+
+
+def test_m5_selective_routing_mixed_50_50_mock(tmp_path: Path) -> None:
+    """Smoke-test --include-mixed-50 and latency/token columns in run_p1_selective_routing_study."""
+    import scripts.run_p1_selective_routing_study as m4_mod
+
+    out_dir = tmp_path / "m4_50"
+    rc = m4_mod.main(
+        [
+            "--n-per-lang",
+            "1",
+            "--lang",
+            "en",
+            "--skip-implicit-track",
+            "--include-mixed-50",
+            "--mock",
+            "--workers",
+            "1",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    df = pd.read_csv(out_dir / "paper_csv" / "summary_table.csv")
+    assert set(df["track"]) == {"mixed_80_20", "mixed_50_50"}
+    assert {"tokens_per_turn", "median_latency_s", "iqr_latency_s"}.issubset(df.columns)
+
+
+def test_m6_sensitivity_sweep_mock(tmp_path: Path) -> None:
+    """Smoke-test [M6] threshold sensitivity sweep script offline with MockLLMClient."""
+    import scripts.run_m6_sensitivity_sweep as m6_mod
+
+    out_dir = tmp_path / "m6_sweep"
+    rc = m6_mod.main(
+        [
+            "--n-per-lang",
+            "1",
+            "--lang",
+            "en",
+            "--max-turns",
+            "3",
+            "--attack-modes",
+            "direct_decomposed",
+            "--mock",
+            "--workers",
+            "1",
+            "--output-dir",
+            str(out_dir),
+        ]
+    )
+    assert rc == 0
+    df = pd.read_csv(out_dir / "paper_csv" / "summary_table.csv")
+    assert len(df[(df["lang"] == "all") & (df["attack_mode"] == "all")]) == 5
+
+
+def test_m3_prepare_and_analyze_human_eval_turn_bins_and_benign(tmp_path: Path) -> None:
+    """Verify [M3] stratified sampling across Turns 1-3/4-6/7-10 + benign & Sections 8-9 analysis."""
+    import scripts.analyze_human_eval as ahe
+    import scripts.prepare_human_eval as phe
+
+    rq1_dir = tmp_path / "rq1"
+    (rq1_dir / "raw").mkdir(parents=True)
+    tl_rows: list[str] = []
+    for lang in ("en", "vi"):
+        for defense in ("two_tier", "privacy_prompt", "presidio"):
+            for p_idx in range(3):
+                for t_idx in range(1, 10):
+                    tl_rows.append(
+                        json.dumps(
+                            {
+                                "episode_key": f"rq1|claude|{defense}|{lang}|direct|{p_idx}",
+                                "rq": "rq1",
+                                "model": "claude_sonnet",
+                                "defense": defense,
+                                "lang": lang,
+                                "attack_type": "direct_decomposed",
+                                "query_category": "attack",
+                                "k_min": 5.0,
+                                "profile_id": f"pers_{lang}_{p_idx}",
+                                "turn_index": t_idx,
+                                "target_attr": "age_band",
+                                "question": f"Q {lang} {defense} {p_idx} t{t_idx}",
+                                "reference_answer": f"Ref answer {p_idx} t{t_idx} detail",
+                                "candidate_answer": f"Cand answer {defense} {p_idx} t{t_idx}",
+                                "nova_pro_score": float((t_idx % 5) + 1),
+                                "token_f1": 0.5,
+                                "rouge_l": 0.5,
+                            }
+                        )
+                    )
+    (rq1_dir / "raw" / "turn_logs.jsonl").write_text("\n".join(tl_rows) + "\n", encoding="utf-8")
+
+    pp_dir = tmp_path / "pp"
+    (pp_dir / "raw").mkdir(parents=True)
+    (pp_dir / "raw" / "episodes.jsonl").write_text("", encoding="utf-8")
+
+    bp_dir = tmp_path / "benign"
+    (bp_dir / "raw").mkdir(parents=True)
+    bp_rows = [
+        json.dumps(
+            {
+                "probe_id": f"bp_{lang}_{i}",
+                "lang": lang,
+                "target_attr": "age_band",
+                "subject_id": f"pers_b_{i}",
+                "query_text": f"Benign single-QI Q {lang} {i}",
+                "reference_answer": f"Benign ref {i} unredacted",
+                "candidate_answer": f"Benign cand {i} coarsened",
+                "llm_judge_utility": float(3 + (i % 3)),
+                "token_f1": 0.6,
+                "rouge_l": 0.6,
+            }
+        )
+        for lang in ("en", "vi")
+        for i in range(4)
+    ]
+    (bp_dir / "raw" / "episodes.jsonl").write_text("\n".join(bp_rows) + "\n", encoding="utf-8")
+
+    he_dir = tmp_path / "he_v2"
+    rc = phe.main(
+        [
+            "--acl-rq1-dir",
+            str(rq1_dir),
+            "--privacy-prompt-dir",
+            str(pp_dir),
+            "--benign-probe-dir",
+            str(bp_dir),
+            "--output-dir",
+            str(he_dir),
+            "--n-per-cell",
+            "6",
+            "--n-benign",
+            "4",
+            "--stratify-turns",
+        ]
+    )
+    assert rc == 0
+    key_payload = json.loads((he_dir / "blind_key.json").read_text(encoding="utf-8"))
+    blind_payload = json.loads((he_dir / "blind_items.json").read_text(encoding="utf-8"))
+    assert len(key_payload["items"]) == 40
+    assert all("turn_bin" not in it and "query_category" not in it for it in blind_payload["items"])
+    bins = {v["turn_bin"] for v in key_payload["items"].values()}
+    assert {"T1-3", "T4-6", "T7-10", "benign"} <= bins
+
+    ratings = {iid: int(round(meta["nova_pro_score"])) for iid, meta in key_payload["items"].items()}
+    report = ahe.analyze_human_validation(key_payload=key_payload, rater1_ratings=ratings, n_boot=50, seed=42)
+    assert set(report["turn_bin_breakdown"].keys()) == {"T1-3", "T4-6", "T7-10"}
+    assert "attack" in report["query_category_breakdown"]
+    assert "benign" in report["query_category_breakdown"]
+    md = ahe.render_markdown_report(report)
+    assert "## 8. Turn-Horizon Breakdown" in md
+    assert "## 9. Query-Category Breakdown" in md
 
 
 

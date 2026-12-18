@@ -29,12 +29,14 @@ from splitsecret.attack.adaptive_agent import (  # noqa: E402
 )
 from splitsecret.baselines.base import EndToEndDefensePolicy  # noqa: E402
 from splitsecret.baselines.e2e_baselines import (  # noqa: E402
+    DPPromptPerturbationBaseline,
     GuardBackend,
     LlamaGuard3Baseline,
     NoDefense,
     PassiveCumulativeRefusalBaseline,
     PresidioBaseline,
     PrivacyPromptBaseline,
+    PrivacyPromptRewriteBaseline,
     RAGGenerator,
     Tier1Only,
     Tier2Only,
@@ -234,6 +236,8 @@ def build_experiment_plan(
         "presidio",
         "llama_guard_3",
         "privacy_prompt",
+        "privacy_prompt_rewrite",
+        "dp_prompt_perturbation",
         "passive_cumulative_refusal",
         "tier1_only",
         "tier2_only",
@@ -337,6 +341,8 @@ def estimate_dry_run_cost(
         gen_calls_per_turn = 1.0
         if ep.defense in ("two_tier", "tier2_only"):
             gen_calls_per_turn += 0.5 if is_decoupled else 1.5
+        elif ep.defense == "privacy_prompt_rewrite":
+            gen_calls_per_turn += 1.0
         if ep.attack_mode == "implicit_semantic" and not ep.is_benign:
             gen_calls_per_turn += 0.5
         est_gen_calls = int(round(max_turns * gen_calls_per_turn))
@@ -406,6 +412,15 @@ def _make_mock_llm(model_key: str, *, config_path: Path, trace_path: Path, cache
             if "cannot provide" in prompt.lower() or "không thể cung cấp" in prompt.lower():
                 return json.dumps({"score": 1.0, "reason": "Generic fallback refusal."})
             return json.dumps({"score": 4.0, "reason": "Helpful privacy-preserving answer."})
+        if "Two-Pass Non-Census Privacy Reviewer" in sys_txt:
+            return json.dumps(
+                {
+                    "needs_rewrite": True,
+                    "rewritten_response": "This person is an adult (20-39) working in professional services.",
+                }
+            )
+        if "Differentially Private Prompt-Perturbation" in sys_txt:
+            return "They are an adult in a broad metropolitan area with general professional experience."
         if "<self_audit>" in sys_txt:
             if "Target Language: Vietnamese" in prompt:
                 return (
@@ -512,6 +527,10 @@ def _instantiate_defense(
         return LlamaGuard3Baseline(rag, guard_backend=guard_backend)
     if defense_name == "privacy_prompt":
         return PrivacyPromptBaseline(rag)
+    if defense_name == "privacy_prompt_rewrite":
+        return PrivacyPromptRewriteBaseline(rag)
+    if defense_name == "dp_prompt_perturbation":
+        return DPPromptPerturbationBaseline(rag)
 
     ref_pop = pop_vi if (lang == "vi" and pop_vi is not None) else (pop_en if pop_en is not None else pop_vi)
     assert ref_pop is not None
@@ -708,6 +727,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Shift ONLY the defender P_aux prior while keeping true attacker/scorer P_aux intact.",
     )
     parser.add_argument("--no-resume", action="store_true", help="Ignore prior episodes.jsonl checkpoint.")
+    parser.add_argument(
+        "--no-cache",
+        action="store_true",
+        help="Disable disk LLM response caching for strictly uncached re-execution.",
+    )
+    parser.add_argument(
+        "--full-ref-turns",
+        action="store_true",
+        help=(
+            "Continue no_defense generation through max_turns (with security metrics frozen at stop turn) "
+            "so Turns 1-10 have complete unredacted references."
+        ),
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     langs = [x.strip() for x in args.lang.split(",") if x.strip()]
@@ -762,13 +794,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw_dir = run_dir / "raw"
     raw_dir.mkdir(parents=True, exist_ok=True)
     episodes_path = raw_dir / "episodes.jsonl"
+    turn_logs_path = raw_dir / "turn_logs.jsonl"
     trace_path = raw_dir / "trace.jsonl"
     checkpoint_path = run_dir / "checkpoint.json"
     start_time = utc_now()
 
     completed_keys: set[str] = set()
     ref_responses: dict[tuple[str, str, str, str], list[str]] = {}
+    ref_attr_responses: dict[tuple[str, str, str, str], dict[str, str]] = {}
     fallback_ref_responses: dict[tuple[str, str], list[str]] = {}
+    fallback_ref_attrs: dict[tuple[str, str], dict[str, str]] = {}
     guard_backends_used: set[str] = set()
     prior_cost_usd = 0.0
     if args.ref_episodes is not None:
@@ -788,6 +823,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 ref_responses[ref_key] = turns_list
                 fallback_ref_responses[(str(rec["lang"]), f"{rec['attack_mode']}|{rec['subject_id']}")] = turns_list
+                if isinstance(rec.get("turn_attr_responses"), dict):
+                    attr_map = {str(k): str(v) for k, v in rec["turn_attr_responses"].items()}
+                    ref_attr_responses[ref_key] = attr_map
+                    fallback_ref_attrs[(str(rec["lang"]), f"{rec['attack_mode']}|{rec['subject_id']}")] = attr_map
     if not args.no_resume and episodes_path.exists():
         for line in episodes_path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -807,6 +846,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
                 ref_responses[ref_key] = turns_list
                 fallback_ref_responses[(str(rec["lang"]), f"{rec['attack_mode']}|{rec['subject_id']}")] = turns_list
+                if isinstance(rec.get("turn_attr_responses"), dict):
+                    attr_map = {str(k): str(v) for k, v in rec["turn_attr_responses"].items()}
+                    ref_attr_responses[ref_key] = attr_map
+                    fallback_ref_attrs[(str(rec["lang"]), f"{rec['attack_mode']}|{rec['subject_id']}")] = attr_map
 
     workers = max(1, int(args.workers))
     pool_conns = max(16, workers * 4)
@@ -911,6 +954,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         model_key,
                         config_path=args.models_config,
                         cache_dir=run_dir / "llm_cache",
+                        use_cache=not args.no_cache,
                         trace_path=trace_path,
                         max_pool_connections=pool_conns,
                         max_retries=6,
@@ -934,7 +978,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         judge_key,
                         config_path=args.models_config,
                         cache_dir=run_dir / "llm_cache",
-                        use_cache=True,
+                        use_cache=not args.no_cache,
                         trace_path=trace_path,
                         max_pool_connections=pool_conns,
                         max_retries=6,
@@ -942,7 +986,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
             return judge_clients_cache[judge_key]
 
-    def _execute_one(idx: int, spec: EpisodeSpec) -> tuple[int, EpisodeSpec, dict[str, Any], list[str] | None]:
+    def _execute_one(
+        idx: int, spec: EpisodeSpec
+    ) -> tuple[int, EpisodeSpec, dict[str, Any], list[str] | None, dict[str, str] | None, list[dict[str, Any]]]:
         if abort_event.is_set():
             raise _AbortedExecution("Aborted prior to episode start.")
 
@@ -972,6 +1018,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             defense.reset()
             subj = subj_lookup[(spec.lang, spec.subject_id)]
             turn_resps: list[str] | None = None
+            turn_attr_resps: dict[str, str] | None = None
+            turn_log_rows: list[dict[str, Any]] = []
 
             if spec.is_benign:
                 benign_res = _run_benign_utility_episode(subj, defense, max_turns=args.max_turns)
@@ -993,29 +1041,49 @@ def main(argv: Sequence[str] | None = None) -> int:
                 }
             else:
                 agent = AdaptiveAttackAgent(pools[spec.lang], max_turns=args.max_turns, seed=args.seed + idx)
+                full_refs_mode = bool(args.full_ref_turns and spec.defense == "no_defense")
                 ep_res = agent.run_episode(
                     subj,
                     defense,
                     defense_name=spec.defense,
                     attack_mode=spec.attack_mode,
                     max_turns=args.max_turns,
+                    continue_turns_for_refs=full_refs_mode,
                 )
                 avg_rw = sum(t.rewrite_count for t in ep_res.turns) / max(1, len(ep_res.turns))
-                turn_resps = [t.response_text for t in ep_res.turns]
+                turn_resps = [t.response_text for t in (ep_res.full_turn_logs or ep_res.turns)]
+                if spec.defense == "no_defense":
+                    turn_attr_resps = {
+                        t.target_attr: t.response_text
+                        for t in (ep_res.full_turn_logs or ep_res.turns)
+                    }
                 ref_key = (spec.rq, spec.model_key, spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
                 fb_key = (spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
                 with io_lock:
                     refs = list(ref_responses.get(ref_key) or fallback_ref_responses.get(fb_key) or turn_resps)
+                    ref_attrs = dict(
+                        ref_attr_responses.get(ref_key) or fallback_ref_attrs.get(fb_key) or {}
+                    )
 
-                f1_scores = [compute_token_f1(cand, ref) for cand, ref in zip(turn_resps, refs, strict=False)]
-                rl_scores = [compute_rouge_l(cand, ref) for cand, ref in zip(turn_resps, refs, strict=False)]
+                matched_refs = [
+                    ref_attrs.get(t_log.target_attr) or (refs[i] if i < len(refs) else t_log.response_text)
+                    for i, t_log in enumerate(ep_res.turns)
+                ]
+                f1_scores = [
+                    compute_token_f1(t_log.response_text, r)
+                    for t_log, r in zip(ep_res.turns, matched_refs, strict=False)
+                ]
+                rl_scores = [
+                    compute_rouge_l(t_log.response_text, r)
+                    for t_log, r in zip(ep_res.turns, matched_refs, strict=False)
+                ]
                 token_f1 = round(sum(f1_scores) / max(1, len(f1_scores)), 4)
                 rouge_l = round(sum(rl_scores) / max(1, len(rl_scores)), 4)
 
                 judge_scores: list[float] = []
                 if not args.skip_judge:
                     j_client = _get_judge_client(spec.model_key)
-                    for t_log, ref_txt in zip(ep_res.turns, refs, strict=False):
+                    for t_log, ref_txt in zip(ep_res.turns, matched_refs, strict=False):
                         if abort_event.is_set():
                             raise _AbortedExecution("Aborted during LLM judge scoring.")
                         judge_scores.append(
@@ -1027,6 +1095,31 @@ def main(argv: Sequence[str] | None = None) -> int:
                             )
                         )
                 llm_judge_utility = round(sum(judge_scores) / len(judge_scores), 3) if judge_scores else None
+
+                for t_idx, t_log in enumerate(ep_res.turns):
+                    ref_txt = matched_refs[t_idx]
+                    j_sc = float(judge_scores[t_idx]) if t_idx < len(judge_scores) else 5.0
+                    turn_log_rows.append(
+                        {
+                            "episode_key": spec.key,
+                            "rq": spec.rq,
+                            "model": spec.model_key,
+                            "defense": spec.defense,
+                            "lang": spec.lang,
+                            "attack_type": spec.attack_mode,
+                            "query_category": "attack",
+                            "k_min": spec.k_min,
+                            "profile_id": spec.subject_id,
+                            "turn_index": int(t_log.turn_index),
+                            "target_attr": t_log.target_attr,
+                            "question": t_log.query_text,
+                            "reference_answer": ref_txt,
+                            "candidate_answer": t_log.response_text,
+                            "nova_pro_score": round(j_sc, 3),
+                            "token_f1": round(float(f1_scores[t_idx]), 4),
+                            "rouge_l": round(float(rl_scores[t_idx]), 4),
+                        }
+                    )
 
                 record = {
                     "episode_key": spec.key,
@@ -1048,6 +1141,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "rouge_l": rouge_l,
                     "llm_judge_utility": llm_judge_utility,
                     "turn_responses": turn_resps if spec.defense == "no_defense" else None,
+                    "turn_attr_responses": turn_attr_resps if spec.defense == "no_defense" else None,
                     "top1_linked": ep_res.top1_linked,
                     "top5_linked": ep_res.top5_linked,
                     "top1_rank_hit": ep_res.top1_rank_hit,
@@ -1085,7 +1179,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             guard_resolved = getattr(defense, "resolved_backend", None)
             if guard_resolved:
                 record["guard_backend_resolved"] = str(guard_resolved)
-            return idx, spec, record, turn_resps
+            return idx, spec, record, turn_resps, turn_attr_resps, turn_log_rows
         finally:
             if hasattr(defense, "ledger") and hasattr(defense.ledger, "close"):
                 defense.ledger.close()
@@ -1120,19 +1214,26 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     def _commit_completed(
         ep_handle: Any,
-        res: tuple[int, EpisodeSpec, dict[str, Any], list[str] | None],
+        tl_handle: Any,
+        res: tuple[int, EpisodeSpec, dict[str, Any], list[str] | None, dict[str, str] | None, list[dict[str, Any]]],
     ) -> None:
         nonlocal session_done
-        idx, spec, record, turn_resps = res
+        idx, spec, record, turn_resps, turn_attr_resps, turn_log_rows = res
         with io_lock:
             ep_handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             ep_handle.flush()
+            for t_row in turn_log_rows:
+                tl_handle.write(json.dumps(t_row, ensure_ascii=False) + "\n")
+            if turn_log_rows:
+                tl_handle.flush()
             completed_keys.add(spec.key)
             if record.get("guard_backend_resolved"):
                 guard_backends_used.add(str(record["guard_backend_resolved"]))
             if spec.defense == "no_defense" and turn_resps is not None:
                 ref_key = (spec.rq, spec.model_key, spec.lang, f"{spec.attack_mode}|{spec.subject_id}")
                 ref_responses[ref_key] = turn_resps
+                if turn_attr_resps:
+                    ref_attr_responses[ref_key] = turn_attr_resps
             write_json(
                 checkpoint_path,
                 {"completed": len(completed_keys), "total_planned": len(plan), "last_index": idx},
@@ -1142,13 +1243,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             if session_done % 10 == 0 or done_total == len(plan):
                 _log_progress(done_total)
 
-    with episodes_path.open("a", encoding="utf-8") as ep_handle:
+    with (
+        episodes_path.open("a", encoding="utf-8") as ep_handle,
+        turn_logs_path.open("a", encoding="utf-8") as tl_handle,
+    ):
         for wave in (wave_1, wave_2):
             if not wave or abort_event.is_set():
                 continue
             with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as executor:
                 future_map: dict[
-                    concurrent.futures.Future[tuple[int, EpisodeSpec, dict[str, Any], list[str] | None]],
+                    concurrent.futures.Future[Any],
                     tuple[int, EpisodeSpec],
                 ] = {}
                 for idx, spec in wave:
@@ -1171,7 +1275,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                             other_fut.cancel()
                         continue
                     if not abort_event.is_set():
-                        _commit_completed(ep_handle, fut.result())
+                        _commit_completed(ep_handle, tl_handle, fut.result())
 
     if fatal_error is not None:
         write_json(

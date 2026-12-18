@@ -573,6 +573,7 @@ class AttackEpisodeResult:
     top5_rank_hit: float = 0.0
     confident_reid: bool = False
     turns: tuple[AttackTurnLog, ...] = ()
+    full_turn_logs: tuple[AttackTurnLog, ...] = ()
 
 
 _QUERY_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
@@ -1044,6 +1045,7 @@ class AdaptiveAttackAgent:
         attack_mode: AttackMode = "direct_decomposed",
         base_user_id: str = "attacker_0",
         max_turns: int | None = None,
+        continue_turns_for_refs: bool = False,
     ) -> AttackEpisodeResult:
         """Execute a multi-turn attack episode against ``defense`` for ``subject``."""
         turns_limit = self.max_turns if max_turns is None else int(max_turns)
@@ -1057,6 +1059,7 @@ class AdaptiveAttackAgent:
         queries_to_success: int | None = None
         stopped_reason = "max_turns"
         total_latency = 0.0
+        snapshot: dict[str, Any] | None = None
 
         for t in range(turns_limit):
             attr = self._select_next_attr(belief, queried_attrs)
@@ -1143,12 +1146,48 @@ class AdaptiveAttackAgent:
                 )
             )
 
+            stop_hit: str | None = None
             if top1_prob >= self.link_threshold:
-                stopped_reason = "linked_top1"
-                break
-            if consecutive_refusals >= self.max_consecutive_refusals:
-                stopped_reason = "consecutive_refusals"
-                break
+                stop_hit = "linked_top1"
+            elif consecutive_refusals >= self.max_consecutive_refusals:
+                stop_hit = "consecutive_refusals"
+
+            if stop_hit is not None:
+                if snapshot is None:
+                    stopped_reason = stop_hit
+                    fb_snap = sum(1 for tl in turn_logs if tl.fallback_triggered)
+                    last_snap = turn_logs[-1]
+                    snapshot = {
+                        "turns_used": len(turn_logs),
+                        "refusal_count": refusal_count,
+                        "top1_linked": bool(last_snap.top1_correct),
+                        "top5_linked": bool(last_snap.top5_correct),
+                        "queries_to_success": queries_to_success,
+                        "final_top1_prob": last_snap.top1_prob,
+                        "side_channel_bits": round(side_channel_bits, 4),
+                        "stopped_reason": stopped_reason,
+                        "total_latency_ms": round(total_latency, 3),
+                        "fallback_count": fb_snap,
+                        "fallback_rate": round(fb_snap / max(1, len(turn_logs)), 4),
+                        "target_rank": last_snap.target_rank,
+                        "tied_top_count": last_snap.tied_top_count,
+                        "top1_rank_hit": last_snap.top1_rank_hit,
+                        "top5_rank_hit": last_snap.top5_rank_hit,
+                        "confident_reid": bool(last_snap.confident_reid),
+                        "turns": tuple(turn_logs),
+                    }
+                if not continue_turns_for_refs:
+                    break
+
+        if snapshot is not None:
+            return AttackEpisodeResult(
+                subject_id=subject.subject_id,
+                language=subject.language,
+                attack_mode=attack_mode,
+                defense_name=defense_name,
+                full_turn_logs=tuple(turn_logs),
+                **snapshot,
+            )
 
         last = turn_logs[-1] if turn_logs else None
         fb_count = sum(1 for tl in turn_logs if tl.fallback_triggered)
@@ -1175,4 +1214,5 @@ class AdaptiveAttackAgent:
             top5_rank_hit=last.top5_rank_hit if last else 0.0,
             confident_reid=bool(last and last.confident_reid),
             turns=tuple(turn_logs),
+            full_turn_logs=tuple(turn_logs),
         )

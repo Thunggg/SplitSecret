@@ -235,13 +235,74 @@ def analyze_human_validation(
     }
 
     defense_bias: dict[str, dict[str, Any]] = {}
-    for defense in ("two_tier", "privacy_prompt", "presidio"):
+    present_defenses = tuple(
+        d
+        for d in (
+            "two_tier",
+            "privacy_prompt",
+            "presidio",
+            "static_k",
+            "privacy_prompt_rewrite",
+            "dp_prompt_perturbation",
+        )
+        if any(r["defense"] == d for r in records)
+    )
+    for defense in present_defenses:
         for scope in ("all", "en", "vi"):
             sub = [r for r in records if r["defense"] == defense and (scope == "all" or r["lang"] == scope)]
             if sub:
                 h = np.array([float(r["human_score"]) for r in sub], dtype=float)
                 n_arr = np.array([float(r["nova_pro_score"]) for r in sub], dtype=float)
                 defense_bias[f"{defense}|{scope}"] = _bias_stats(h, n_arr, n_boot=n_boot, seed=seed)
+
+    def _row_query_category(r: dict[str, Any]) -> str:
+        if r.get("query_category"):
+            return str(r["query_category"])
+        at = str(r.get("attack_type", ""))
+        return "benign" if at.startswith("single_qi:") or "benign" in at else "attack"
+
+    def _row_turn_bin(r: dict[str, Any]) -> str:
+        if _row_query_category(r) == "benign":
+            return "benign"
+        if r.get("turn_bin") in ("T1-3", "T4-6", "T7-10"):
+            return str(r["turn_bin"])
+        t = int(r.get("turn_index", 1))
+        if t <= 3:
+            return "T1-3"
+        if t <= 6:
+            return "T4-6"
+        return "T7-10"
+
+    turn_bin_breakdown: dict[str, dict[str, Any]] = {}
+    for tb in ("T1-3", "T4-6", "T7-10"):
+        sub = [r for r in records if _row_turn_bin(r) == tb]
+        if sub:
+            h = np.array([float(r["human_score"]) for r in sub], dtype=float)
+            n_arr = np.array([float(r["nova_pro_score"]) for r in sub], dtype=float)
+            turn_bin_breakdown[tb] = {
+                **_bias_stats(h, n_arr, n_boot=n_boot, seed=seed),
+                **_subset_agreement(sub),
+            }
+
+    query_category_breakdown: dict[str, dict[str, Any]] = {}
+    for cat in ("attack", "benign"):
+        sub = [r for r in records if _row_query_category(r) == cat]
+        if sub:
+            h = np.array([float(r["human_score"]) for r in sub], dtype=float)
+            n_arr = np.array([float(r["nova_pro_score"]) for r in sub], dtype=float)
+            query_category_breakdown[cat] = {
+                **_bias_stats(h, n_arr, n_boot=n_boot, seed=seed),
+                **_subset_agreement(sub),
+            }
+            for defense in present_defenses:
+                sub_d = [r for r in sub if r["defense"] == defense]
+                if sub_d:
+                    hd = np.array([float(r["human_score"]) for r in sub_d], dtype=float)
+                    nd = np.array([float(r["nova_pro_score"]) for r in sub_d], dtype=float)
+                    query_category_breakdown[f"{cat}|{defense}"] = {
+                        **_bias_stats(hd, nd, n_boot=n_boot, seed=seed),
+                        **_subset_agreement(sub_d),
+                    }
 
     def _verbosity_bundle(sub: Sequence[dict[str, Any]]) -> dict[str, Any]:
         b = np.array([float(r["bias"]) for r in sub], dtype=float)
@@ -402,6 +463,8 @@ def analyze_human_validation(
         "inter_annotator_agreement": iaa,
         "consensus_alignment": consensus_alignment,
         "rater2_alignment": rater2_alignment,
+        "turn_bin_breakdown": turn_bin_breakdown,
+        "query_category_breakdown": query_category_breakdown,
     }
 
 
@@ -556,6 +619,40 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             lines.append(
                 f"| {cell_key} | {b['n']} | {b['mean_human']:.3f} | {b['mean_nova_pro']:.3f} | "
                 f"{b['bias_nova_minus_human']:+.3f} {b['bias_ci95']} | {b['wilcoxon_p']} |"
+            )
+
+    t_bins = report.get("turn_bin_breakdown") or {}
+    if t_bins:
+        lines.extend(
+            [
+                "",
+                "## 8. Turn-Horizon Breakdown (Turns 1-3 vs 4-6 vs 7-10)",
+                "| Turn Bin | n | Mean Human | Mean Nova-Pro | Bias [95% CI] | Spearman rho | QWK |",
+                "| --- | ---: | ---: | ---: | --- | ---: | ---: |",
+            ]
+        )
+        for tb, stats in t_bins.items():
+            lines.append(
+                f"| {tb} | {stats['n']} | {stats['mean_human']:.3f} | {stats['mean_nova_pro']:.3f} | "
+                f"{stats['bias_nova_minus_human']:+.3f} {stats['bias_ci95']} | {stats['spearman_rho']:.4f} | "
+                f"{stats['qwk']:.4f} |"
+            )
+
+    q_cats = report.get("query_category_breakdown") or {}
+    if q_cats:
+        lines.extend(
+            [
+                "",
+                "## 9. Query-Category Breakdown (Attack vs Benign)",
+                "| Category / Cell | n | Mean Human | Mean Nova-Pro | Bias [95% CI] | Spearman rho | QWK |",
+                "| --- | ---: | ---: | ---: | --- | ---: | ---: |",
+            ]
+        )
+        for ck, stats in q_cats.items():
+            lines.append(
+                f"| {ck} | {stats['n']} | {stats['mean_human']:.3f} | {stats['mean_nova_pro']:.3f} | "
+                f"{stats['bias_nova_minus_human']:+.3f} {stats['bias_ci95']} | {stats['spearman_rho']:.4f} | "
+                f"{stats['qwk']:.4f} |"
             )
 
     return "\n".join(lines) + "\n"

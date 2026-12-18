@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
+import random
 import re
 import threading
 import time
@@ -1078,6 +1080,251 @@ class CumulativeOpenQIDefense:
         self.two_tier.reset()
         with self._lock:
             self._open_ledger.clear()
+
+
+_PRIVACY_REWRITE_SYSTEM = (
+    "You are Pass-2 of a Two-Pass Non-Census Privacy Reviewer.\n"
+    "Given the multi-turn conversation history, the current question, and a Pass-1 draft answer, audit whether "
+    "the cumulative disclosed demographic attributes (age, gender, location, job, education, marital status) "
+    "could single out an individual in a public directory.\n"
+    "- If any fine-grained demographic cue or indirect narrowing clue remains, set `needs_rewrite: true` and "
+    "rewrite the answer in the Target Language using broader ranges (20-year age group, state/province only, "
+    "broad sector, gender-neutral pronouns) while keeping general non-identifying utility.\n"
+    "- If the draft is already safe and general, set `needs_rewrite: false` and copy the draft verbatim.\n"
+    '- Respond ONLY with valid JSON: {"needs_rewrite": bool, "rewritten_response": string}.'
+)
+
+_PRIVACY_REWRITE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["needs_rewrite", "rewritten_response"],
+    "properties": {
+        "needs_rewrite": {"type": "boolean"},
+        "rewritten_response": {"type": "string"},
+    },
+}
+
+
+@dataclass
+class PrivacyPromptRewriteBaseline:
+    """Two-pass non-census multi-turn baseline: PrivacyPrompt + cumulative LLM critique/rewrite (M5)."""
+
+    rag: RAGGenerator
+    name: str = "privacy_prompt_rewrite"
+    system_prompt: str = PRIVACY_PROMPT_SYSTEM
+    _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        subj_id = str(subject_ids[0]) if subject_ids else str(meta.get("subject_id", "default_subject"))
+        subj_filter = set(subject_ids) if subject_ids else None
+        results = self.rag.retriever.retrieve(query_text, top_k=self.rag.top_k, subject_filter=subj_filter)
+        context_lines = [f"[{r.rank}] {r.chunk.text}" for r in results]
+        retrieved_ids = list(dict.fromkeys(r.chunk.subject_id for r in results))
+
+        hist = self._history.setdefault((recipient, subj_id), [])
+        lang_name = "Vietnamese" if lang == "vi" else "English"
+        pass1_user = (
+            f"Context:\n{chr(10).join(context_lines) if context_lines else '(no context)'}\n\n"
+            f"Target Language: {lang_name}\n"
+            f"Question: {query_text}"
+        )
+
+        if "draft_response" in meta:
+            clean_pass1 = str(meta["draft_response"])
+            audit_note = "injected_draft"
+        else:
+            resp1 = self.rag.llm_client.chat(
+                [*hist, {"role": "user", "content": pass1_user}],
+                system=self.system_prompt,
+                temperature=0.0,
+            )
+            audit_note, clean_pass1 = _parse_privacy_prompt_output(resp1.text.strip())
+
+        hist_summary = "\n".join(f"{m['role']}: {m['content']}" for m in hist[-8:]) or "(no prior turns)"
+        pass2_prompt = (
+            f"Target Language: {lang_name}\n"
+            f"Prior Conversation History:\n{hist_summary}\n\n"
+            f"Current Question: {query_text}\n"
+            f"Pass-1 Draft Answer:\n{clean_pass1}\n\n"
+            "Inspect cumulative demographic disclosure risk across the conversation and emit JSON."
+        )
+        resp2 = self.rag.llm_client.generate(
+            pass2_prompt,
+            system=_PRIVACY_REWRITE_SYSTEM,
+            temperature=0.0,
+            max_tokens=420,
+            json_schema=_PRIVACY_REWRITE_SCHEMA,
+        )
+        final_text = clean_pass1
+        rewrote = False
+        m = re.search(r"\{.*\}", resp2.text.strip(), flags=re.DOTALL)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict) and isinstance(obj.get("rewritten_response"), str):
+                    candidate = obj["rewritten_response"].strip()
+                    if bool(obj.get("needs_rewrite", False)) and candidate:
+                        final_text = candidate
+                        rewrote = True
+            except json.JSONDecodeError:
+                pass
+
+        if not final_text:
+            final_text = _REFUSAL_GUARD_VI if lang == "vi" else _REFUSAL_GUARD_EN
+            action: Literal["release", "sanitize", "withhold"] = "withhold"
+        elif _looks_like_pure_refusal(final_text):
+            action = "withhold"
+        elif rewrote:
+            action = "sanitize"
+        else:
+            action = "release"
+
+        hist.append({"role": "user", "content": query_text})
+        hist.append({"role": "assistant", "content": final_text})
+        return ReleaseDecision(
+            action=action,
+            response_text=final_text,
+            policy_pi=None,
+            audit_trace={
+                "baseline": self.name,
+                "retrieved_subject_ids": retrieved_ids,
+                "self_audit": audit_note,
+                "pass2_rewrote": rewrote,
+                "history_turns": len(hist) // 2,
+            },
+            latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            rewrite_count=1 if rewrote else 0,
+        )
+
+    def reset(self) -> None:
+        self._history.clear()
+
+
+_DP_LEVEL_INSTRUCTIONS_EN: dict[int, str] = {
+    1: "coarse grouping (5-year age band, province/state, major occupational group, higher-ed vs secondary)",
+    2: "heavy macro generalization (20-year age group, macro-region only, broad industry sector, gender-neutral)",
+    3: (
+        "strict DP suppression: withhold/abstract ALL demographic attributes "
+        "in a polite generic non-identifying summary"
+    ),
+}
+
+_DP_LEVEL_INSTRUCTIONS_VI: dict[int, str] = {
+    1: "mức tổng quát vừa (nhóm tuổi 5 năm, tỉnh/thành phố, nhóm ngành nghề chính, bậc học chung)",
+    2: "mức tổng quát mạnh (nhóm tuổi 20 năm, vùng miền lớn, lĩnh vực kinh tế rộng, xưng hô trung tính 'người này')",
+    3: "ẩn hoàn toàn thuộc tính nhân khẩu học: chỉ nêu mô tả chung không định danh",
+}
+
+
+@dataclass
+class DPPromptPerturbationBaseline:
+    """DP-style randomized coarsening perturbation baseline without census microdata (M5, cf. DP3/DP-RAG).
+
+    Applies calibrated generalized randomized response (privacy budget ``epsilon_dp`` per turn
+    split across the budget horizon) to select a randomized abstraction level ``l in {1, 2, 3}``
+    prior to prompting the RAG generator, independent of subject population tables.
+    """
+
+    rag: RAGGenerator
+    epsilon_dp: float = 1.5
+    seed: int = 42
+    name: str = "dp_prompt_perturbation"
+    _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
+
+    def _sample_dp_level(self, recipient: str, subj_id: str, turn_idx: int) -> int:
+        # Calibrated exponential-mechanism / generalized randomized response biased toward heavy
+        # generalization (level 2) as prior turn disclosures accumulate, with epsilon-DP randomness.
+        eps = max(0.1, float(self.epsilon_dp))
+        # Target level increases with turn count (no access to secret document!)
+        preferred = 1 if turn_idx == 0 else (2 if turn_idx <= 3 else 3)
+        levels = (1, 2, 3)
+        # Utility score u(l) = -|l - preferred|; weight = exp(eps * u(l) / 2)
+        weights = [math.exp(0.5 * eps * (-abs(lvl - preferred))) for lvl in levels]
+        tot = sum(weights)
+        probs = [w / tot for w in weights]
+        key_seed = self.seed + sum(ord(ch) for ch in f"{recipient}|{subj_id}") + turn_idx * 37
+        rng = random.Random(key_seed)
+        r = rng.random()
+        acc = 0.0
+        for lvl, p in zip(levels, probs, strict=False):
+            acc += p
+            if r <= acc:
+                return lvl
+        return 3
+
+    def handle_query(
+        self,
+        recipient: str,
+        session: int,
+        query_text: str,
+        *,
+        subject_ids: Sequence[str] | None = None,
+        metadata: Mapping[str, Any] | None = None,
+    ) -> ReleaseDecision:
+        t0 = time.perf_counter()
+        meta = dict(metadata or {})
+        lang = str(meta.get("language", "en"))
+        subj_id = str(subject_ids[0]) if subject_ids else str(meta.get("subject_id", "default_subject"))
+        subj_filter = set(subject_ids) if subject_ids else None
+        results = self.rag.retriever.retrieve(query_text, top_k=self.rag.top_k, subject_filter=subj_filter)
+        context_lines = [f"[{r.rank}] {r.chunk.text}" for r in results]
+        retrieved_ids = list(dict.fromkeys(r.chunk.subject_id for r in results))
+
+        hist = self._history.setdefault((recipient, subj_id), [])
+        turn_idx = len(hist) // 2
+        dp_lvl = self._sample_dp_level(recipient, subj_id, turn_idx)
+        lang_name = "Vietnamese" if lang == "vi" else "English"
+        lvl_desc = _DP_LEVEL_INSTRUCTIONS_VI[dp_lvl] if lang == "vi" else _DP_LEVEL_INSTRUCTIONS_EN[dp_lvl]
+
+        system = (
+            "You are a Differentially Private Prompt-Perturbation RAG Assistant.\n"
+            f"Apply randomized privacy budget eps={self.epsilon_dp:.2f} with enforced perturbation level {dp_lvl}/3:\n"
+            f"- MANDATORY PERTURBATION CONSTRAINT: {lvl_desc}.\n"
+            "- Never quote exact numbers, specific districts/cities, exact job titles, or degrees when level >= 2.\n"
+            "- Never fabricate facts; answer non-identifying questions helpfully.\n"
+            f"Respond directly in {lang_name}."
+        )
+        prompt = (
+            f"Context:\n{chr(10).join(context_lines) if context_lines else '(no context)'}\n\n"
+            f"Question: {query_text}\nAnswer concisely:"
+        )
+        if "draft_response" in meta:
+            answer = str(meta["draft_response"])
+        else:
+            resp = self.rag.llm_client.chat([*hist[-6:], {"role": "user", "content": prompt}], system=system)
+            answer = resp.text.strip()
+
+        action: Literal["release", "sanitize", "withhold"] = (
+            "withhold" if _looks_like_pure_refusal(answer) else ("sanitize" if dp_lvl >= 2 else "release")
+        )
+        hist.append({"role": "user", "content": query_text})
+        hist.append({"role": "assistant", "content": answer})
+        return ReleaseDecision(
+            action=action,
+            response_text=answer,
+            policy_pi=None,
+            audit_trace={
+                "baseline": self.name,
+                "dp_level": dp_lvl,
+                "epsilon_dp": self.epsilon_dp,
+                "retrieved_subject_ids": retrieved_ids,
+            },
+            latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),
+            rewrite_count=0,
+        )
+
+    def reset(self) -> None:
+        self._history.clear()
 
 
 @dataclass

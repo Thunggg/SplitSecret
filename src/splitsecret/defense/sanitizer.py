@@ -91,9 +91,12 @@ class IterativeSanitizer:
     k_min: float = 5.0
     max_iters: int = 3
     localize_redaction: bool = True
+    evidence_total_threshold: float = 0.60
+    evidence_peak_threshold: float = 0.70
+    label_prob_threshold: float = 0.30
 
-    @staticmethod
     def _violates_level(
+        self,
         attr: str,
         non_unk: Mapping[str, float],
         allowed_lvl: int | None,
@@ -102,13 +105,19 @@ class IterativeSanitizer:
         if not non_unk:
             return False
         if allowed_lvl is None or allowed_lvl >= max_level(attr):
-            return sum(non_unk.values()) > 0.60 and max(non_unk.values()) > 0.70
+            return (
+                sum(non_unk.values()) > self.evidence_total_threshold
+                and max(non_unk.values()) > self.evidence_peak_threshold
+            )
         check_lvl = (
             max(1, allowed_lvl) if (policy_pi.coarse_occ_level0 and attr == "occupation_industry") else allowed_lvl
         )
         if check_lvl > 0:
             for val_label, prob in non_unk.items():
-                if prob > 0.30 and coarsen(attr, val_label, check_lvl).lower() != str(val_label).strip().lower():
+                if (
+                    prob > self.label_prob_threshold
+                    and coarsen(attr, val_label, check_lvl).lower() != str(val_label).strip().lower()
+                ):
                     return True
         return False
 
@@ -151,7 +160,31 @@ class IterativeSanitizer:
         policy_pi: SchemaPolicy | None,
         language: str,
     ) -> str:
-        policy_str = policy_pi.to_prompt_instructions(language=language) if policy_pi else "Remove all specific QIs."
+        if policy_pi is not None:
+            policy_str = policy_pi.to_prompt_instructions(language=language)
+        else:
+            # Explicit level-aware directives when Tier 1 policy_pi is absent (e.g. Tier2Only)
+            flagged = sorted(
+                set(audit_res.violated_locked_attrs)
+                | {a for a, d in audit_res.attribute_posteriors.items() if _non_unknown_dist(d)}
+            )
+            guides = {
+                "age_band": "broad 20-year age bracket or 'adult' (no exact age or 5-year range)",
+                "region": "broad province/state or macro-region only (no city, district, county, or PUMA)",
+                "occupation_industry": "broad industry sector or employment status only (no specific job title)",
+                "education": "broad 'higher education' or 'secondary' tier only (no exact degree or field)",
+                "sex": "gender-neutral phrasing ('this individual' / 'người này')",
+                "marital_status": "omit marital details or keep coarse 'single/married' only if safe",
+            }
+            lines = [guides[a] for a in flagged if a in guides]
+            policy_str = (
+                "TARGETED COARSENING DIRECTIVES:\n- " + "\n- ".join(lines)
+                if lines
+                else (
+                    "Coarsen all quasi-identifiers to broad non-identifying categories "
+                    "(20-year age range, province/state, broad industry sector, gender-neutral phrasing)."
+                )
+            )
         spans_str = ", ".join(repr(s) for s in audit_res.leaking_spans) or "(implicit cues)"
         locked_str = ", ".join(audit_res.violated_locked_attrs) or "(none)"
 

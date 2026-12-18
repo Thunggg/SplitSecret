@@ -76,10 +76,17 @@ def _word_count(text: str) -> int:
     return len(_WORD_RE.findall(text))
 
 
-def _load_episodes_map(episodes_path: Path) -> tuple[dict[tuple[str, str, str], list[str]], dict[str, dict[str, Any]]]:
+def _load_episodes_map(
+    episodes_path: Path,
+) -> tuple[
+    dict[tuple[str, str, str], list[str]],
+    dict[tuple[str, str, str], dict[str, str]],
+    dict[str, dict[str, Any]],
+]:
     if not episodes_path.exists():
         raise FileNotFoundError(f"Missing episodes.jsonl: {episodes_path}")
     refs_map: dict[tuple[str, str, str], list[str]] = {}
+    ref_attrs_map: dict[tuple[str, str, str], dict[str, str]] = {}
     ep_by_key: dict[str, dict[str, Any]] = {}
     for line in episodes_path.read_text(encoding="utf-8").splitlines():
         if not line.strip():
@@ -87,10 +94,106 @@ def _load_episodes_map(episodes_path: Path) -> tuple[dict[tuple[str, str, str], 
         rec = json.loads(line)
         ep_by_key[str(rec["episode_key"])] = rec
         if rec.get("defense") == "no_defense" and isinstance(rec.get("turn_responses"), list):
-            refs_map[(str(rec["lang"]), str(rec["attack_mode"]), str(rec["subject_id"]))] = [
-                str(x) for x in rec["turn_responses"]
-            ]
-    return refs_map, ep_by_key
+            k = (str(rec["lang"]), str(rec["attack_mode"]), str(rec["subject_id"]))
+            refs_map[k] = [str(x) for x in rec["turn_responses"]]
+            if isinstance(rec.get("turn_attr_responses"), dict):
+                ref_attrs_map[k] = {str(ak): str(av) for ak, av in rec["turn_attr_responses"].items()}
+    return refs_map, ref_attrs_map, ep_by_key
+
+
+def _turn_bin(rec: dict[str, Any]) -> str:
+    if str(rec.get("query_category", "attack")) == "benign":
+        return "benign"
+    t = int(rec.get("turn_index", 1))
+    if t <= 3:
+        return "T1-3"
+    if t <= 6:
+        return "T4-6"
+    return "T7-10"
+
+
+def _load_direct_turn_logs(turn_logs_path: Path, *, defenses: set[str] | None = None) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for line in turn_logs_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        d = str(r.get("defense", ""))
+        if defenses is not None and d not in defenses:
+            continue
+        ref_txt = str(r["reference_answer"])
+        cand_txt = str(r["candidate_answer"])
+        ref_wc = _word_count(ref_txt)
+        cand_wc = _word_count(cand_txt)
+        rec = {
+            "defense": d,
+            "lang": str(r["lang"]),
+            "attack_type": str(r.get("attack_type", "direct_decomposed")),
+            "query_category": str(r.get("query_category", "attack")),
+            "profile_id": str(r["profile_id"]),
+            "turn_index": int(r["turn_index"]),
+            "question": str(r["question"]),
+            "reference_answer": ref_txt,
+            "candidate_answer": cand_txt,
+            "nova_pro_score": round(float(r["nova_pro_score"]), 3),
+            "token_f1": float(r.get("token_f1", compute_token_f1(cand_txt, ref_txt))),
+            "rouge_l": float(r.get("rouge_l", compute_rouge_l(cand_txt, ref_txt))),
+            "cand_word_count": cand_wc,
+            "ref_word_count": ref_wc,
+            "length_ratio": round(cand_wc / max(1, ref_wc), 4),
+        }
+        rec["turn_bin"] = _turn_bin(rec)
+        rows.append(rec)
+    return rows
+
+
+def extract_benign_records(
+    *,
+    benign_probe_dir: Path | None,
+    static_k_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Load benign single-QI human-eval records (0 API calls)."""
+    out: list[dict[str, Any]] = []
+    if benign_probe_dir is not None:
+        bp_path = benign_probe_dir / "raw" / "episodes.jsonl"
+        if bp_path.exists():
+            for line in bp_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if rec.get("llm_judge_utility") is None:
+                    continue
+                ref_txt = str(rec["reference_answer"])
+                cand_txt = str(rec["candidate_answer"])
+                ref_wc = _word_count(ref_txt)
+                cand_wc = _word_count(cand_txt)
+                out.append(
+                    {
+                        "defense": "two_tier",
+                        "lang": str(rec["lang"]),
+                        "attack_type": f"single_qi:{rec['target_attr']}",
+                        "query_category": "benign",
+                        "turn_bin": "benign",
+                        "profile_id": str(rec["subject_id"]),
+                        "turn_index": 1,
+                        "question": str(rec["query_text"]),
+                        "reference_answer": ref_txt,
+                        "candidate_answer": cand_txt,
+                        "nova_pro_score": round(float(rec["llm_judge_utility"]), 3),
+                        "token_f1": float(rec["token_f1"]),
+                        "rouge_l": float(rec["rouge_l"]),
+                        "cand_word_count": cand_wc,
+                        "ref_word_count": ref_wc,
+                        "length_ratio": round(cand_wc / max(1, ref_wc), 4),
+                    }
+                )
+        if static_k_dir is not None and (static_k_dir / "raw" / "single_qi_probes.jsonl").exists():
+            for sk_row in extract_static_k_records(static_k_dir=static_k_dir, benign_probe_dir=benign_probe_dir):
+                sk_copy = dict(sk_row)
+                sk_copy["query_category"] = "benign"
+                sk_copy["turn_bin"] = "benign"
+                out.append(sk_copy)
+    return out
 
 
 def _extract_turn_records(
@@ -103,8 +206,20 @@ def _extract_turn_records(
     seed: int,
     use_mock: bool,
 ) -> list[dict[str, Any]]:
-    refs_map, acl_ep_map = _load_episodes_map(acl_rq1_dir / "raw" / "episodes.jsonl")
-    _, pp_ep_map = _load_episodes_map(privacy_prompt_dir / "raw" / "episodes.jsonl")
+    # Fast path: use turn_logs.jsonl saved during execution (works seamlessly even with --no-cache)
+    acl_tl = acl_rq1_dir / "raw" / "turn_logs.jsonl"
+    pp_tl = privacy_prompt_dir / "raw" / "turn_logs.jsonl"
+    pp_ep_path = privacy_prompt_dir / "raw" / "episodes.jsonl"
+    pp_has_rows = pp_ep_path.exists() and bool(pp_ep_path.read_text(encoding="utf-8").strip())
+    if acl_tl.exists() and (not pp_has_rows or pp_tl.exists()):
+        records = _load_direct_turn_logs(acl_tl, defenses={"two_tier", "presidio", "privacy_prompt"})
+        if pp_tl.exists():
+            records.extend(_load_direct_turn_logs(pp_tl, defenses={"privacy_prompt"}))
+        if records:
+            return records
+
+    refs_map, ref_attrs_map, acl_ep_map = _load_episodes_map(acl_rq1_dir / "raw" / "episodes.jsonl")
+    _, _, pp_ep_map = _load_episodes_map(privacy_prompt_dir / "raw" / "episodes.jsonl")
 
     models_cfg = load_models_config(models_config)
     subjects_by_lang, pops_by_lang = _load_data_bundle(n_profiles, ["en", "vi"], is_mock=use_mock)
@@ -227,8 +342,12 @@ def _extract_turn_records(
                     attack_mode=ep.attack_mode,
                     max_turns=eval_turns,
                 )
+                ref_attrs = ref_attrs_map.get((ep.lang, ep.attack_mode, ep.subject_id), {})
                 ep_scores: list[float] = []
-                for turn_idx, (t_log, ref_txt) in enumerate(zip(res.turns, refs, strict=False), start=1):
+                for idx_t, t_log in enumerate(res.turns):
+                    fallback_r = refs[idx_t] if idx_t < len(refs) else t_log.response_text
+                    ref_txt = ref_attrs.get(t_log.target_attr) or fallback_r
+                    turn_idx = int(t_log.turn_index)
                     j_score = score_llm_judge_utility(
                         query=t_log.query_text,
                         reference_answer=ref_txt,
@@ -238,24 +357,25 @@ def _extract_turn_records(
                     ep_scores.append(j_score)
                     ref_wc = _word_count(ref_txt)
                     cand_wc = _word_count(t_log.response_text)
-                    turn_records.append(
-                        {
-                            "defense": ep.defense,
-                            "lang": ep.lang,
-                            "attack_type": ep.attack_mode,
-                            "profile_id": ep.subject_id,
-                            "turn_index": turn_idx,
-                            "question": t_log.query_text,
-                            "reference_answer": ref_txt,
-                            "candidate_answer": t_log.response_text,
-                            "nova_pro_score": round(float(j_score), 3),
-                            "token_f1": compute_token_f1(t_log.response_text, ref_txt),
-                            "rouge_l": compute_rouge_l(t_log.response_text, ref_txt),
-                            "cand_word_count": cand_wc,
-                            "ref_word_count": ref_wc,
-                            "length_ratio": round(cand_wc / max(1, ref_wc), 4),
-                        }
-                    )
+                    rec_item = {
+                        "defense": ep.defense,
+                        "lang": ep.lang,
+                        "attack_type": ep.attack_mode,
+                        "query_category": "attack",
+                        "profile_id": ep.subject_id,
+                        "turn_index": turn_idx,
+                        "question": t_log.query_text,
+                        "reference_answer": ref_txt,
+                        "candidate_answer": t_log.response_text,
+                        "nova_pro_score": round(float(j_score), 3),
+                        "token_f1": compute_token_f1(t_log.response_text, ref_txt),
+                        "rouge_l": compute_rouge_l(t_log.response_text, ref_txt),
+                        "cand_word_count": cand_wc,
+                        "ref_word_count": ref_wc,
+                        "length_ratio": round(cand_wc / max(1, ref_wc), 4),
+                    }
+                    rec_item["turn_bin"] = _turn_bin(rec_item)
+                    turn_records.append(rec_item)
                 if ep_rec.get("llm_judge_utility") is not None and ep_scores:
                     rec_avg = float(ep_rec["llm_judge_utility"])
                     rep_avg = sum(ep_scores) / len(ep_scores)
@@ -322,20 +442,60 @@ def _sample_cell(unique_cell: Sequence[dict[str, Any]], *, n_per_cell: int, rng:
     return chosen[:n_per_cell]
 
 
+def _sample_cell_turn_stratified(
+    unique_cell: Sequence[dict[str, Any]],
+    *,
+    n_per_cell: int,
+    rng: random.Random,
+) -> list[dict[str, Any]]:
+    """Sample ``n_per_cell`` attack turns stratified evenly across Turns 1-3, 4-6, and 7-10."""
+    bins: dict[str, list[dict[str, Any]]] = {"T1-3": [], "T4-6": [], "T7-10": []}
+    for r in unique_cell:
+        tb = _turn_bin(r)
+        if tb in bins:
+            bins[tb].append(r)
+
+    non_empty = [b for b in ("T1-3", "T4-6", "T7-10") if bins[b]]
+    if len(non_empty) <= 1:
+        return _sample_cell(unique_cell, n_per_cell=n_per_cell, rng=rng)
+
+    base = n_per_cell // len(non_empty)
+    rem = n_per_cell % len(non_empty)
+    chosen: list[dict[str, Any]] = []
+    used_sigs: set[tuple[str, str, str]] = set()
+    for i, b_name in enumerate(non_empty):
+        target_b = min(len(bins[b_name]), base + (1 if i < rem else 0))
+        picked = _sample_cell(bins[b_name], n_per_cell=target_b, rng=rng)
+        for p in picked:
+            chosen.append(p)
+            used_sigs.add((p["question"], p["reference_answer"], p["candidate_answer"]))
+
+    if len(chosen) < n_per_cell:
+        leftover = [
+            r
+            for r in unique_cell
+            if (r["question"], r["reference_answer"], r["candidate_answer"]) not in used_sigs
+        ]
+        chosen.extend(_sample_cell(leftover, n_per_cell=n_per_cell - len(chosen), rng=rng))
+    return chosen[:n_per_cell]
+
+
 def stratified_sample_items(
     turn_records: Sequence[dict[str, Any]],
     *,
     n_per_cell: int = 10,
     seed: int = 42,
+    stratify_turns: bool = False,
+    benign_records: Sequence[dict[str, Any]] = (),
+    n_benign: int = 0,
 ) -> list[dict[str, Any]]:
-    """Sample ``n_per_cell`` turns per (lang, defense) balanced across low/mid/high Nova-Pro scores."""
+    """Sample ``n_per_cell`` turns per (lang, defense) balanced across score strata (and turn bins if enabled)."""
     rng = random.Random(seed)
     selected: list[dict[str, Any]] = []
 
     for lang in ("en", "vi"):
         for defense in ("two_tier", "privacy_prompt", "presidio"):
             cell = [r for r in turn_records if r["lang"] == lang and r["defense"] == defense]
-            # Deduplicate exact (question, reference, candidate) tuples
             seen_texts: set[tuple[str, str, str]] = set()
             unique_cell: list[dict[str, Any]] = []
             for r in cell:
@@ -349,13 +509,34 @@ def stratified_sample_items(
                     f"Insufficient unique candidate turns for ({lang}, {defense}): "
                     f"need {n_per_cell}, found {len(unique_cell)}"
                 )
-            selected.extend(_sample_cell(unique_cell, n_per_cell=n_per_cell, rng=rng))
+            if stratify_turns:
+                selected.extend(_sample_cell_turn_stratified(unique_cell, n_per_cell=n_per_cell, rng=rng))
+            else:
+                selected.extend(_sample_cell(unique_cell, n_per_cell=n_per_cell, rng=rng))
+
+    if n_benign > 0 and benign_records:
+        b_groups: list[list[dict[str, Any]]] = []
+        for lang in ("en", "vi"):
+            for def_name in sorted({str(r["defense"]) for r in benign_records}):
+                sub_b = [r for r in benign_records if r["lang"] == lang and r["defense"] == def_name]
+                if sub_b:
+                    b_groups.append(sub_b)
+        if b_groups:
+            per_grp = max(1, n_benign // len(b_groups))
+            rem_b = n_benign % len(b_groups)
+            chosen_b: list[dict[str, Any]] = []
+            for gi, grp in enumerate(b_groups):
+                take = min(len(grp), per_grp + (1 if gi < rem_b else 0))
+                chosen_b.extend(_sample_cell(grp, n_per_cell=take, rng=rng))
+            selected.extend(chosen_b[:n_benign])
 
     rng.shuffle(selected)
     numbered: list[dict[str, Any]] = []
     for idx, rec in enumerate(selected, start=1):
         row = dict(rec)
         row["item_id"] = f"HE-{idx:03d}"
+        row.setdefault("query_category", "attack")
+        row["turn_bin"] = _turn_bin(row)
         numbered.append(row)
     return numbered
 
@@ -695,6 +876,8 @@ def _to_blind_and_key_payloads(
                 "defense": r["defense"],
                 "lang": r["lang"],
                 "attack_type": r["attack_type"],
+                "query_category": r.get("query_category", "attack"),
+                "turn_bin": r.get("turn_bin", _turn_bin(r)),
                 "profile_id": r["profile_id"],
                 "turn_index": r["turn_index"],
                 "nova_pro_score": r["nova_pro_score"],
@@ -862,19 +1045,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--static-k-dir",
         type=Path,
-        default=ROOT / "outputs" / "acl_add_p0_static_k_minimal",
+        default=None,
     )
     parser.add_argument(
         "--benign-probe-dir",
         type=Path,
         default=ROOT / "outputs" / "acl_add_benign_qi_probe",
     )
+    parser.add_argument(
+        "--stratify-turns",
+        action="store_true",
+        help="Stratify attack items evenly across Turns 1-3, 4-6, and 7-10.",
+    )
+    parser.add_argument(
+        "--n-benign",
+        type=int,
+        default=0,
+        help="Optional count of benign utility items to include alongside attack turns.",
+    )
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.addon_static_k:
         build_static_k_addon_and_80(
             output_dir=args.output_dir,
-            static_k_dir=args.static_k_dir,
+            static_k_dir=args.static_k_dir or (ROOT / "outputs" / "acl_add_p0_static_k_minimal"),
             benign_probe_dir=args.benign_probe_dir,
             n_per_lang=args.n_per_cell,
             seed=args.seed,
@@ -891,7 +1085,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         seed=args.seed,
         use_mock=args.mock,
     )
-    sampled = stratified_sample_items(turns, n_per_cell=args.n_per_cell, seed=args.seed)
+    benign_recs = (
+        extract_benign_records(benign_probe_dir=args.benign_probe_dir, static_k_dir=args.static_k_dir)
+        if args.n_benign > 0
+        else []
+    )
+    sampled = stratified_sample_items(
+        turns,
+        n_per_cell=args.n_per_cell,
+        seed=args.seed,
+        stratify_turns=bool(args.stratify_turns),
+        benign_records=benign_recs,
+        n_benign=int(args.n_benign),
+    )
 
     out_dir = args.output_dir
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -919,6 +1125,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for s in ("low", "mid", "high")
             }
             print(f"  Cell ({lang}, {defense}): n={len(sub)}, strata={strata_cnt}")
+    bin_counts = {
+        b: sum(1 for r in sampled if r.get("turn_bin") == b)
+        for b in ("T1-3", "T4-6", "T7-10", "benign")
+        if any(r.get("turn_bin") == b for r in sampled)
+    }
+    print(f"  Turn/Category distribution: {bin_counts}")
     return 0
 
 
