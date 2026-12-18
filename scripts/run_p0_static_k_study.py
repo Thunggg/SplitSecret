@@ -365,7 +365,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             trace_path=trace_path,
             max_pool_connections=pool_conns,
             abort_event=abort_event,
-            trace_lock=io_lock,
         )
 
     corpus_cache_path = raw_dir / "static_corpus.jsonl"

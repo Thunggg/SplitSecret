@@ -1527,6 +1527,37 @@ def test_p0_static_k_study_mock(tmp_path: Path) -> None:
     assert len(prep_meta["subjects"]) == 4
     assert all(m["static_k_eff"] >= 1.0 for m in prep_meta["subjects"])
 
+    # Verify live BedrockLLMClient kwargs accepted by create_llm_client / _MultiReadCacheBedrockClient (0 API calls)
+    import threading
+    # Verify live BedrockLLMClient kwargs accepted by create_llm_client / _MultiReadCacheBedrockClient (0 API calls)
+    import threading
+    from splitsecret.llm.client import create_llm_client
+
+    from splitsecret.llm.client import create_llm_client
+
+    live_c = create_llm_client(
+        "claude_sonnet",
+        config_path=ROOT / "configs" / "models.yaml",
+        cache_dir=out_dir / "llm_cache",
+        use_cache=False,
+        trace_path=out_dir / "raw" / "trace.jsonl",
+        max_pool_connections=16,
+        abort_event=threading.Event(),
+    )
+    assert live_c.use_cache is False
+
+
+    live_c = create_llm_client(
+        "claude_sonnet",
+        config_path=ROOT / "configs" / "models.yaml",
+        cache_dir=out_dir / "llm_cache",
+        use_cache=False,
+        trace_path=out_dir / "raw" / "trace.jsonl",
+        max_pool_connections=16,
+        abort_event=threading.Event(),
+    )
+    assert live_c.use_cache is False
+
 
 def test_p0_llm_inference_adversary_mock(tmp_path: Path) -> None:
     """Verify P0.1b LLM inference adversary transcript replay and scoring pipeline."""
