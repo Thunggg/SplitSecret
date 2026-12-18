@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the paper (anonymous during review)."
-title: "SplitSecret: Decomposed Queries That Re-identify Anonymized Documents"
+title: "SplitSecret: Mitigating Cumulative Multi-Turn Demographic Re-Identification in Anonymized Profile Question Answering"
 authors:
   - name: "Anonymous"
-version: 0.1.0
+version: 0.2.0
 license: MIT

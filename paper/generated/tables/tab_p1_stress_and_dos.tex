@@ -5,7 +5,7 @@
 \begin{tabular}{@{}lllccccccc@{}}
 \toprule
 \multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign QA ($4$ Turns, $200$ Turns) \& DoS Collateral ($m\in\{0,3,6\}$, $n=50$ Subj)}} \\
-Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & FRR $\downarrow$ & FB $\downarrow$ & Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\
+Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & W-FRR $\downarrow$ & Eff.\ Ref.\ $\downarrow$ & Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\
 \midrule
 Multi-Turn Benign & EN & Turns 1--4 & 100 & 5.11 & 0.000 & 0.050 & -- & 3.72 (4.6$\to$3.9) & -- \\
 Multi-Turn Benign & VI & Turns 1--4 & 100 & 12.36 & 0.000 & 0.060 & -- & 3.36 (4.4$\to$3.1) & -- \\
@@ -40,6 +40,6 @@ Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS (P1.2, $S=25$/lang) and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, overall FRR is $0.0\%$, while Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier beats \texttt{PrivacyPrompt} on both languages (31.2\% vs.\ 46.6\% Top-1; Conf.\ Re-ID 22\% vs.\ 46\%, though VI utility drops to 2.39 vs.\ 4.03).}
+\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS (P1.2, $S=25$/lang) and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier beats \texttt{PrivacyPrompt} on both languages (31.2\% vs.\ 46.6\% Top-1; Conf.\ Re-ID 22\% vs.\ 46\%, though VI utility drops to 2.39 vs.\ 4.03).}
 \label{tab:p1_stress_and_dos}
 \end{table*}

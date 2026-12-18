@@ -1,27 +1,24 @@
-# Artifact appendix
+# Artifact Appendix
 
-**Artifact.** Python package `splitsecret` with configs, tests and scripts that regenerate every data-driven table and figure in the submission (Table 1, Table 2, Figure 3) from fixed seeds.
+**Artifact.** Python package `splitsecret` (`src/splitsecret/`), end-to-end experiment scripts (`scripts/`), paper artifact builder (`scripts/build_acl_paper_artifacts.py`), offline test suite (`tests/`), anonymized blind human-evaluation records (`outputs/acl_add_human_eval/`), and the LaTeX manuscript (`paper/`).
 
-**Requirements.** Python 3.11+, CPU only, under 1 GB RAM, no network, no dataset, no model, no credentials.
+**Scope & Excluded Raw Files.** Per microdata licensing and double-blind constraints, raw census files (`data_raw/`, ACS PUMS California 2024 and IPUMS Vietnam 2019), API credentials (`.env`), and full raw Bedrock JSONL transcripts are excluded from the anonymous code archive. All derived paper tables (`paper/generated/tables/*.tex`), figures (`paper/generated/figures/*.pdf`), statistical test summaries (`paper/generated/analysis/statistical_tests.md`), and anonymized blind human-eval JSONs (`blind_items.json`, `blind_key.json`, `human_ratings.json`, `human_ratings_rater_2.json`) are included alongside scripts to reproduce the full pipeline.
 
-**Install and test (about 1 minute).**
+**Install & Offline Verification (CPU, < 2 minutes, 0 API calls):**
 
 ```bash
 python -m pip install -e .[dev]
-pytest -q
+ruff check src tests
+pytest -q -k "not test_live_bedrock"
 ```
 
-**Reproduce the paper's CSVs (seconds).**
+**Re-Running End-to-End LLM / GPU Experiments (Optional, Requires Own Credentials & Raw Census Files):**
+
+- **API Models (AWS Bedrock `us-east-1`):** `Claude Sonnet 4.6`, `Nova Pro`, `DeepSeek V3.2`, `Llama 3.3 70B`, `Claude Haiku 4.5` (judge for Nova Pro), and `Cohere Embed Multilingual v3`.
+- **GPU Guardrail (Optional `llama_guard_3`):** `meta-llama/Llama-Guard-3-8B` (4-bit quantization via `transformers` on CUDA GPU).
+- Main end-to-end scripts: `scripts/run_e2e_experiments.py`, `scripts/run_p0_static_k_study.py`, `scripts/run_p0_llm_inference_adversary.py`, `scripts/run_p1_multisubject_rag.py`, `scripts/run_p1_adaptive_unstructured_stress.py`, `scripts/run_p1_benign_dos_study.py`, `scripts/run_p1_side_channel_simulation.py`, `scripts/run_p2_hybrid_open_qi_study.py`.
+- Recompute human evaluation statistics offline:
 
 ```bash
-python scripts/run_experiment.py --config configs/rq2.yaml --stage all
-ls outputs/real_experiment__rq2_count_variants__*/paper_csv/
+python scripts/analyze_human_eval.py --blind-key outputs/acl_add_human_eval/blind_key.json --rater1 outputs/acl_add_human_eval/human_ratings.json --rater2 outputs/acl_add_human_eval/human_ratings_rater_2.json --output-dir outputs/acl_add_human_eval
 ```
-
-The files `main.csv`, `sweep.csv`, `stress.csv`, `populations.csv`, `summary.csv` and `counts.csv` have the names and columns the LaTeX reads from `results/`. With the original Node.js evaluator present, `pytest tests/test_reproducibility.py` checks byte equality with it.
-
-**Expected behavior that does not depend on the generated values.** The persistent exact ledger never admits a below-threshold release (the run aborts with `InvariantViolation` otherwise). The turn-local control releases every stress sequence when each single field value has support of at least τ.
-
-**Provenance.** Each run writes `run_record.json` with config, seeds, versions, hardware, timestamps and output checksums. `scripts/export_for_paper.py` copies only `real_experiment` runs whose checksums verify.
-
-**Scope.** The artifact evaluates the release rule on pre-attributed proposals over fictional populations, as in the paper. It contains no natural-language extraction, model inference or real data.

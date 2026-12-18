@@ -1,11 +1,14 @@
-# SplitSecret
+# SplitSecret Manuscript (`paper/`)
 
-An anonymous ACL-format manuscript and a reproducible evaluation of a pre-release disclosure ledger on synthetic fixtures.
+Anonymous ACL-format LaTeX manuscript for *"SplitSecret: Mitigating Cumulative Multi-Turn Demographic Re-Identification in Anonymized Profile Question Answering"*.
 
-1. Run the evaluation with `node code/evaluate.mjs` from this directory.
-2. Build with `latexmk -pdf main.tex` if Perl and latexmk are available.
-3. For a direct MiKTeX or TeX Live build, run `pdflatex main.tex`, then `bibtex main`, then `pdflatex main.tex` twice. The expected output is `main.pdf`.
+## Build Instructions
 
-The tables and plot read the results CSVs at compilation. See [evaluation details](code/README.md), [scope alignment](audit/topic_alignment_check.md), and [submission review](audit/reviewer_audit.md).
+```bash
+pdflatex -interaction=nonstopmode main.tex
+bibtex main
+pdflatex -interaction=nonstopmode main.tex
+pdflatex -interaction=nonstopmode main.tex
+```
 
-The reference figure previews are workspace review material. They are images of the supplied papers and are outside the manuscript and reproducibility artifact.
+All generated tables (`paper/generated/tables/*.tex`), figures (`paper/generated/figures/*.pdf`), and statistical summaries (`paper/generated/analysis/*.md`) are produced by `scripts/build_acl_paper_artifacts.py`.

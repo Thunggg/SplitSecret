@@ -1,4 +1,4 @@
-\begin{thebibliography}{18}
+\begin{thebibliography}{20}
 \providecommand{\natexlab}[1]{#1}
 
 \bibitem[{Garfinkel(2015)}]{garfinkel2015deidentification}
@@ -13,6 +13,13 @@ Chengquan Guo, Zhaorun Chen, Zinan Lin, Xiaodong Liu, and Bo~Li. 2026.
 \newblock \href {https://arxiv.org/abs/2610.19158} {{AgentCIScope}: Grounded
   contextual integrity evaluation for {LLM} agents}.
 \newblock arXiv:2610.19158.
+
+\bibitem[{Huang et~al.(2026)Huang, Haffari, Yuan, and Qu}]{huang2026conformal}
+Shuo Huang, Gholamreza Haffari, Xingliang Yuan, and Lizhen Qu. 2026.
+\newblock Conformal privacy auditing: Calibrated re-identification attacks with
+  statistical guarantees.
+\newblock In \emph{Proceedings of the 2026 Conference on Empirical Methods in
+  Natural Language Processing}.
 
 \bibitem[{Kenthapadi et~al.(2005)Kenthapadi, Mishra, and
   Nissim}]{kenthapadi2005simulatable}
@@ -146,5 +153,14 @@ Shenglai Zeng, Jiankun Zhang, Pengfei He, Yue Xing, Yiding Liu, Han Xu, Jie
   the bad: Exploring privacy issues in retrieval-augmented generation ({RAG})}.
 \newblock In \emph{Findings of the Association for Computational Linguistics
   (ACL 2024)}, pages 4505--4524.
+
+\bibitem[{Zheng et~al.(2026)Zheng, Zhang, Yuan, Cheng, Zhang, Song, and
+  Shen}]{zheng2026dp3}
+Lele Zheng, Chao Zhang, Feiyang Yuan, Ke~Cheng, Tao Zhang, Anxiao Song, and
+  Yulong Shen. 2026.
+\newblock {DP}$^3$: Differentially private prompt perturbation for multi-turn
+  {LLM} inference.
+\newblock In \emph{Findings of the Association for Computational Linguistics:
+  ACL 2026}.
 
 \end{thebibliography}

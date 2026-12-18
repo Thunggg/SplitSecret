@@ -1,28 +1,12 @@
-# Baselines and adapters
+# End-to-End Defenses & Baselines (`src/splitsecret/baselines/e2e_baselines.py`)
 
-## Implemented (the draft's controls)
+## Defenses Evaluated in the Paper
 
-All five are `Ledger` configurations in `baselines/controls.py`, fully specified by the draft's Section 5.2:
-
-| key | scope | estimator |
-|---|---|---|
-| turn | turn (no history) | exact joint |
-| session | per subject and session | exact joint |
-| marginal | persistent | one-way marginals (Eq. 2) |
-| coarse | persistent | coarsened joint cells |
-| joint | persistent | exact joint (the proposed ledger) |
-
-## Dummies (tests only)
-
-`baselines/dummy.py`: `AlwaysRelease`, `AlwaysWithhold`. They bound the outcomes in tests and are never reported as baselines.
-
-## External stubs (outside the draft)
-
-`baselines/external_wrappers.py` holds interfaces for the idea plan's comparators, which the draft does not evaluate: `LlamaGuard3Wrapper`, `PrivacyAlignPromptWrapper` (anchor #19159), `DecompositionMonitorWrapper` (anchor #30528). Each implements the `ReleasePolicy` protocol and raises `NotImplementedError`.
-
-To add one for an end-to-end study:
-
-1. Implement `decide(recipient, session, predicates) -> bool` and `reset()`. Model-based guardrails also need the proposal text and dialogue history; extend `Proposal` and the evaluator to pass them.
-2. Load weights from a local `model.path`. Read API keys from environment variables only (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`; for an institutional gateway, the variable it documents). Never store keys in configs.
-3. Fix model version, temperature (0) and seed; log every prompt and response to `raw/trace.jsonl`; record model names, revisions and dates in `run_record.json` (`models`, `api_models`).
-4. Add the policy to the evaluator's registry and a dummy-backed test.
+- **`no_defense`**: Unfiltered RAG generation baseline.
+- **`presidio`**: Turn-local NER/PII redaction (`Presidio`) over retrieved/generated prose without cross-turn demographic state.
+- **`llama_guard_3`**: Real 4-bit quantized `meta-llama/Llama-Guard-3-8B` turn-local safety screen (CUDA GPU backend `hf_local` or HuggingFace endpoint).
+- **`privacy_prompt`**: Strong multi-turn privacy-aware prompting + `<self_audit>` chain-of-thought baseline receiving full session dialogue history and $k \ge 5$ generalization instructions.
+- **`passive_cumulative_refusal`**: Stateful multi-turn cumulative detector (`RAGGenerator` + `ShadowInferenceAuditor` + Bayesian soft ledger) that withholds (`action="withhold"`) once cumulative posterior support drops below $k_{\min}$.
+- **`static_k`**: Offline minimal/standard static $k$-anonymized pre-coarsening baseline (`scripts/run_p0_static_k_study.py`).
+- **`tier1_only` / `tier2_only` / `two_tier` (`SplitSecret`)**: Pre-generation Kish coarsening (Tier 1), post-generation shadow auditing + subject-keyed Bayesian soft ledger + bounded rewriting (Tier 2), and full Two-Tier synergy (`src/splitsecret/defense/`).
+- **`hybrid_open_qi`**: Canonical `Two-Tier` composed with a single-pass open-vocabulary identifier classifier--rewriter (`scripts/run_p2_hybrid_open_qi_study.py`).

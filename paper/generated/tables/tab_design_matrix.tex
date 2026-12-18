@@ -7,13 +7,13 @@
 \toprule
 Experiment Split & $S$ & Modes & Eval.\ Eps & Fresh API ($>\$0$) / GPU & Cache / Condition Reuse Note \\
 \midrule
-RQ1 + Prompt + PassiveRef & 25 & 2 (dir, imp) & 600 & 306 & 100 GPU Guard + 306 API (incl.\ PassiveRef); 294 RQ2 hits \\
+RQ1 + Prompt + PassiveRef & 25 & 2 (dir, imp) & 600 & 306 & 100 GPU Guard + 206 API (incl.\ PassiveRef); 294 RQ2 hits \\
 RQ2 Component Ablation & 25 & 3 (+side\_chan) & 600 & 600 & 100\% fresh uncached API (incl.\ 200 side\_channel\_prober) \\
 RQ3 Per-User vs.\ Global & 20 & 2 (syb, imp) & 1280 & 789 & 640 fresh Per-User + 149 Global; 320 No-Def reuse + 171 hits \\
 RQ3 Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached (Llama 3.3 + Nova Pro + Sonnet auditor) \\
 RQ4 Trade-off + Guard GPU & 20 & 1+1 (dir, ben) & 560 & 333 & 80 GPU Guard ($k{=}3,5,10$) + 253 API; 160 Presidio $k{=}5,10$ reuse $k{=}3$ \\
 Prior-Mismatch ($\mathcal{P}_{\mathrm{aux}}$) & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached (Dirichlet Drift + Domain Skew) \\
-Adaptive + Unstruct.\ Stress & 10--25 & 2 (evd, unst) & 140 & 75 & 100\% uncached (100 S=25 evading + 40 out-of-6-QI) \\
+Adaptive + Unstruct.\ Stress & 10--25 & 2 (evd, unst) & 140 & 75 & 35 fresh + 65 cache hits (S=25 evading) + 40 fresh out-of-6-QI \\
 Benign \& DoS Extensions & 20--25 & non-QI/6-QI/DoS & 154 & 97 & 40 PP + 40 PR + 24 single-QI + 50 S=25 4t/DoS subj. \\
 Minimal Static $k$ (P1.7a) & 10--20 & atk+sq+4t ben & 124 & 124 & 100\% uncached Minimal Static-$k$ (80 atk + 24 single-QI + 20 4t subj) \\
 LLM Adversary (DeepSeek) & 25 & 2 (dir, imp) & 300 & 300 & 300 fresh DeepSeek V3.2 calibrated adversary evals (RQ1 replay) \\

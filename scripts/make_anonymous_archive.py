@@ -90,7 +90,7 @@ def main() -> int:
         and not p.relative_to(ROOT).as_posix().startswith(EXCLUDE_PATH_PREFIXES)
         and p.name not in EXCLUDE_FILES
         and not p.name.endswith("_ai_prompt.md")
-        and p.suffix.lower() not in EXCLUDE_SUFFIXES
+        and not any(p.name.lower().endswith(sfx) for sfx in EXCLUDE_SUFFIXES)
         and not (
             p.suffix.lower() == ".png"
             and p.parts[-3:-1] == ("generated", "figures")

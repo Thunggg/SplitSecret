@@ -37,7 +37,7 @@ Evaluating anonymity via min-entropy support (equivalently peak risk $1/\max_i P
 we also compute strict unsmoothed intersection metrics $(k_{\mathrm{strict},t}, p_{\mathrm{strict},t}^{\max})$ on normalized $P_{t-1}(i)\prod_a \frac{s_{t,a}(i)}{\max_j s_{t,a}(j)}$ and enforce a \textbf{monotonic safety envelope} $k_t^{\mathrm{mono}} = \min(k_{t-1}^{\mathrm{mono}}, k_{\infty}(P_t), k_{\mathrm{strict},t})$ and $p_t^{\max} = \max(p_{t-1}^{\max}, \max_i P_t(i), p_{\mathrm{strict},t}^{\max})$ (simultaneously auditing $\mathcal{P}_{\mathrm{corpus}}$ if present). Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion.
 
 \paragraph{Bounded Iterative Sanitizer.}
-In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$, if any $\pi$-locked or unsolicited QI carries posterior evidence $> 0.60$ total / $>0.70$ peak, or if any auditor-extracted label ($\text{prob} > 0.30$) fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a)) \ne v$ at permitted level $\ell_{\pi}(a) > 0$. On violation, \texttt{IterativeSanitizer} rewrites only leaking spans toward $\pi$ for up to $M=3$ steps ($\le 7$ calls/turn), otherwise returning document-independent \texttt{GENERIC\_SAFE\_FALLBACK} (note $P_1 \le 1/k_{\min}$ is an auditor-ledger guarantee rather than a hard bound under auditor--attacker extractor mismatch).
+In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$, if any $\pi$-locked or unsolicited QI carries posterior evidence $> 0.60$ total / $>0.70$ peak, or if any auditor-extracted label ($\text{prob} > 0.30$) fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a)) \ne v$ at permitted level $\ell_{\pi}(a) > 0$. On violation, \texttt{IterativeSanitizer} rewrites only leaking spans toward $\pi$ for up to $M=3$ steps ($\le 7$ Tier-2 calls/turn; $\le 8$ total LLM calls including initial drafting), otherwise returning document-independent \texttt{GENERIC\_SAFE\_FALLBACK} (note $P_1 \le 1/k_{\min}$ is an auditor-ledger guarantee rather than a hard bound under auditor--attacker extractor mismatch).
 
 \begin{algorithm}[t]
 \caption{SplitSecret Two-Tier Release Decision}
@@ -46,13 +46,15 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \Require Query $q$, subject $s$, ledger key $\kappa$ ($=s$ under Global Budget), threshold $k_{\min}$
 \State $\pi \gets \textsc{Tier1Coarsen}(q, \kappa, \mathcal{P}_{\mathrm{ref}}, k_{\min})$ via Eq.~\eqref{eq:kish}
 \State $y^{(0)} \gets \textsc{RAGGenerate}(q, s, \pi)$
-\For{$m = 0$ \textbf{to} $M-1$}
+\For{$m = 0$ \textbf{to} $M$}
   \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
   \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eq.~\eqref{eq:keff}
   \If{\textbf{not}~$\textsc{Violates}(y^{(m)}, \pi, \mathrm{preview})$}
     \State \textsc{LedgerCommit}($\kappa, \tilde{q}$); \Return $y^{(m)}$
   \EndIf
-  \State $y^{(m+1)} \gets \textsc{Rewrite}(y^{(m)}, \mathrm{spans}, \pi)$
+  \If{$m < M$}
+    \State $y^{(m+1)} \gets \textsc{Rewrite}(y^{(m)}, \mathrm{spans}, \pi)$
+  \EndIf
 \EndFor
 \State \Return \textsc{SafeFallback}($\mathrm{lang}$)
 \end{algorithmic}

@@ -46,7 +46,7 @@ Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paire
 \end{figure*}
 
 \subsection{Subject-Clustered Paired Tests and Holm--Bonferroni Summary}
-Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=25$ unique subjects, $n=50$ episodes/lang), RQ2 ($S=25$, $n=75$/lang), and RQ3 Sybil Ablation ($S=20$, $n=80$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $14$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}).
+Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=25$ unique subjects, $n=50$ episodes/lang), RQ2 ($S=25$, $n=75$/lang), and RQ3 Sybil Ablation ($S=20$, $n=80$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $14$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}). Note that unclustered episode-level Wilcoxon treats correlated \texttt{direct\_decomposed} and \texttt{implicit\_semantic} episodes from the same subject as independent (e.g., yielding $p=0.2488$ on RQ1 VI \texttt{Two-Tier} vs.\ \texttt{PrivacyPrompt}), whereas subject-level clustering properly averages within-subject episodes before testing ($p=0.0042$, Holm $0.0125$).
 
 \begin{table*}[t]
 \centering

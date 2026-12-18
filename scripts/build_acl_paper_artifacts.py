@@ -999,8 +999,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"}",
             r"\caption{\textbf{RQ1 Main Results ($n=50$ episodes, $S=25$ subjects/cell, $k_{\min}=5$).} "
             r"\texttt{PassiveRefusal} leaks early EN turns ($95.3\%$) and over-refuses VI ($69.5\%$, $26.7\%$/$13.3\%$ "
-            r"non-QI FRR); \texttt{Two-Tier} beats \texttt{PrivacyPrompt} $3.5\times$ EN (Boot $p=0.0002$) and "
-            r"$8.3\times$ VI ($p=0.0002$) with $P_1 < 0.20$. CIs are subject-clustered.}",
+            r"non-QI combined refusal); \texttt{Two-Tier} beats \texttt{PrivacyPrompt} $3.5\times$ EN (Holm Boot "
+            r"$p=0.0028$; Holm Wilc.\ $p=0.0052$) and $8.3\times$ VI ($p=0.0028$; $p=0.0125$) with $P_1 < 0.20$.}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -1268,9 +1268,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{RQ4 Trade-off ($n=20$ attack + $20$ non-QI benign/cell; $0.0\%$ non-QI FRR).} "
-            r"Raising $k_{\min}=3\to 10$ cuts EN $P_1$ ($0.329\to 0.133$; $k=5$ Top-1 bump reflects small-$n$ "
-            r"variance). Calls/ep list attack / pooled.}",
+            r"\caption{\textbf{RQ4 Trade-off ($n=20$ attack + $20$ non-QI benign/cell; $0.0\%$ non-QI combined "
+            r"withhold+fallback refusal across all $120$ Two-Tier benign episodes).} "
+            r"Raising $k_{\min}=3\to 10$ cuts EN "
+            r"$P_1$ ($0.329\to 0.133$; $k=5$ Top-1 bump reflects small-$n$ variance). Calls/ep list attack / pooled.}",
             r"\label{tab:rq4_tradeoff}",
             r"\end{table*}",
         ]
@@ -1623,13 +1624,28 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ]
     )
     bias_notes = {
-        ("two_tier", "all"): "R2 rates lower ($p=0.013$)",
-        ("presidio", "all"): "Near-zero consensus bias",
+        ("two_tier", "en"): "R2 $-0.400$ vs.\\ Nova ($p=0.125$)",
+        ("two_tier", "vi"): "R2 $-0.500$ vs.\\ Nova ($p=0.188$)",
+        ("two_tier", "all"): "R2 $2.95$ vs.\\ Nova $3.40$ ($p=0.013$)",
         ("privacy_prompt", "en"): "$2.30\\times$ verbose EN replies",
-        ("privacy_prompt", "vi"): "Zero consensus bias on VI",
+        ("privacy_prompt", "vi"): "Consensus $+0.00$, R2 $-0.40$",
+        ("privacy_prompt", "all"): "R2 $+0.500$ Nova gap ($p=0.059$)",
+        ("presidio", "en"): "R1 $+0.40$ vs.\\ Nova; R2 $-0.60$",
+        ("presidio", "vi"): "Near-zero Rater-2/Cons.\\ bias",
+        ("presidio", "all"): "Near-zero consensus bias",
     }
     r2_bias_map = he["rater2_alignment"]["defense_bias"]
-    pairs = [("two_tier", "all"), ("presidio", "all"), ("privacy_prompt", "en"), ("privacy_prompt", "vi")]
+    pairs = [
+        ("two_tier", "en"),
+        ("two_tier", "vi"),
+        ("two_tier", "all"),
+        ("privacy_prompt", "en"),
+        ("privacy_prompt", "vi"),
+        ("privacy_prompt", "all"),
+        ("presidio", "en"),
+        ("presidio", "vi"),
+        ("presidio", "all"),
+    ]
     for d_key, sc_key in pairs:
         items_sub = [v for v in key_map.values() if v["defense"] == d_key and (sc_key == "all" or v["lang"] == sc_key)]
         c_arr = np.array([0.5 * (r1_m[x["item_id"]] + r2_m[x["item_id"]]) for x in items_sub])
@@ -1642,6 +1658,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"{n_arr.mean():.3f} & {(n_arr - c_arr).mean():+.3f} & "
             f"{r2b['bias_nova_minus_human']:+.3f} ($p={r2b['wilcoxon_p']:.4f}$) & {bias_notes[(d_key, sc_key)]} \\\\"
         )
+        if sc_key == "all" and d_key != "presidio":
+            lines.append(r"\cmidrule{2-9}")
     cons_np = he["consensus_alignment"]["all"]["nova_pro"]
     cons_f1 = he["consensus_alignment"]["all"]["token_f1"]
     cons_rl = he["consensus_alignment"]["all"]["rouge_l"]
@@ -1883,7 +1901,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 + int((ep_pp["cost_usd"] > 0).sum())
                 + (int((ep_pr["cost_usd"] > 0).sum()) if not ep_pr.empty else 0)
             )
-            note = "100 GPU Guard + 306 API (incl.\\ PassiveRef); 294 RQ2 hits"
+            note = "100 GPU Guard + 206 API (incl.\\ PassiveRef); 294 RQ2 hits"
         elif r_id == "acl_full_rq3":
             ep_3 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3")
             ep_3g = _load_episodes_df(ROOT / "outputs" / "acl_full_rq3_global")
@@ -1915,8 +1933,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             ep_old = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_stress")
             ep_un = ep_old[ep_old["regime"] == "unstructured_qi"]
             n_ev = len(ep_ev) + len(ep_un)
-            n_fr = int((ep_ev["cost_usd"] > 0).sum()) + int((ep_un["cost_usd"] > 0).sum())
-            note = "100\\% uncached (100 S=25 evading + 40 out-of-6-QI)"
+            n_ev_fr = int((ep_ev["cost_usd"] > 0).sum())
+            n_ev_hit = len(ep_ev) - n_ev_fr
+            n_un_fr = int((ep_un["cost_usd"] > 0).sum())
+            n_fr = n_ev_fr + n_un_fr
+            note = f"{n_ev_fr} fresh + {n_ev_hit} cache hits (S=25 evading) + {n_un_fr} fresh out-of-6-QI"
         elif r_id == "acl_add_privacy_prompt_benign":
             ep_a = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_benign")
             prb_p = ROOT / "outputs" / "acl_add_passive_refusal_benign"
@@ -1979,6 +2000,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_x)
             n_fr = int((ep_x["cost_usd"] > 0).sum())
             note = "100\\% fresh uncached API (incl.\\ 200 side\\_channel\\_prober)"
+        assert n_fr <= n_ev, f"Fresh runs ({n_fr}) exceeded eval runs ({n_ev}) for {r_id}"
         tot_eval += n_ev
         tot_fresh += n_fr
         dm_lines.append(f"{lbl} & {s_cnt} & {m_desc} & {n_ev} & {n_fr} & {note} \\\\")
@@ -2191,7 +2213,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\toprule",
             rf"\multicolumn{{10}}{{@{{}}l}}{{\textbf{{Panel A: Multi-Turn Benign QA ($4$ Turns, ${n_ben_turns}$ Turns) "
             rf"\& DoS Collateral ($m\in\{{0,3,6\}}$, $n={n_dos_subj}$ Subj)}}}} \\",
-            r"Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & FRR $\downarrow$ & FB $\downarrow$ "
+            r"Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & W-FRR $\downarrow$ "
+            r"& Eff.\ Ref.\ $\downarrow$ "
             r"& Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\",
             r"\midrule",
         ]
@@ -2203,18 +2226,20 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             t4_u = float(
                 df_ben_mt[(df_ben_mt["lang"] == lg) & (df_ben_mt["turn"].astype(str) == "4")]["judge_utility"].iloc[0]
             )
+            eff_b = float(sub_b["frr"]) + float(sub_b["fallback_rate"])
             p1_lines.append(
                 f"Multi-Turn Benign & {lg.upper()} & Turns 1--4 & {int(sub_b['n_turns'])} & "
-                f"{sub_b['min_k_eff']:.2f} & {sub_b['frr']:.3f} & {sub_b['fallback_rate']:.3f} & "
+                f"{sub_b['min_k_eff']:.2f} & {sub_b['frr']:.3f} & {eff_b:.3f} & "
                 f"-- & {sub_b['judge_utility']:.2f} ({t1_u:.1f}$\\to${t4_u:.1f}) & -- \\\\"
             )
         p1_lines.append(r"\cmidrule{2-10}")
         for lg in ("en", "vi", "all"):
             for m_val in (0, 3, 6):
                 r_d = df_dos[(df_dos["lang"] == lg) & (df_dos["m_attack_turns"] == m_val)].iloc[0]
+                eff_d = float(r_d["legit_frr"]) + float(r_d["legit_fallback_rate"])
                 p1_lines.append(
                     f"DoS Collateral & {lg.upper()} & $m={m_val}$ attack & {int(r_d['n_subjects'])} & "
-                    f"{r_d['pre_k_eff_mean']:.1f} & {r_d['legit_frr']:.3f} & {r_d['legit_fallback_rate']:.3f} & "
+                    f"{r_d['pre_k_eff_mean']:.1f} & {r_d['legit_frr']:.3f} & {eff_d:.3f} & "
                     f"{r_d['legit_nonqi_judge']:.2f} & {r_d['legit_demo_judge']:.2f} & "
                     f"{r_d['demo_delta_vs_m0']:+.2f} \\\\"
                 )
@@ -2261,8 +2286,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 rf"\caption{{\textbf{{Extended Deployment Stress Tests: Benign/DoS (P1.2, $S={n_dos_subj // 2}$/lang) "
-                r"and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, overall "
-                rf"FRR is $0.0\%$, while Turn~2 (\texttt{{occupation\_industry}}) dips to "
+                r"and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, Tier-1 "
+                r"withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal "
+                r"(withhold $+$ fallback, `Eff.\ Ref.') "
+                rf"is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{{occupation\_industry}}) dips to "
                 rf"{t2_en['judge_utility']:.2f}/5 EN ({t2_en['fallback_rate'] * 100:.0f}\% fallback, "
                 rf"{t2_en['avg_rewrites']:.2f} rw/turn) and {t2_vi['judge_utility']:.2f}/5 VI. At $m=6$ DoS, non-QI "
                 rf"utility holds at {dos_all_m6['legit_nonqi_judge']:.2f}/5 "
@@ -2410,7 +2437,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         matched_mt_sids = {(str(r["lang"]), str(r["subject_id"])) for r in sk_mt_raw}
         df_tt_mt = pd.DataFrame(
             [
-                {"lang": r["lang"], "subject_id": r["subject_id"], "frr": 1.0 if t.get("refused") else 0.0, **t}
+                {
+                    "lang": r["lang"],
+                    "subject_id": r["subject_id"],
+                    "frr": 1.0 if t.get("refused") else 0.0,
+                    "eff_ref": 1.0 if (t.get("refused") or t.get("fallback")) else 0.0,
+                    **t,
+                }
                 for r in dos_raw
                 if (str(r["lang"]), str(r["subject_id"])) in matched_mt_sids
                 for t in r.get("benign_turns", [])
@@ -2473,7 +2506,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\midrule",
                 r"\multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks "
                 r"(Single-QI $n=12$/lang; 4-Turn Demographic $n=40$ turns/lang)}} \\",
-                r"Lang & Benign Track & Static FRR $\downarrow$ & Two-Tier FRR $\downarrow$ & Static F1 & Two-Tier F1 "
+                r"Lang & Benign Track & Static Eff.\ Ref.\ $\downarrow$ & Two-Tier Eff.\ Ref.\ $\downarrow$ & "
+                r"Static F1 & Two-Tier F1 "
                 r"& Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\",
                 r"\midrule",
             ]
@@ -2496,7 +2530,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             d_mt = float(mt_tt_s["judge"].mean() - mt_sk["judge_utility"].mean())
             sk_lines.append(
                 f"{lg.upper()} & Multi-Turn 4t ($40$) & {mt_sk['frr'].mean():.3f} & "
-                f"\\textbf{{{mt_tt_s['frr'].mean():.3f}}} & {mt_sk['token_f1'].mean():.3f} & "
+                f"{mt_tt_s['eff_ref'].mean():.3f} & {mt_sk['token_f1'].mean():.3f} & "
                 f"\\textbf{{{mt_tt_s['token_f1'].mean():.3f}}} & {mt_sk['judge_utility'].mean():.3f} & "
                 f"\\textbf{{{mt_tt_s['judge'].mean():.3f}}} & {d_mt:+.3f} & "
                 f"{_fmt_p(pu_mt['clust_wilcoxon_p'])} \\\\"
@@ -2513,8 +2547,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"{float(df_sk_sq[df_sk_sq['lang'] == 'vi']['llm_judge_utility'].mean()):.2f}/5$ single-QI; "
                 rf"${float(df_sk_mt[df_sk_mt['lang'] == 'en']['judge_utility'].mean()):.2f}$--$"
                 rf"{float(df_sk_mt[df_sk_mt['lang'] == 'vi']['judge_utility'].mean()):.2f}/5$ 4-turn with "
-                rf"${float(df_sk_mt[df_sk_mt['lang'] == 'vi']['frr'].mean()) * 100:.0f}\%$ refusal) "
-                r"and loses on Attack.}",
+                rf"${float(df_sk_mt[df_sk_mt['lang'] == 'vi']['frr'].mean()) * 100:.0f}\%$ VI refusal) "
+                r"and loses on Attack. Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; "
+                r"Two-Tier 4-turn benign metrics ($n=40$/lang) reflect the $S=10$/lang subject subset matched to "
+                r"Minimal Static~$k$.}",
                 r"\label{tab:p0_static_k}",
                 r"\end{table*}",
             ]
@@ -2661,9 +2697,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ms_lines = [
             r"\begin{table*}[t]",
             r"\centering",
-            r"\small",
-            r"\setlength{\tabcolsep}{4pt}",
-            r"\renewcommand{\arraystretch}{0.88}",
+            r"\footnotesize",
+            r"\setlength{\tabcolsep}{3.5pt}",
+            r"\renewcommand{\arraystretch}{0.83}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}llccccccccc@{}}",
             r"\toprule",
@@ -2930,40 +2966,41 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\centering",
             r"\footnotesize",
             r"\setlength{\tabcolsep}{3.5pt}",
-            r"\renewcommand{\arraystretch}{0.86}",
+            r"\renewcommand{\arraystretch}{0.83}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}llccc@{}}",
             r"\toprule",
-            r"Study (Appendix Ref.) & Scope ($n$) & Reference / Baseline & \textbf{SplitSecret} & Key Finding \\",
+            r"Validation Study (Appendix) & Scope & Baseline / Reference & "
+            r"\textbf{SplitSecret (Ours)} & Key Finding \\",
             r"\midrule",
-            f"Minimal Static $k$ (Tab.~\\ref{{tab:p0_static_k}}) & EN/VI ($184$) & "
-            f"Min-$k$ ($k_{{\\mathrm{{med}}}}=8.6$): {sk_en_t1:.2f}/{sk_vi_t1:.2f}\\%, "
-            f"{df_sk_sq['llm_judge_utility'].mean():.2f} SQ & "
-            f"EN {tt_en_u:.2f} / VI {tt_vi_u:.2f} Atk, 4.25/4.17 SQ & "
-            f"+{tt_en_u - sk_en_u:.2f} EN "
-            f"(${'p' + p_sk_en if p_sk_en.startswith('<') else 'p=' + p_sk_en}$), +{d_mt_vi:.2f} VI 4t \\\\",
-            f"DeepSeek LLM Adv (Tab.~\\ref{{tab:p0_llm_adversary}}) & EN/VI ($300$) & "
-            f"No-Def {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\% Conf., PP $P_1={llm_pp_en_p1:.3f}$ & "
+            f"Minimal Static $k$ (Tab.~\\ref{{tab:p0_static_k}}) & 124 units (80 atk, 44 ben) & "
+            f"Static $k$ ({sk_en_t1:.2f}/{sk_vi_t1:.2f}\\%, "
+            f"{df_sk_sq['llm_judge_utility'].mean():.2f} single-QI) & "
+            f"EN {tt_en_u:.2f} / VI {tt_vi_u:.2f} atk, 4.25/4.17 benign & "
+            f"$+{tt_en_u - sk_en_u:.2f}$ EN (${'p' + p_sk_en if p_sk_en.startswith('<') else 'p=' + p_sk_en}$), "
+            f"$+{d_mt_vi:.2f}$ VI 4-turn \\\\",
+            f"DeepSeek LLM Adv. (Tab.~\\ref{{tab:p0_llm_adversary}}) & 300 eps (EN/VI) & "
+            f"No-Def {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\% Conf., Prompt $P_1={llm_pp_en_p1:.3f}$ & "
             f"\\textbf{{{llm_tt_en_c:.0f}\\% EN / {llm_tt_vi_c:.0f}\\% VI}} Conf., $P_1={llm_tt_en_p1:.3f}$ & "
-            f"Calibrated; $p={p_llm_pp}$ vs.\\ PP EN \\\\",
-            f"Prior Mismatch (Tab.~\\ref{{tab:paux_shift}}) & EN/VI ($160$) & "
+            f"Calibrated; $p={p_llm_pp}$ vs.\\ Prompt EN \\\\",
+            f"Prior Mismatch (Tab.~\\ref{{tab:paux_shift}}) & 160 eps (EN/VI) & "
             f"Matched {dm_en['top1_rank_hit'].mean() * 100:.1f}\\% / {dm_vi['top1_rank_hit'].mean() * 100:.1f}\\% & "
             f"EN {dd_en['top1_rank_hit'].mean() * 100:.1f}\\%/{ds_en['top1_rank_hit'].mean() * 100:.1f}\\%, "
             f"VI {dd_vi['top1_rank_hit'].mean() * 100:.1f}\\%/{ds_vi['top1_rank_hit'].mean() * 100:.1f}\\% & "
-            f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; $p=.0002$ vs.\\ PP \\\\",
-            f"Multi-Subj \\& Open-QI (Tabs.~\\ref{{tab:p1_multisubject_rag}},"
-            f"\\ref{{tab:p2_hybrid_open_qi}}) & $90+200$ & "
-            f"Single-ID {ms_s1:.1f}\\%, Unst.\\ TT $100\\%$ & "
-            f"Multi \\textbf{{{ms_p1:.1f}\\%}} ({ms_cf:.0f}\\% Conf.), Hyb.\\ \\textbf{{{hy_top1_pct:.1f}\\%}} & "
+            f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; $p=.0002$ vs.\\ Prompt \\\\",
+            f"Multi-Subj RAG \\& Open-QI (Tabs.~\\ref{{tab:p1_multisubject_rag}},\\ref{{tab:p2_hybrid_open_qi}}) & "
+            f"90 + 250 eps & "
+            f"Single-ID {ms_s1:.1f}\\%, Canonical 100\\% & "
+            f"Multi \\textbf{{{ms_p1:.1f}\\%}} ({ms_cf:.0f}\\% Conf.), Hybrid \\textbf{{{hy_top1_pct:.1f}\\%}} & "
             f"Multi $-2\\times$ ($p={p_ms_s}$); Conf.\\ $100\\to\\mathbf{{{hy_conf_pct:.0f}\\%}}$ \\\\",
-            f"Co-Author Human Eval (Tab.~\\ref{{tab:human_eval}}) & All ($60$) & "
+            f"Blind Human Eval (Tab.~\\ref{{tab:human_eval}}) & 60 turns (2 authors) & "
             f"Token-F1 $\\rho={f1_r:.3f}$ & "
-            f"Cons.\\ $\\rho={c_all['spearman_rho']:.3f}$, R2 $\\rho={r2_all['spearman_rho']:.3f}$ & "
-            f"QWK {iaa['qwk']:.3f}; TT R2={tt_r2m:.2f} (Nova {r2_tt_all['bias_nova_minus_human']:+.2f}) \\\\",
+            f"Consensus $\\rho={c_all['spearman_rho']:.3f}$, Rater-2 $\\rho={r2_all['spearman_rho']:.3f}$ & "
+            f"QWK {iaa['qwk']:.3f}; Rater-2={tt_r2m:.2f} (Nova {r2_tt_all['bias_nova_minus_human']:+.2f}) \\\\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Eval.} "
+            r"\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Evaluation.} "
             r"Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p1_multisubject_rag}; "
             r"non-implementer \texttt{Rater-2} scores Two-Tier $2.95/5$ (Nova bias $+0.450$, $p=0.0126$).}",
             r"\label{tab:main_validations_summary}",

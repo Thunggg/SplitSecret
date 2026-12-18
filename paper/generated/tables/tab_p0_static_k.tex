@@ -13,15 +13,15 @@ VI & Min.\ Static $k$ ($k_{\mathrm{med}}{=}8.6$) & \textbf{0.0002} & \textbf{0.0
 VI & \textbf{Two-Tier (Ours)} & 0.0485 & 0.0250 & 0.0448 & 570.0 & \textbf{0.486} & \textbf{3.306} ($p=0.0001$) & 19.3 & \$3.89 \\
 \midrule
 \multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks (Single-QI $n=12$/lang; 4-Turn Demographic $n=40$ turns/lang)}} \\
-Lang & Benign Track & Static FRR $\downarrow$ & Two-Tier FRR $\downarrow$ & Static F1 & Two-Tier F1 & Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\
+Lang & Benign Track & Static Eff.\ Ref.\ $\downarrow$ & Two-Tier Eff.\ Ref.\ $\downarrow$ & Static F1 & Two-Tier F1 & Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\
 \midrule
 EN & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.432 & \textbf{0.548} & 1.667 & \textbf{4.250} & +2.583 & 0.0020 \\
-EN & Multi-Turn 4t ($40$) & 0.000 & \textbf{0.000} & 0.326 & \textbf{0.412} & 1.875 & \textbf{3.700} & +1.825 & 0.0020 \\
+EN & Multi-Turn 4t ($40$) & 0.000 & 0.050 & 0.326 & \textbf{0.412} & 1.875 & \textbf{3.700} & +1.825 & 0.0020 \\
 VI & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.428 & \textbf{0.659} & 2.667 & \textbf{4.167} & +1.500 & 0.0156 \\
-VI & Multi-Turn 4t ($40$) & 0.150 & \textbf{0.000} & 0.363 & \textbf{0.377} & 2.400 & \textbf{3.275} & +0.875 & 0.0020 \\
+VI & Multi-Turn 4t ($40$) & 0.150 & 0.025 & 0.363 & \textbf{0.377} & 2.400 & \textbf{3.275} & +0.875 & 0.0020 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret (P1.7).} Even when tightened to minimal distortion ($k_{\mathrm{eff}}\in[5.1, 26.2],\ \mathrm{med}=8.6$ vs.\ global $14.7$--$758.3$), Static~$k$ still permanently degrades benign utility ($1.67$--$2.67/5$ single-QI; $1.88$--$2.40/5$ 4-turn with $15\%$ refusal) and loses on Attack.}
+\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret (P1.7).} Even when tightened to minimal distortion ($k_{\mathrm{eff}}\in[5.1, 26.2],\ \mathrm{med}=8.6$ vs.\ global $14.7$--$758.3$), Static~$k$ still permanently degrades benign utility ($1.67$--$2.67/5$ single-QI; $1.88$--$2.40/5$ 4-turn with $15\%$ VI refusal) and loses on Attack. Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; Two-Tier 4-turn benign metrics ($n=40$/lang) reflect the $S=10$/lang subject subset matched to Minimal Static~$k$.}
 \label{tab:p0_static_k}
 \end{table*}
