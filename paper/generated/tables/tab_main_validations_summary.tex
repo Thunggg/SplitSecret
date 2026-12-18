@@ -2,20 +2,20 @@
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{0.88}
+\renewcommand{\arraystretch}{0.86}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccc@{}}
 \toprule
 Study (Appendix Ref.) & Scope ($n$) & Reference / Baseline & \textbf{SplitSecret} & Key Finding \\
 \midrule
-Static $k$ vs.\ Dynamic (Tab.~\ref{tab:p0_static_k}) & EN ($40$) & 0.05\% Top-1, Util 2.53 & 13.1\% Top-1, \textbf{3.80} Util & +1.27 Atk ($p=0.0001$), +2.50 SQ \\
-Static $k$ vs.\ Dynamic (Tab.~\ref{tab:p0_static_k}) & VI ($40$) & 0.02\% Top-1, 20\% 4t FRR & 4.9\% Top-1, \textbf{0\%} FRR & +0.32 Atk ($p=0.0124$), +1.25 4t \\
+Minimal Static $k$ (Tab.~\ref{tab:p0_static_k}) & EN/VI ($184$) & Min-$k$ ($k_{\mathrm{med}}=8.6$): 0.04/0.02\%, 2.17 SQ & EN 3.80 / VI 3.31 Atk, 4.25/4.17 SQ & +1.44 EN ($p<0.0001$), +0.88 VI 4t \\
+DeepSeek LLM Adv (Tab.~\ref{tab:p0_llm_adversary}) & EN/VI ($300$) & No-Def 88/62\% Conf., PP $P_1=0.249$ & \textbf{0\% EN / 2\% VI} Conf., $P_1=0.069$ & Calibrated; $p=0.0002$ vs.\ PP EN \\
 Prior Mismatch (Tab.~\ref{tab:paux_shift}) & EN/VI ($160$) & Matched 13.1\% / 4.9\% & EN 11.7\%/9.5\%, VI 3.4\%/3.7\% & TVD $0.28$--$0.38$; $p=.0002$ vs.\ PP \\
-Unstructured QI (Tab.~\ref{tab:p2_hybrid_open_qi}) & EN/VI ($200$) & Presidio/TT 98--100\% Conf. & Hybrid \textbf{58.8\%} Top-1 (3.96) & Conf.\ $100\%\to \mathbf{30\%}$ (2\% FRR) \\
+Multi-Subj \& Open-QI (Tabs.~\ref{tab:p1_multisubject_rag},\ref{tab:p2_hybrid_open_qi}) & $90+200$ & Single-ID 23.5\%, Unst.\ TT $100\%$ & Multi \textbf{11.9\%} (10\% Conf.), Hyb.\ \textbf{58.8\%} & Multi $-2\times$ ($p=0.0868$); Conf.\ $100\to\mathbf{30\%}$ \\
 Co-Author Human Eval (Tab.~\ref{tab:human_eval}) & All ($60$) & Token-F1 $\rho=0.451$ & Cons.\ $\rho=0.900$, R2 $\rho=0.819$ & QWK 0.547; TT R2=2.95 (Nova +0.45) \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Eval.} Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p2_hybrid_open_qi}; non-implementer \texttt{Rater-2} scores Two-Tier $2.95/5$ (Nova bias $+0.450$, $p=0.0126$).}
+\caption{\textbf{Selected Auxiliary Validations and Blind Co-Author Human Eval.} Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:p1_multisubject_rag}; non-implementer \texttt{Rater-2} scores Two-Tier $2.95/5$ (Nova bias $+0.450$, $p=0.0126$).}
 \label{tab:main_validations_summary}
 \end{table*}

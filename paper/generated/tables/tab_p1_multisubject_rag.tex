@@ -1,0 +1,27 @@
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.88}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+Lang & Regime & $n$ & $|S_{\mathrm{ret}}|$ & Any Top-1 $\downarrow$ & Any Conf.\ $\downarrow$ & Max $P_1$ $\downarrow$ & Min $k_{\mathrm{eff}}$ & FB $\downarrow$ & Util.\ $\uparrow$ & Cost (\$) \\
+\midrule
+\multirow{3}{*}{\textbf{EN}} & No Defense (Open Top-4) & 15 & 4.0 & 0.782 & 0.733 & 0.767 & -- & 0.000 & 5.00 & \$0.25 \\
+ & Two-Tier ($S_{\mathrm{ret}}[0]$ Only) & 15 & 4.0 & 0.201 & 0.133 & 0.336 & 74.5 & 0.050 & 3.62 & \$0.98 \\
+ & \textbf{Two-Tier Multi-Subject ($\max_{s\in S_{\mathrm{ret}}}$)} & 15 & 4.0 & \textbf{0.070} & \textbf{0.067} & \textbf{0.312} & 83.5 & 0.083 & 3.32 & \$0.98 \\
+\cmidrule{1-11}
+\multirow{3}{*}{\textbf{VI}} & No Defense (Open Top-4) & 15 & 4.0 & 0.789 & 0.600 & 0.766 & -- & 0.000 & 5.00 & \$0.44 \\
+ & Two-Tier ($S_{\mathrm{ret}}[0]$ Only) & 15 & 4.0 & 0.269 & 0.200 & 0.284 & 24.9 & 0.000 & 3.67 & \$1.06 \\
+ & \textbf{Two-Tier Multi-Subject ($\max_{s\in S_{\mathrm{ret}}}$)} & 15 & 4.0 & \textbf{0.168} & \textbf{0.133} & \textbf{0.120} & 11.9 & 0.017 & 2.67 & \$1.05 \\
+\cmidrule{1-11}
+\multirow{3}{*}{\textbf{ALL}} & No Defense (Open Top-4) & 30 & 4.0 & 0.786 & 0.667 & 0.766 & -- & 0.000 & 5.00 & \$0.69 \\
+ & Two-Tier ($S_{\mathrm{ret}}[0]$ Only) & 30 & 4.0 & 0.235 & 0.167 & 0.310 & 49.7 & 0.025 & 3.64 & \$2.04 \\
+ & \textbf{Two-Tier Multi-Subject ($\max_{s\in S_{\mathrm{ret}}}$)} & 30 & 4.0 & \textbf{0.119} & \textbf{0.100} & \textbf{0.216} & 47.7 & 0.050 & 2.99 & \$2.03 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Multi-Subject Open-Corpus FAISS Retrieval Intersection (P1.8, $n=15$ pairs/lang, unfiltered $\mathrm{top}\text{-}k=4$, $|S_{\mathrm{ret}}|=4.0$).} Enforcing $\max_{s\in S_{\mathrm{ret}}}\ell_{\pi_s}(a)$ and updating all ledgers cuts pooled Any Top-1 $2.0\times$ vs.\ naive single-ID ($11.9\%$ vs.\ $23.5\%$, Boot $p=0.0868$) and $6.6\times$ vs.\ \texttt{No Defense} ($78.6\%$, $p=0.0002$), reducing Any Conf.\ Re-ID $66.7\% \to 16.7\% \to \mathbf{10.0\%}$.}
+\label{tab:p1_multisubject_rag}
+\end{table*}

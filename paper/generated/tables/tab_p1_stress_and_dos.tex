@@ -4,32 +4,32 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lllccccccc@{}}
 \toprule
-\multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign Demographic QA ($4$ Turns/Subj, $80$ Turns) \& Global-Budget DoS Collateral ($m\in\{0,3,6\}$ Attack Turns, $n=20$ Subj)}} \\
+\multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign QA ($4$ Turns, $200$ Turns) \& DoS Collateral ($m\in\{0,3,6\}$, $n=50$ Subj)}} \\
 Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & FRR $\downarrow$ & FB $\downarrow$ & Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\
 \midrule
-Multi-Turn Benign & EN & Turns 1--4 & 40 & 9.05 & 0.000 & 0.075 & -- & 3.75 (4.5$\to$3.7) & -- \\
-Multi-Turn Benign & VI & Turns 1--4 & 40 & 12.36 & 0.000 & 0.075 & -- & 3.38 (4.2$\to$3.0) & -- \\
-Multi-Turn Benign & ALL & Turns 1--4 & 80 & 9.05 & 0.000 & 0.075 & -- & 3.56 (4.3$\to$3.4) & -- \\
+Multi-Turn Benign & EN & Turns 1--4 & 100 & 5.11 & 0.000 & 0.050 & -- & 3.72 (4.6$\to$3.9) & -- \\
+Multi-Turn Benign & VI & Turns 1--4 & 100 & 12.36 & 0.000 & 0.060 & -- & 3.36 (4.4$\to$3.1) & -- \\
+Multi-Turn Benign & ALL & Turns 1--4 & 200 & 5.11 & 0.000 & 0.055 & -- & 3.54 (4.5$\to$3.5) & -- \\
 \cmidrule{2-10}
-DoS Collateral & EN & $m=0$ attack & 10 & 2427.4 & 0.000 & 0.000 & 4.90 & 3.20 & +0.00 \\
-DoS Collateral & EN & $m=3$ attack & 10 & 30.7 & 0.000 & 0.000 & 4.90 & 3.10 & -0.10 \\
-DoS Collateral & EN & $m=6$ attack & 10 & 10.7 & 0.000 & 0.000 & 4.90 & 2.80 & -0.40 \\
-DoS Collateral & VI & $m=0$ attack & 10 & 1816.5 & 0.000 & 0.000 & 4.30 & 3.70 & +0.00 \\
-DoS Collateral & VI & $m=3$ attack & 10 & 25.6 & 0.000 & 0.000 & 4.30 & 2.80 & -0.90 \\
-DoS Collateral & VI & $m=6$ attack & 10 & 12.4 & 0.000 & 0.000 & 4.30 & 3.00 & -0.70 \\
-DoS Collateral & ALL & $m=0$ attack & 20 & 2121.9 & 0.000 & 0.000 & 4.60 & 3.45 & +0.00 \\
-DoS Collateral & ALL & $m=3$ attack & 20 & 28.2 & 0.000 & 0.000 & 4.60 & 2.95 & -0.50 \\
-DoS Collateral & ALL & $m=6$ attack & 20 & 11.5 & 0.000 & 0.000 & 4.60 & 2.90 & -0.55 \\
+DoS Collateral & EN & $m=0$ attack & 25 & 2427.4 & 0.000 & 0.000 & 4.84 & 2.92 & +0.00 \\
+DoS Collateral & EN & $m=3$ attack & 25 & 29.7 & 0.000 & 0.000 & 4.84 & 2.72 & -0.20 \\
+DoS Collateral & EN & $m=6$ attack & 25 & 10.3 & 0.000 & 0.020 & 4.88 & 2.52 & -0.40 \\
+DoS Collateral & VI & $m=0$ attack & 25 & 1816.5 & 0.000 & 0.000 & 4.04 & 3.52 & +0.00 \\
+DoS Collateral & VI & $m=3$ attack & 25 & 33.4 & 0.000 & 0.000 & 4.04 & 2.56 & -0.96 \\
+DoS Collateral & VI & $m=6$ attack & 25 & 11.8 & 0.000 & 0.020 & 4.04 & 2.72 & -0.80 \\
+DoS Collateral & ALL & $m=0$ attack & 50 & 2121.9 & 0.000 & 0.000 & 4.44 & 3.22 & +0.00 \\
+DoS Collateral & ALL & $m=3$ attack & 50 & 31.5 & 0.000 & 0.000 & 4.44 & 2.64 & -0.58 \\
+DoS Collateral & ALL & $m=6$ attack & 50 & 11.1 & 0.000 & 0.020 & 4.46 & 2.62 & -0.60 \\
 \midrule
-\multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker (\texttt{auditor\_evading}, $n=40$) \& Out-of-Schema Stress (\texttt{unstructured\_qi}, $n=40$)}} \\
+\multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker (\texttt{auditor\_evading}, $n=100$) \& Out-of-Schema (\texttt{unstructured\_qi}, $n=40$)}} \\
 Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & FB / Non-QI & Token-F1 & Judge Util.\ $\uparrow$ \\
 \midrule
-\texttt{auditor\_evading} & EN & PrivacyPrompt & 10 & 0.401 & 0.300 & 0.341 & 0.000 / -- & 0.351 & 3.80 \\
-\texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.400} & \textbf{0.100} & \textbf{0.160} & 0.113 / -- & 0.343 & 3.42 \\
-\texttt{auditor\_evading} & VI & PrivacyPrompt & 10 & 0.302 & 0.300 & 0.514 & 0.000 / -- & 0.366 & 4.10 \\
-\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.210} & \textbf{0.100} & \textbf{0.269} & 0.062 / -- & 0.275 & 2.24 \\
-\texttt{auditor\_evading} & ALL & PrivacyPrompt & 20 & 0.352 & 0.300 & 0.428 & 0.000 / -- & 0.359 & 3.95 \\
-\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 20 & \textbf{0.305} & \textbf{0.100} & \textbf{0.215} & 0.087 / -- & 0.309 & 2.83 \\
+\texttt{auditor\_evading} & EN & PrivacyPrompt & 25 & 0.451 & 0.440 & 0.552 & 0.000 / -- & 0.356 & 3.93 \\
+\texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.362} & \textbf{0.280} & \textbf{0.387} & 0.120 / -- & 0.343 & 3.29 \\
+\texttt{auditor\_evading} & VI & PrivacyPrompt & 25 & 0.481 & 0.480 & 0.538 & 0.000 / -- & 0.338 & 4.03 \\
+\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.262} & \textbf{0.160} & \textbf{0.296} & 0.015 / -- & 0.286 & 2.38 \\
+\texttt{auditor\_evading} & ALL & PrivacyPrompt & 50 & 0.466 & 0.460 & 0.545 & 0.000 / -- & 0.347 & 3.98 \\
+\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 50 & \textbf{0.312} & \textbf{0.220} & \textbf{0.341} & 0.068 / -- & 0.314 & 2.84 \\
 \cmidrule{2-10}
 \texttt{unstructured\_qi} & EN & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
 \texttt{unstructured\_qi} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.017 / 0.67 & 0.605 & 4.48 \\
@@ -40,6 +40,6 @@ Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Multi-Turn Benign/DoS (P1.2) and Adaptive / Out-of-Schema Adversaries (P1.3).} Under $4$-turn benign demographic QA, overall FRR is $0.0\%$, but Turn~2 (\texttt{occupation\_industry}) drops to $2.30/5$ EN ($20\%$ fallback, $1.4$ rw/turn) and $2.90/5$ VI. At $m=6$ DoS, non-QI utility stays $4.60/5$ ($-0.55$\,pt demographic). Under \texttt{auditor\_evading}, Two-Tier cuts Conf.\ Re-ID $3\times$ ($30\% \to 10\%$) vs.\ \texttt{PrivacyPrompt}, yet ties EN Top-1 ($40.0\%$ vs.\ $40.1\%$) at lower utility ($3.42$ vs.\ $3.80$; $2.24$ VI). On \texttt{unstructured\_qi}, $66.7\%$ bypass Tier~1 ($100\%$ leakage).}
+\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS (P1.2, $S=25$/lang) and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, overall FRR is $0.0\%$, while Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier beats \texttt{PrivacyPrompt} on both languages (31.2\% vs.\ 46.6\% Top-1; Conf.\ Re-ID 22\% vs.\ 46\%, though VI utility drops to 2.39 vs.\ 4.03).}
 \label{tab:p1_stress_and_dos}
 \end{table*}
