@@ -19,11 +19,13 @@ Minimal Static $k$ (P1.7a) & 10--20 & atk+sq+4t ben & 124 & 124 & 100\% uncached
 LLM Adversary (DeepSeek) & 25 & 2 (dir, imp) & 300 & 300 & 300 fresh DeepSeek V3.2 calibrated adversary evals (RQ1 replay) \\
 Multi-Subject FAISS RAG & 15 pairs & top-k=4 open & 90 & 90 & 100\% uncached open-corpus FAISS top-$k{=}4$ (30 pairs $\times$ 3 regimes) \\
 Hybrid Open-QI (P2.1) & 25 & unst+non-QI & 250 & 250 & 100\% uncached (200 unst atk + 50 non-QI probes) \\
+Selective-Routing Gate (M4) & 15 & 80/20 + imp & 150 & 150 & 100\% uncached (90 mixed 80/20 + 60 implicit\_only) \\
+Cumulative Open-QI (M2) & 25 & unst+non-QI & 150 & 100 & 50 atk + 50 non-QI fresh; 50 No-Def reuse from P2.1 \\
 \midrule
-\textbf{Total Active Suite} & 10--25 & -- & \textbf{4,338} & \textbf{3,204} & All primary, stress, ablation \& RAG splits (excl.\ superseded $S{=}10$/diag.) \\
+\textbf{Total Active Suite} & 10--25 & -- & \textbf{4,638} & \textbf{3,454} & All primary, stress, ablation \& RAG splits (excl.\ superseded $S{=}10$/diag.) \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Uncached Execution Matrix (3,204 unique uncached runs across $25$ EN / $25$ VI subjects; 4,338 evaluations incl.\ 1,134 cache/invariant reuses).} Unique runs comprise 3,024 fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs (excluding superseded initial $S=10$/Sonnet-adv pilots and $240$ mock Guard rows). Zero mocks.}
+\caption{\textbf{Experimental Design \& Uncached Execution Matrix (3,454 unique uncached runs across $25$ EN / $25$ VI subjects; 4,638 evaluations incl.\ 1,184 cache/invariant reuses).} Unique runs comprise 3,274 fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs (excluding superseded initial $S=10$/Sonnet-adv pilots and $240$ mock Guard rows). Zero mocks.}
 \label{tab:design_matrix}
 \end{table*}

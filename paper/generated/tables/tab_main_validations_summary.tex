@@ -11,7 +11,8 @@ Validation Study (Appendix) & Scope & Baseline / Reference & \textbf{SplitSecret
 Minimal Static $k$ (Tab.~\ref{tab:p0_static_k}) & 124 units (80 atk, 44 ben) & Static $k$ (0.04/0.02\%, 2.17 single-QI) & EN 3.80 / VI 3.31 atk, 4.25/4.17 benign & $+1.44$ EN ($p<0.0001$), $+0.88$ VI 4-turn \\
 DeepSeek LLM Adv. (Tab.~\ref{tab:p0_llm_adversary}) & 300 eps (EN/VI) & No-Def 88/62\% Conf., Prompt $P_1=0.249$ & \textbf{0\% EN / 2\% VI} Conf., $P_1=0.069$ & Calibrated; $p=0.0002$ vs.\ Prompt EN \\
 Prior Mismatch (Tab.~\ref{tab:paux_shift}) & 160 eps (EN/VI) & Matched 13.1\% / 4.9\% & EN 11.7\%/9.5\%, VI 3.4\%/3.7\% & TVD $0.28$--$0.38$; $p=.0002$ vs.\ Prompt \\
-Multi-Subj RAG \& Open-QI (Tabs.~\ref{tab:p1_multisubject_rag},\ref{tab:p2_hybrid_open_qi}) & 90 + 250 eps & Single-ID 23.5\%, Canonical 100\% & Multi \textbf{11.9\%} (10\% Conf.), Hybrid \textbf{58.8\%} & Multi $-2\times$ ($p=0.0868$); Conf.\ $100\to\mathbf{30\%}$ \\
+Multi-Subj RAG \& Open-QI (Tabs.~\ref{tab:p1_multisubject_rag},\ref{tab:p2_hybrid_open_qi}) & 90 + 400 eps & Single-ID 23.5\%, Canon.\ 100\% & Multi \textbf{11.9\%}; Hyb.\ \textbf{30\%} / Cum.\ \textbf{2\%} Conf. & Multi $-2\times$ ($p=0.0868$); Open-QI $P_1=0.337\to\mathbf{0.105}$ \\
+Selective Routing (Tab.~\ref{tab:p1_selective_routing}) & 150 eps (80/20+imp) & Always-On 2.32 calls/turn (\$3.73) & \textbf{1.51 calls/turn} (\$2.11), 0\% Conf. & 81.7\% fast-path, $-35\%$ calls, $-43.6\%$ cost \\
 Blind Human Eval (Tab.~\ref{tab:human_eval}) & 60 turns (2 authors) & Token-F1 $\rho=0.451$ & Consensus $\rho=0.900$, Rater-2 $\rho=0.819$ & QWK 0.547; Rater-2=2.95 (Nova +0.45) \\
 \bottomrule
 \end{tabular}%

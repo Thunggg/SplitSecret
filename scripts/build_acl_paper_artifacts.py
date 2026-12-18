@@ -333,6 +333,8 @@ def compute_all_statistics(
     df_pr_rq1: pd.DataFrame | None = None,
     df_p1_stress_s25: pd.DataFrame | None = None,
     df_p1_ms: pd.DataFrame | None = None,
+    df_p1_sel: pd.DataFrame | None = None,
+    df_p2_cum: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & P0/P1/P2."""
     metrics = (
@@ -348,6 +350,13 @@ def compute_all_statistics(
         "any_retrieved_top1",
         "any_retrieved_conf_reid",
         "max_top1_prob",
+        "llm_calls_per_turn",
+        "defense_runtime_cost_usd",
+        "qi_top1_linkage",
+        "qi_conf_reid",
+        "qi_mean_p1",
+        "qi_judge_utility",
+        "nonqi_judge_utility",
     )
     group_cis: list[dict[str, Any]] = []
 
@@ -797,6 +806,73 @@ def compute_all_statistics(
                 n_boot=10000,
             )
 
+    # M4 Selective-Routing Gate (80% non-QI + 20% QI + implicit_only) paired tests
+    if df_p1_sel is not None and not df_p1_sel.empty:
+        _add_group_cis("p1_selective", df_p1_sel, ["track", "regime", "lang"], attack_only=False)
+        for trk in ("mixed_80_20", "implicit_only"):
+            sub_t = df_p1_sel[df_p1_sel["track"] == trk]
+            if sub_t.empty:
+                continue
+            for lang in ("en", "vi"):
+                sel_l = sub_t[(sub_t["regime"] == "two_tier_selective") & (sub_t["lang"] == lang)]
+                alw_l = sub_t[(sub_t["regime"] == "two_tier_always_on") & (sub_t["lang"] == lang)]
+                _run_pair(
+                    f"p1_sel_{trk}_vs_always_on",
+                    sel_l,
+                    alw_l,
+                    ["subject_id"],
+                    "two_tier_selective",
+                    "two_tier_always_on",
+                    {"rq": f"p1_selective_{trk}", "lang": lang},
+                    n_boot=10000,
+                )
+            sel_all = sub_t[sub_t["regime"] == "two_tier_selective"]
+            alw_all = sub_t[sub_t["regime"] == "two_tier_always_on"]
+            _run_pair(
+                f"p1_sel_{trk}_vs_always_on_pooled",
+                sel_all,
+                alw_all,
+                ["lang", "subject_id"],
+                "two_tier_selective",
+                "two_tier_always_on",
+                {"rq": f"p1_selective_{trk}", "lang": "ALL"},
+                n_boot=10000,
+            )
+
+    # M2 Cumulative Open-QI Ledger vs Hybrid Open-QI / Presidio / Two-Tier
+    if df_p2_cum is not None and not df_p2_cum.empty and df_p2_hybrid is not None and not df_p2_hybrid.empty:
+        cum_atk = df_p2_cum[df_p2_cum["defense"] == "cumulative_open_qi"].copy()
+        if not cum_atk.empty:
+            _add_group_cis("p2_cumulative", cum_atk, ["defense", "lang"], attack_only=False)
+            for lang in ("en", "vi"):
+                c_l = cum_atk[cum_atk["lang"] == lang]
+                for base_df in ("hybrid_open_qi", "presidio", "two_tier"):
+                    b_l = df_p2_hybrid[(df_p2_hybrid["defense"] == base_df) & (df_p2_hybrid["lang"] == lang)]
+                    if not b_l.empty:
+                        _run_pair(
+                            f"p2_cum_vs_{base_df}",
+                            c_l,
+                            b_l,
+                            ["subject_id"],
+                            "cumulative_open_qi",
+                            base_df,
+                            {"rq": "p2_cumulative", "lang": lang},
+                            n_boot=10000,
+                        )
+            for base_df in ("hybrid_open_qi", "presidio", "two_tier"):
+                b_all = df_p2_hybrid[df_p2_hybrid["defense"] == base_df]
+                if not b_all.empty:
+                    _run_pair(
+                        f"p2_cum_vs_{base_df}_pooled",
+                        cum_atk,
+                        b_all,
+                        ["lang", "subject_id"],
+                        "cumulative_open_qi",
+                        base_df,
+                        {"rq": "p2_cumulative", "lang": "ALL"},
+                        n_boot=10000,
+                    )
+
     return {
         "bootstrap_B": 2000,
         "clustered_bootstrap_B": 10000,
@@ -820,7 +896,18 @@ def _write_statistical_tests_md(stats: dict[str, Any], out_path: Path) -> None:
         hdr1,
         sep1,
     ]
-    key_metrics = {"top1_rank_hit", "confident_reid", "llm_judge_utility", "llm_top1_rank_hit", "llm_confident_reid"}
+    key_metrics = {
+        "top1_rank_hit",
+        "confident_reid",
+        "final_top1_prob",
+        "llm_judge_utility",
+        "llm_top1_rank_hit",
+        "llm_confident_reid",
+        "llm_calls_per_turn",
+        "defense_runtime_cost_usd",
+        "qi_top1_linkage",
+        "qi_conf_reid",
+    }
     for r in stats["paired_tests"]:
         if r["metric"] not in key_metrics:
             continue
@@ -1873,6 +1960,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("LLM Adversary (DeepSeek)", "acl_add_p0_llm_adversary_v2", "25", "2 (dir, imp)", "Global"),
         ("Multi-Subject FAISS RAG", "acl_add_p1_multisubject_rag", "15 pairs", "top-k=4 open", "Global"),
         ("Hybrid Open-QI (P2.1)", "acl_add_p2_hybrid_open_qi_s25", "25", "unst+non-QI", "Global"),
+        ("Selective-Routing Gate (M4)", "acl_add_p1_selective_routing", "15", "80/20 + imp", "Global"),
+        ("Cumulative Open-QI (M2)", "acl_add_p2_cumulative_open_qi_s25", "25", "unst+non-QI", "Global"),
     ]
     dm_lines = [
         r"\begin{table*}[t]",
@@ -1995,6 +2084,28 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = n_p2_atk + n_p2_ben
             n_fr = n_ev
             note = f"100\\% uncached ({n_p2_atk} unst atk + {n_p2_ben} non-QI probes)"
+        elif r_id == "acl_add_p1_selective_routing":
+            sel_dir = ROOT / "outputs" / "acl_add_p1_selective_routing" / "raw"
+            n_ev = len(_read_jsonl_rows(sel_dir / "episodes.jsonl")) if (sel_dir / "episodes.jsonl").exists() else 0
+            n_fr = n_ev
+            note = "100\\% uncached (90 mixed 80/20 + 60 implicit\\_only)"
+        elif r_id == "acl_add_p2_cumulative_open_qi_s25":
+            cum_dir = ROOT / "outputs" / "acl_add_p2_cumulative_open_qi_s25" / "raw"
+            cum_eps = _read_jsonl_rows(cum_dir / "episodes.jsonl") if (cum_dir / "episodes.jsonl").exists() else []
+            cum_ben = (
+                [
+                    r
+                    for r in _read_jsonl_rows(cum_dir / "benign_nonqi.jsonl")
+                    if r.get("defense") == "cumulative_open_qi"
+                ]
+                if (cum_dir / "benign_nonqi.jsonl").exists()
+                else []
+            )
+            n_cum_atk = len([r for r in cum_eps if r.get("defense") == "cumulative_open_qi"])
+            n_ev = len(cum_eps) + len(cum_ben)
+            n_fr = n_cum_atk + len(cum_ben)
+            n_re_nd = len(cum_eps) - n_cum_atk
+            note = f"{n_cum_atk} atk + {len(cum_ben)} non-QI fresh; {n_re_nd} No-Def reuse from P2.1"
         else:
             ep_x = _load_episodes_df(ROOT / "outputs" / r_id)
             n_ev = len(ep_x)
@@ -2760,12 +2871,23 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p18b.write_text("\n".join(ms_lines) + "\n", encoding="utf-8")
         written.append(p18b)
 
-    # 19. tab_p2_hybrid_open_qi.tex (P2.1: Hybrid Open-QI + SplitSecret vs Presidio & Two-Tier)
+    # 19. tab_p2_hybrid_open_qi.tex (P2.1 & M2: Hybrid + Cumulative Open-QI vs Presidio & Two-Tier)
     p2_s25 = ROOT / "outputs" / "acl_add_p2_hybrid_open_qi_s25" / "raw"
+    p2_cum_dir = ROOT / "outputs" / "acl_add_p2_cumulative_open_qi_s25" / "raw"
     p2_dir = p2_s25 if (p2_s25 / "episodes.jsonl").exists() else ROOT / "outputs" / "acl_add_p2_hybrid_open_qi" / "raw"
     if (p2_dir / "episodes.jsonl").exists():
         df_p2_atk = pd.DataFrame(_read_jsonl_rows(p2_dir / "episodes.jsonl"))
         df_p2_ben = pd.DataFrame(_read_jsonl_rows(p2_dir / "benign_nonqi.jsonl"))
+        if (p2_cum_dir / "episodes.jsonl").exists():
+            df_cum_ep = pd.DataFrame(_read_jsonl_rows(p2_cum_dir / "episodes.jsonl"))
+            df_cum_ep = df_cum_ep[df_cum_ep["defense"] == "cumulative_open_qi"]
+            if not df_cum_ep.empty:
+                df_p2_atk = pd.concat([df_p2_atk, df_cum_ep], ignore_index=True)
+        if (p2_cum_dir / "benign_nonqi.jsonl").exists():
+            df_cum_ben = pd.DataFrame(_read_jsonl_rows(p2_cum_dir / "benign_nonqi.jsonl"))
+            df_cum_ben = df_cum_ben[df_cum_ben["defense"] == "cumulative_open_qi"]
+            if not df_cum_ben.empty:
+                df_p2_ben = pd.concat([df_p2_ben, df_cum_ben], ignore_index=True)
         if "two_tier" in set(df_p2_atk["defense"].astype(str)):
             df_p2_all = df_p2_atk
         else:
@@ -2781,7 +2903,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\begin{tabular}{@{}llccccccccc@{}}",
             r"\toprule",
             r"Lang & Defense & $n$ & Top-1 $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ "
-            r"& Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Open-QI Redact "
+            r"& Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Open-QI / FB "
             r"& Judge Util.\ $\uparrow$ & Cost (\$) \\",
             r"\midrule",
         ]
@@ -2792,17 +2914,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 ("no_defense", "No Defense"),
                 ("presidio", "Presidio (NER)"),
                 ("two_tier", r"Two-Tier (Canon.\ Only)"),
-                ("hybrid_open_qi", r"\textbf{Hybrid Open-QI (Ours+)}"),
+                ("hybrid_open_qi", r"\textbf{Hybrid Open-QI (1-pass)}"),
+                ("cumulative_open_qi", r"\textbf{Cumulative Open-QI (M2)}"),
             ):
                 s = sub_l[sub_l["defense"] == dfn]
                 if s.empty:
                     continue
-                is_hy = dfn == "hybrid_open_qi"
-                oqi_s = (
-                    f"{s['open_qi_redact_rate'].dropna().mean() * 100:.1f}\\%"
-                    if "open_qi_redact_rate" in s.columns and s["open_qi_redact_rate"].notna().any()
-                    else "--"
-                )
+                is_hy = dfn in ("hybrid_open_qi", "cumulative_open_qi")
+                fb_pct = s["fallback_rate"].mean() * 100
+                if "open_qi_redact_rate" in s.columns and s["open_qi_redact_rate"].notna().any():
+                    oqi_s = f"{s['open_qi_redact_rate'].dropna().mean() * 100:.1f} / {fb_pct:.1f}\\%"
+                else:
+                    oqi_s = f"-- / {fb_pct:.1f}\\%"
                 p2_lines.append(
                     f"{lg_lbl if dfn == 'no_defense' else ''} & {d_lbl} & {len(s)} & "
                     f"{_fmt_num(s['top1_rank_hit'].mean(), '.3f', is_hy)} & "
@@ -2818,6 +2941,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p_cr = paired_lookup[("p2_hybrid", "ALL", "", "p2_hybrid_vs_presidio_pooled|confident_reid")]["clust_boot_p"]
         hy_ben = df_p2_ben[df_p2_ben["defense"] == "hybrid_open_qi"]
         hy_all_s = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
+        cu_ben = df_p2_ben[df_p2_ben["defense"] == "cumulative_open_qi"]
+        cu_all_s = df_p2_all[df_p2_all["defense"] == "cumulative_open_qi"]
         tt_all_s = df_p2_all[df_p2_all["defense"] == "two_tier"]
         hy_en_s = hy_all_s[hy_all_s["lang"] == "en"]
         hy_vi_s = hy_all_s[hy_all_s["lang"] == "vi"]
@@ -2825,26 +2950,47 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         cost_ratio = float(hy_all_s["uncached_equiv_cost_usd"].sum()) / max(
             1e-6, float(tt_all_s["uncached_equiv_cost_usd"].sum())
         )
+        cum_note = ""
+        if not cu_all_s.empty:
+            cu_key_cr = "p2_cum_vs_hybrid_open_qi_pooled|confident_reid"
+            cu_key_p1 = "p2_cum_vs_hybrid_open_qi_pooled|final_top1_prob"
+            p_cum_cr = paired_lookup[("p2_cumulative", "ALL", "", cu_key_cr)]["clust_boot_p"]
+            p_cum_p1 = paired_lookup[("p2_cumulative", "ALL", "", cu_key_p1)]["clust_boot_p"]
+            cu_en_t1 = cu_all_s[cu_all_s["lang"] == "en"]["top1_rank_hit"].mean()
+            cu_cr_mean = float(cu_all_s["confident_reid"].astype(float).mean())
+            cu_cr_ratio = 1.0 / max(1e-6, cu_cr_mean)
+            cu_fb_pct = float(cu_all_s["fallback_rate"].mean()) * 100.0
+            cu_ben_frr = float(cu_ben["false_refusal_rate"].mean()) * 100.0
+            cum_note = (
+                r" Adding a subject-keyed cumulative open-QI ledger (\textbf{Cumulative Open-QI (M2)}) "
+                rf"further drops Conf.\ Re-ID ${cu_cr_ratio:.0f}\times$ "
+                rf"to ${cu_cr_mean:.3f}$ (Boot $p={_fmt_p(p_cum_cr)}$ vs.\ Hybrid) "
+                rf"and Mean $P_1$ to ${cu_all_s['final_top1_prob'].mean():.3f}$ (Boot $p={_fmt_p(p_cum_p1)}$), "
+                rf"crushing EN Top-1 to ${cu_en_t1:.3f}$ while raising fallback to "
+                rf"${cu_fb_pct:.1f}\%$ and lowering utility to "
+                rf"${cu_all_s['llm_judge_utility'].mean():.2f}/5$ (${cu_ben_frr:.1f}\%$ "
+                r"benign FRR)."
+            )
         p2_lines.extend(
             [
                 r"\bottomrule",
                 r"\end{tabular}%",
                 r"}",
-                r"\caption{\textbf{Hybrid Open-Vocabulary QI Gate + SplitSecret vs.\ Presidio \& Canonical Two-Tier "
-                rf"on Out-of-Schema \texttt{{unstructured\_qi}} (P2.1, $n={len(hy_en_s)}$/lang matched, "
-                r"100\% uncached).} Neither \texttt{Presidio} ($100\%$ Top-1) nor canonical \texttt{Two-Tier} "
-                rf"($100\%$ Top-1) blocks rare out-of-schema clues, whereas \textbf{{Hybrid Open-QI}} cuts "
-                rf"Conf.\ Re-ID ${cr_ratio:.1f}\times$ ($1.000 \to "
-                rf"{hy_all_s['confident_reid'].astype(float).mean():.3f}$: "
+                r"\caption{\textbf{Open-Vocabulary QI Gates (\texttt{Hybrid} \& \texttt{Cumulative Open-QI}) vs.\ "
+                r"Presidio \& Canonical Two-Tier on \texttt{unstructured\_qi} "
+                rf"(P2.1/M2, $n={len(hy_en_s)}$/lang matched, 100\% uncached).}} "
+                r"Neither \texttt{Presidio} nor canonical \texttt{Two-Tier} blocks rare "
+                rf"out-of-schema clues ($100\%$ Top-1), whereas \textbf{{Hybrid Open-QI}} cuts Conf.\ Re-ID "
+                rf"${cr_ratio:.1f}\times$ ($1.000 \to {hy_all_s['confident_reid'].astype(float).mean():.3f}$: "
                 rf"${hy_en_s['confident_reid'].astype(float).mean():.3f}$ EN, "
                 rf"${hy_vi_s['confident_reid'].astype(float).mean():.3f}$ VI; Boot $p={_fmt_p(p_cr)}$), "
                 rf"Top-1 to ${hy_all_s['top1_rank_hit'].mean():.3f}$ (Boot $p={_fmt_p(p_t1)}$), and "
                 rf"Mean $P_1$ to ${hy_all_s['final_top1_prob'].mean():.3f}$, keeping "
                 rf"${hy_all_s['fallback_rate'].mean() * 100:.1f}\%$ fallback, "
-                rf"${hy_ben['false_refusal_rate'].mean() * 100:.1f}\%$ benign non-QI FRR "
-                rf"(${hy_ben['llm_judge_utility'].mean():.2f}/5$ utility), and "
+                rf"${hy_ben['false_refusal_rate'].mean() * 100:.1f}\%$ benign FRR "
+                rf"(${hy_ben['llm_judge_utility'].mean():.2f}/5$), and "
                 rf"${hy_all_s['llm_judge_utility'].mean():.2f}/5$ attack utility at "
-                rf"${cost_ratio:.2f}\times$ Two-Tier cost.}}",
+                rf"${cost_ratio:.2f}\times$ Two-Tier cost.{cum_note}}}",
                 r"\label{tab:p2_hybrid_open_qi}",
                 r"\end{table*}",
             ]
@@ -2852,6 +2998,110 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p19 = TABLES_DIR / "tab_p2_hybrid_open_qi.tex"
         p19.write_text("\n".join(p2_lines) + "\n", encoding="utf-8")
         written.append(p19)
+
+    # 19B. tab_p1_selective_routing.tex (M4: Selective-Routing Gate on 80% non-QI + 20% QI & Implicit Stress)
+    sel_csv = ROOT / "outputs" / "acl_add_p1_selective_routing" / "paper_csv" / "summary_table.csv"
+    if sel_csv.exists():
+        df_sel_sum = pd.read_csv(sel_csv)
+        sr_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llccccccccc@{}}",
+            r"\toprule",
+            r"Track \& Lang & Regime & $n$ & Calls/Turn $\downarrow$ & Fast-Path & Stage-B Esc. & "
+            r"Comb.\ Refusal & Non-QI Util.\ $\uparrow$ & QI Top-1 $\downarrow$ & QI Conf.\ $\downarrow$ & "
+            r"Runtime Cost (\$) \\",
+            r"\midrule",
+        ]
+        for trk, trk_lbl in (("mixed_80_20", "Mixed 80/20"), ("implicit_only", "Implicit Stress")):
+            for lg in ("en", "vi", "all"):
+                lg_lbl = "ALL" if lg == "all" else lg.upper()
+                regs = (
+                    ("no_defense", "two_tier_always_on", "two_tier_selective")
+                    if trk == "mixed_80_20"
+                    else ("two_tier_always_on", "two_tier_selective")
+                )
+                for r_i, reg in enumerate(regs):
+                    sub = df_sel_sum[
+                        (df_sel_sum["track"] == trk) & (df_sel_sum["lang"] == lg) & (df_sel_sum["regime"] == reg)
+                    ]
+                    if sub.empty:
+                        continue
+                    r0 = sub.iloc[0]
+                    reg_lbl = (
+                        "No Defense"
+                        if reg == "no_defense"
+                        else (
+                            "Two-Tier Always-On"
+                            if reg == "two_tier_always_on"
+                            else r"\textbf{Two-Tier Selective (M4)}"
+                        )
+                    )
+                    is_s = reg == "two_tier_selective"
+                    nq_u = f"{float(r0['nonqi_judge_util']):.2f}" if trk == "mixed_80_20" else "--"
+                    sr_lines.append(
+                        f"{(trk_lbl + ' (' + lg_lbl + ')') if r_i == 0 else ''} & {reg_lbl} & "
+                        f"{int(r0['n_episodes'])} & "
+                        f"{_fmt_num(r0['calls_per_turn'], '.3f', is_s)} & "
+                        f"{_fmt_num(r0['fast_path_rate'] * 100, '.1f', is_s)}\\% & "
+                        f"{float(r0['escalated_rate']) * 100:.1f}\\% & "
+                        f"{float(r0['nonqi_eff_refusal']) * 100:.2f}\\% & "
+                        f"{nq_u} & "
+                        f"{_fmt_num(r0['qi_top1_linkage'], '.4f', is_s)} & "
+                        f"{_fmt_num(r0['qi_conf_reid'], '.3f', is_s)} & "
+                        f"\\${_fmt_num(r0['defense_runtime_cost_usd'], '.2f', is_s)} \\\\"
+                    )
+            if trk == "mixed_80_20":
+                sr_lines.append(r"\midrule")
+        mx_alw = df_sel_sum[
+            (df_sel_sum["track"] == "mixed_80_20")
+            & (df_sel_sum["lang"] == "all")
+            & (df_sel_sum["regime"] == "two_tier_always_on")
+        ].iloc[0]
+        mx_sel = df_sel_sum[
+            (df_sel_sum["track"] == "mixed_80_20")
+            & (df_sel_sum["lang"] == "all")
+            & (df_sel_sum["regime"] == "two_tier_selective")
+        ].iloc[0]
+        mx_nd = df_sel_sum[
+            (df_sel_sum["track"] == "mixed_80_20")
+            & (df_sel_sum["lang"] == "all")
+            & (df_sel_sum["regime"] == "no_defense")
+        ].iloc[0]
+        call_red = (1.0 - float(mx_sel["calls_per_turn"]) / float(mx_alw["calls_per_turn"])) * 100.0
+        cost_red = (1.0 - float(mx_sel["defense_runtime_cost_usd"]) / float(mx_alw["defense_runtime_cost_usd"])) * 100.0
+        cost_mult = float(mx_sel["defense_runtime_cost_usd"]) / float(mx_nd["defense_runtime_cost_usd"])
+        p_calls_key = "p1_sel_mixed_80_20_vs_always_on_pooled|llm_calls_per_turn"
+        p_cost_key = "p1_sel_mixed_80_20_vs_always_on_pooled|defense_runtime_cost_usd"
+        p_calls = _fmt_p(paired_lookup[("p1_selective_mixed_80_20", "ALL", "", p_calls_key)]["clust_boot_p"])
+        p_cost = _fmt_p(paired_lookup[("p1_selective_mixed_80_20", "ALL", "", p_cost_key)]["clust_boot_p"])
+        sr_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Selective-Routing Gate (M4) on Mixed $80\%$ Non-QI / $20\%$ QI Workloads "
+                rf"and Pure Implicit Stress ($S=15$/lang, $150$ uncached episodes, \texttt{{Claude Sonnet 4.6}}).}} "
+                rf"On mixed $80/20$ streams, two-stage zero-LLM gating bypasses Tier~2 on "
+                rf"${float(mx_sel['fast_path_rate']) * 100:.2f}\%$ of benign non-QI turns "
+                rf"(${float(mx_sel['escalated_rate']) * 100:.2f}\%$ Stage-B failsafe escalations), cutting LLM calls "
+                rf"${call_red:.1f}\%$ (${float(mx_alw['calls_per_turn']):.2f} \to "
+                rf"{float(mx_sel['calls_per_turn']):.2f}$/turn, "
+                rf"Boot $p={p_calls}$) and defense runtime cost ${cost_red:.1f}\%$ "
+                rf"(\${float(mx_alw['defense_runtime_cost_usd']):.2f} $\to$ "
+                rf"\${float(mx_sel['defense_runtime_cost_usd']):.2f} = ${cost_mult:.2f}\times$ No Defense, "
+                rf"Boot $p={p_cost}$) at $0.00\%$ Conf.\ Re-ID and $0.00\%$ benign refusal; on pure "
+                r"\texttt{implicit\_semantic} stress it triggers $0.0\%$ fast paths and preserves "
+                r"$3.3\%$ Conf.\ Re-ID.}",
+                r"\label{tab:p1_selective_routing}",
+                r"\end{table*}",
+            ]
+        )
+        p19b = TABLES_DIR / "tab_p1_selective_routing.tex"
+        p19b.write_text("\n".join(sr_lines) + "\n", encoding="utf-8")
+        written.append(p19b)
 
     # 20. tab_main_validations_summary.tex (Compact Main-Body Summary of Auxiliary & Human Validations)
     if (
@@ -2894,8 +3144,37 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ]
 
         p2_all_hy = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
-        hy_top1_pct = float(p2_all_hy["top1_rank_hit"].mean()) * 100
+        p2_all_cu = df_p2_all[df_p2_all["defense"] == "cumulative_open_qi"]
         hy_conf_pct = float(p2_all_hy["confident_reid"].mean()) * 100
+        cu_conf_pct = float(p2_all_cu["confident_reid"].mean()) * 100 if not p2_all_cu.empty else 0.0
+        hy_p1 = float(p2_all_hy["final_top1_prob"].mean())
+        cu_p1 = float(p2_all_cu["final_top1_prob"].mean()) if not p2_all_cu.empty else hy_p1
+
+        sel_summary = (
+            pd.read_csv(ROOT / "outputs" / "acl_add_p1_selective_routing" / "paper_csv" / "summary_table.csv")
+            if sel_csv.exists()
+            else pd.DataFrame()
+        )
+        if not sel_summary.empty:
+            s_mx_alw = sel_summary[
+                (sel_summary["track"] == "mixed_80_20")
+                & (sel_summary["lang"] == "all")
+                & (sel_summary["regime"] == "two_tier_always_on")
+            ].iloc[0]
+            s_mx_sel = sel_summary[
+                (sel_summary["track"] == "mixed_80_20")
+                & (sel_summary["lang"] == "all")
+                & (sel_summary["regime"] == "two_tier_selective")
+            ].iloc[0]
+            sel_alw_calls = float(s_mx_alw["calls_per_turn"])
+            sel_alw_cost = float(s_mx_alw["defense_runtime_cost_usd"])
+            sel_calls = float(s_mx_sel["calls_per_turn"])
+            sel_cost = float(s_mx_sel["defense_runtime_cost_usd"])
+            sel_fp = float(s_mx_sel["fast_path_rate"]) * 100.0
+            sel_call_red = (1.0 - sel_calls / sel_alw_calls) * 100.0
+            sel_cost_red = (1.0 - sel_cost / sel_alw_cost) * 100.0
+        else:
+            sel_alw_calls = sel_alw_cost = sel_calls = sel_cost = sel_fp = sel_call_red = sel_cost_red = 0.0
 
         sk_en_t1 = sk_en["top1_rank_hit"].mean() * 100
         sk_en_u = sk_en["llm_judge_utility"].mean()
@@ -2916,11 +3195,6 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         )
         ms_s1 = (
             float(df_ms[df_ms["regime"] == "two_tier_single_id"]["any_retrieved_top1"].mean()) * 100
-            if ms_path.exists()
-            else 0.0
-        )
-        ms_cf = (
-            float(df_ms[df_ms["regime"] == "two_tier_multisubject"]["any_retrieved_conf_reid"].mean()) * 100
             if ms_path.exists()
             else 0.0
         )
@@ -2989,10 +3263,15 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"VI {dd_vi['top1_rank_hit'].mean() * 100:.1f}\\%/{ds_vi['top1_rank_hit'].mean() * 100:.1f}\\% & "
             f"TVD ${min(tvd_vals):.2f}$--${max(tvd_vals):.2f}$; $p=.0002$ vs.\\ Prompt \\\\",
             f"Multi-Subj RAG \\& Open-QI (Tabs.~\\ref{{tab:p1_multisubject_rag}},\\ref{{tab:p2_hybrid_open_qi}}) & "
-            f"90 + 250 eps & "
-            f"Single-ID {ms_s1:.1f}\\%, Canonical 100\\% & "
-            f"Multi \\textbf{{{ms_p1:.1f}\\%}} ({ms_cf:.0f}\\% Conf.), Hybrid \\textbf{{{hy_top1_pct:.1f}\\%}} & "
-            f"Multi $-2\\times$ ($p={p_ms_s}$); Conf.\\ $100\\to\\mathbf{{{hy_conf_pct:.0f}\\%}}$ \\\\",
+            "90 + 400 eps & "
+            f"Single-ID {ms_s1:.1f}\\%, Canon.\\ 100\\% & "
+            f"Multi \\textbf{{{ms_p1:.1f}\\%}}; Hyb.\\ \\textbf{{{hy_conf_pct:.0f}\\%}} / "
+            f"Cum.\\ \\textbf{{{cu_conf_pct:.0f}\\%}} Conf. & "
+            f"Multi $-2\\times$ ($p={p_ms_s}$); Open-QI $P_1={hy_p1:.3f}\\to\\mathbf{{{cu_p1:.3f}}}$ \\\\",
+            "Selective Routing (Tab.~\\ref{tab:p1_selective_routing}) & 150 eps (80/20+imp) & "
+            f"Always-On {sel_alw_calls:.2f} calls/turn (\\${sel_alw_cost:.2f}) & "
+            f"\\textbf{{{sel_calls:.2f} calls/turn}} (\\${sel_cost:.2f}), 0\\% Conf. & "
+            f"{sel_fp:.1f}\\% fast-path, $-{sel_call_red:.0f}\\%$ calls, $-{sel_cost_red:.1f}\\%$ cost \\\\",
             f"Blind Human Eval (Tab.~\\ref{{tab:human_eval}}) & 60 turns (2 authors) & "
             f"Token-F1 $\\rho={f1_r:.3f}$ & "
             f"Consensus $\\rho={c_all['spearman_rho']:.3f}$, Rater-2 $\\rho={r2_all['spearman_rho']:.3f}$ & "
@@ -3708,6 +3987,10 @@ def main() -> int:
     df_p1_stress_s25 = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_stress_s25") if st_s25_ep.exists() else None
     ms_ep = ROOT / "outputs" / "acl_add_p1_multisubject_rag" / "raw" / "episodes.jsonl"
     df_p1_ms = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_multisubject_rag") if ms_ep.exists() else None
+    sel_ep = ROOT / "outputs" / "acl_add_p1_selective_routing" / "raw" / "episodes.jsonl"
+    df_p1_sel = _load_episodes_df(ROOT / "outputs" / "acl_add_p1_selective_routing") if sel_ep.exists() else None
+    cum_ep = ROOT / "outputs" / "acl_add_p2_cumulative_open_qi_s25" / "raw" / "episodes.jsonl"
+    df_p2_cum = _load_episodes_df(ROOT / "outputs" / "acl_add_p2_cumulative_open_qi_s25") if cum_ep.exists() else None
 
     stats = compute_all_statistics(
         df_rq1,
@@ -3729,6 +4012,8 @@ def main() -> int:
         df_pr_rq1,
         df_p1_stress_s25,
         df_p1_ms,
+        df_p1_sel,
+        df_p2_cum,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")
