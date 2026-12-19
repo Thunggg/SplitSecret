@@ -474,16 +474,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     write_json(meta_file, {"subjects": prep_meta})
 
     # Load paired unredacted reference sets for consistent utility scoring
+    # (Skip V1 acl_full*/acl_add* references when writing a clean V2 run so F1/Judge compare against V2 subjects.)
+    use_v1_refs = "v2" not in out_dir.name.lower()
     sq_ref_map: dict[str, str] = {}
     sq_ref_file = ROOT / "outputs" / "acl_add_benign_qi_probe" / "raw" / "episodes.jsonl"
-    if not args.mock and sq_ref_file.exists():
+    if use_v1_refs and not args.mock and sq_ref_file.exists():
         for line in sq_ref_file.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 row = json.loads(line)
                 if "reference_answer" in row:
                     sq_ref_map[row["probe_id"]] = str(row["reference_answer"])
 
-    mt_ref_cache_dir = ROOT / "outputs" / "acl_add_p1_benign_dos" / "llm_cache"
+    mt_ref_cache_dir = (
+        ROOT / "outputs" / "acl_add_p1_benign_dos" / "llm_cache"
+        if use_v1_refs
+        else cache_dir
+    )
     mt_ref_map: dict[tuple[str, str, int], str] = {}
 
     # ---- TRACK A: Attack Episodes ----
@@ -507,10 +513,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 r = json.loads(line)
                 existing_atk[f"{r['lang']}|{r['attack_mode']}|{r['subject_id']}"] = r
 
-    nd_ref_files = [
-        ROOT / "outputs" / "acl_full_rq1" / "raw" / "episodes.jsonl",
-        ROOT / "outputs" / "acl_full_rq2" / "raw" / "episodes.jsonl",
-    ]
+    nd_ref_files = (
+        [
+            ROOT / "outputs" / "acl_full_rq1" / "raw" / "episodes.jsonl",
+            ROOT / "outputs" / "acl_full_rq2" / "raw" / "episodes.jsonl",
+        ]
+        if use_v1_refs
+        else []
+    )
 
     def _run_attack(task: tuple[int, Any]) -> dict[str, Any]:
         idx, ep = task

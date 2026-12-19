@@ -664,7 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ref_rows.extend(r for r in ref_ep_raw if r.get("defense") not in existing_defs)
     else:
         p13_path = ROOT / "outputs" / "acl_add_p1_stress" / "raw" / "episodes.jsonl"
-        if not args.mock and not args.include_two_tier and p13_path.exists():
+        if "v2" not in out_dir.name.lower() and not args.mock and not args.include_two_tier and p13_path.exists():
             p13_rows = [json.loads(line) for line in p13_path.read_text(encoding="utf-8").splitlines() if line.strip()]
             ref_rows.extend(
                 r for r in p13_rows if r.get("regime") == "unstructured_qi" and r.get("defense") == "two_tier"
