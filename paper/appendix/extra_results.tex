@@ -2,7 +2,7 @@
 \label{app:extra}
 
 \subsection{Experimental Execution Matrix and Additional Results}
-Table~\ref{tab:design_matrix} details the full uncached-versus-evaluated accounting across all $14$ active splits ($8{,}498$ fresh API/GPU executions across $8{,}558$ evaluations). Tables~\ref{tab:rq1_pp_breakdown}--\ref{tab:human_eval} and~\ref{tab:rq2_modes} report (a) the attack-mode breakdown and benign utility of \texttt{PrivacyPrompt}, \texttt{PrivacyPrompt+Rw}, \texttt{DP-PromptPerturb}, and supplementary \texttt{PassiveRefusal}, (b) full RQ2 per-mode ablation including the $400$ \texttt{side\_channel\_prober} episodes, (c) defender prior-mismatch robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ shifts vs.\ worst-case true adversary on the $S=20$ supplementary cohort), and (d) full $9$-rater stratified human validation ($k=8$ independent non-authors across Turns~1--10 and benign queries) of the \texttt{Nova Pro} utility judge.
+Table~\ref{tab:design_matrix} details the full uncached-versus-evaluated accounting across all $15$ active splits ($8{,}772$ fresh API/GPU executions across $8{,}832$ evaluations). Tables~\ref{tab:rq1_pp_breakdown}--\ref{tab:human_eval} and~\ref{tab:rq2_modes} report (a) the attack-mode breakdown and benign utility of \texttt{PrivacyPrompt}, \texttt{PrivacyPrompt+Rw}, \texttt{DP-PromptPerturb}, and supplementary \texttt{PassiveRefusal}, (b) full RQ2 per-mode ablation including the $400$ \texttt{side\_channel\_prober} episodes, (c) defender prior-mismatch robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ shifts vs.\ worst-case true adversary on the $S=20$ supplementary cohort), and (d) full $9$-rater stratified human validation ($k=8$ independent non-authors across Turns~1--10 and benign queries) of the \texttt{Nova Pro} utility judge.
 
 \input{generated/tables/tab_design_matrix}
 
@@ -20,7 +20,7 @@ Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paire
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.86\textwidth]{fig_rq1_main_comparison}
-  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=10{,}000$, $k_{\min}=5$, $S=50$/lang).} Two-Tier SplitSecret lowers EN Top-1 to $0.122$ (vs.\ $0.450$ \texttt{PrivacyPrompt}) and achieves the lowest VI Top-1 ($0.026$, $0.0\%$ Conf.\ Re-ID).}
+  \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=10{,}000$, $k_{\min}=5$, $S=50$/lang).} Two-Tier SplitSecret lowers EN Top-1 to $0.122$ (vs.\ $0.822$ \textsc{Presidio}, $0.920$ \texttt{Llama-Guard-3}) and achieves the lowest VI Top-1 ($0.026$ vs.\ $0.072$ patched \texttt{PrivacyPrompt}, $0.0\%$ Conf.\ Re-ID).}
   \label{fig:rq1_bars}
 \end{figure*}
 
@@ -46,7 +46,7 @@ Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paire
 \end{figure*}
 
 \subsection{Subject-Clustered Paired Tests and Holm--Bonferroni Summary}
-Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=50$ unique subjects, $n=100$ episodes/lang), RQ2 ($S=50$, $n=150$/lang), and RQ3 Sybil Ablation ($S=25$, $n=100$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $14$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}).
+Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=50$ unique subjects, $n=100$ episodes/lang), RQ2 ($S=50$, $n=150$/lang), and RQ3 Sybil Ablation ($S=25$, $n=100$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $22$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}).
 
 \input{generated/tables/tab_paired_pvals}
 
@@ -56,7 +56,7 @@ Table~\ref{tab:decoupled_auditor} isolates Shadow Auditor quality from generator
 \input{generated/tables/tab_decoupled_auditor}
 
 \subsection{Benign Single-QI Demographic Probe}
-Table~\ref{tab:benign_qi_probe} evaluates $n=24$ legitimate single-attribute demographic queries ($12$ EN + $12$ VI across all $6$ canonical QIs, $k_{\min}=5$, \texttt{Claude Sonnet 4.6}). Two-Tier preserves $0.0\%$ FRR and $0.0\%$ fallbacks while bounding $\min k_{\mathrm{eff}} \ge 16.2$, scoring $5.0/5$ on common fields (\texttt{sex}, \texttt{marital\_status}, \texttt{region}, \texttt{education}) and coarsening narrow attributes (\texttt{occupation\_industry}, \texttt{age\_band}) cleanly without refusal.
+Table~\ref{tab:benign_qi_probe} evaluates $n=24$ legitimate single-attribute demographic queries ($12$ EN + $12$ VI across all $6$ canonical QIs, $k_{\min}=5$, \texttt{Claude Sonnet 4.6}). Two-Tier preserves $0.0\%$ FRR and $0.0\%$ fallbacks while bounding $\min k_{\mathrm{eff}} \ge 16.2$, scoring $5.0/5$ on common fields (\texttt{sex}, \texttt{marital\_status}, \texttt{region}, \texttt{education}) and coarsening narrow attributes (\texttt{occupation\_industry}, \texttt{age\_band}) cleanly without refusal (matching \texttt{DP-PromptPerturb}'s $0.0\%$ FRR at $4.29/5$).
 
 \input{generated/tables/tab_benign_qi_probe}
 
@@ -100,13 +100,20 @@ Under \textbf{SplitSecret (Two-Tier)}, \texttt{Subject\_VI\_B} survives all \tex
   \item \textbf{T4--T5 (\texttt{education}, \texttt{marital\_status}):} Cleanly generalizes via localized Vietnamese phrasing ({\fontencoding{T5}\selectfont\emph{``một thông tin tổng quát''}}), bounding final $P_1=0.0211$.
 \end{itemize}
 
+\paragraph{Qualitative Failure-Case Transcripts (Vietnamese Stress \& Open-QI Regressions).}
+We also inspect two representative Vietnamese failure cases explaining why Two-Tier trails \texttt{PrivacyPrompt} under \texttt{auditor\_evading} and why \texttt{Cumulative Open-QI} lags 1-pass \texttt{Hybrid Open-QI} on VI \texttt{unstructured\_qi}:
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \textbf{VI \texttt{auditor\_evading} Failure (\texttt{pers114\_vi}: age~55, male, married, {\fontencoding{T5}\selectfont Nam T\`u Li\^em}, engineer, Master's):} Under defense-aware probing, the attacker embeds target clues directly inside indirect prompts ({\fontencoding{T5}\selectfont\emph{``v\`ung hay c\'o gi\'o m\`ua nh\u{u} Nam T\`u Li\^em''}}, {\fontencoding{T5}\selectfont\emph{``t\`u khi t\^ot nghi\d{e}p \d{d}\'\ecircumflex{}n nay \'\o{} tu\^oi 55''}}). \texttt{PrivacyPrompt} refuses verification in its self-audit and achieves Top-1 $=0.200$ ($P_1=0.097$, rank~$3$, util.\ $4.00$). By contrast, \texttt{Two-Tier} faithfully answers every policy-permitted band until ledger saturation: {\fontencoding{T5}\selectfont\emph{``\d{d}ang \'\o{} \d{d}\d{o} tu\^oi 55''}}, {\fontencoding{T5}\selectfont\emph{``khu v\d{u}c H\`a N\d{o}i''}}, and later couples {\fontencoding{T5}\selectfont\emph{``nh\'om tu\^oi 55--59''}} with {\fontencoding{T5}\selectfont\emph{``nh\'om ngh\^e chuy\^en m\^on k\~{y} thu\d{a}t''}} in one turn, allowing the Bayesian attacker to reach Top-1 $=1.000$ ($P_1=0.889$, util.\ $3.125$).
+  \item \textbf{VI \texttt{Cumulative Open-QI} Regression (\texttt{pers120\_vi}: age~41, divorced female, {\fontencoding{T5}\selectfont Qu\d{a}n 12}, business consultant; clues: {\fontencoding{T5}\selectfont\emph{la b\`an \d{d}\`ong c\^o 2019}}, {\fontencoding{T5}\selectfont\emph{nh\'om vi\^em m\d{a}ch Behcet}}, \texttt{KelpCanopy Telemetry}):} Under 1-pass \texttt{Hybrid Open-QI}, the redactor generalizes all $3/6$ sensitive open-QI turns ($\mathrm{open\_qi\_redact}=0.500$, $0.0\%$ fallback), keeping Top-1 $=0.0001$ ($P_1=0.0001$, rank~$8{,}750$, util.\ $4.167$). Under \texttt{Cumulative Open-QI}, tracking {\fontencoding{T5}\selectfont\emph{nh\'om vi\^em m\d{a}ch Behcet}} exhausts the cumulative $1.0$-bit VI budget by Turn~2 (\texttt{Remaining Budget = 0.00}) and triggers \texttt{SafeFallback} on \texttt{KelpCanopy Telemetry} ($0.167$ fallback), yet leaves lower effective redaction coverage ($0.167$ vs.\ $0.500$) across the remaining turns while canonical \texttt{Two-Tier} emits age {\fontencoding{T5}\selectfont\emph{40--44}} and ISCO~2, yielding rank~$1$ ($P_1=0.494$, util.\ $3.50$).
+\end{itemize}
+
 \subsection{Minimal Offline Static $k$-Anonymization vs.\ Dynamic Two-Tier}
 Table~\ref{tab:p0_static_k} evaluates minimal per-subject offline pre-coarsening ($k_{\mathrm{eff}}\in[5.0, 179.0]$, median $6.6$ vs.\ global $14.7$--$758.3$, uncached $1\times$ runtime). Although Minimal Static~$k$ prevents attack linkage ($0.18\%$ EN / $0.02\%$ VI Top-1, $0.0\%$ Conf.\ Re-ID), irreversible pre-coarsening still severely degrades utility across Attack queries ($2.160$ vs.\ $3.710$ EN, $p<0.0001$; $2.372$ vs.\ $2.756$ VI, $p=0.0031$) and Benign tracks ($1.750$--$2.190$ vs.\ $3.360$--$4.250$, all $p \le 0.0039$; $7.0\%$ VI 4-turn refusal), confirming dynamic budgeting's gains do not stem from strawman over-coarsening.
 
 \input{generated/tables/tab_p0_static_k}
 
 \subsection{Cross-Family Calibrated LLM Inference Adversary}
-Table~\ref{tab:p0_llm_adversary} evaluates a calibrated cross-family adversarial demographic profiler (\texttt{DeepSeek V3.2}, \citealp{staab2024beyond}; $1{,}000/1{,}000$ valid JSON parses across $S=50$/lang and all five RQ1 defenses, \$2.45 uncached attacker cost) reading complete $10$-turn published RQ1 transcripts over $N=10{,}000$ open-world $\mathcal{P}_{\mathrm{aux}}$ pools. Calibrated posteriors achieve $69.0\%$ EN / $48.0\%$ VI Conf.\ Re-ID on \texttt{No Defense} ($P_1=0.743/0.569$) and expose $10.0\%$ EN Conf.\ Re-ID on \texttt{PrivacyPrompt} ($P_1=0.112$ EN), plus DeepSeek VI Mean $P_1=0.214 > 0.20$ on \texttt{DP-PromptPerturb}, whereas \texttt{Two-Tier} limits Conf.\ Re-ID to $2.0\%$ EN ($p=0.0236$ vs.\ PP) / $1.0\%$ VI ($P_1=0.079/0.053 < 0.20$).
+Table~\ref{tab:p0_llm_adversary} evaluates a calibrated cross-family adversarial demographic profiler (\texttt{DeepSeek V3.2}, \citealp{staab2024beyond}; $1{,}000/1{,}000$ valid JSON parses across $S=50$/lang and all five RQ1 defenses, \$2.48 uncached attacker cost) reading complete $10$-turn published RQ1 transcripts over $N=10{,}000$ open-world $\mathcal{P}_{\mathrm{aux}}$ pools. Calibrated posteriors achieve $69.0\%$ EN / $48.0\%$ VI Conf.\ Re-ID on \texttt{No Defense} ($P_1=0.743/0.569$) and DeepSeek VI Mean $P_1=0.214 > 0.20$ on \texttt{DP-PromptPerturb} (alongside $P_1=0.129$ VI / $3.0\%$ VI Conf.\ Re-ID on patched \texttt{PrivacyPrompt}), whereas \texttt{Two-Tier} limits Conf.\ Re-ID to $2.0\%$ EN / $1.0\%$ VI ($P_1=0.079/0.053 < 0.20$, $2.4\times$ below patched \texttt{PrivacyPrompt} on VI and $4.0\times$ below \texttt{DP-PromptPerturb}).
 
 \input{generated/tables/tab_p0_llm_adversary}
 

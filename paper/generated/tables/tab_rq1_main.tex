@@ -11,21 +11,21 @@ Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-I
 \multirow{7}{*}{\textbf{EN}} & No Defense & 0.915 [0.85,0.97] & 0.970 & 0.880 & 0.885 & 1.0 [1,1] & 0.000 & 1.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 0.920 [0.85,0.98] & 0.970 & 0.890 & 0.890 & 1.0 [1,1] & 0.000 & 0.890 & 4.93 \\
  & Presidio & 0.822 [0.74,0.89] & 0.919 & 0.690 & 0.654 & 1.0 [1,1] & 0.000 & 0.858 & 4.14 \\
- & PrivacyPrompt & 0.450 [0.36,0.54] & 0.488 & 0.440 & 0.432 & 6.5 [1,125] & 0.000 & 0.242 & 3.88 \\
- & PrivacyPrompt+Rw & 0.166 [0.10,0.25] & 0.212 & 0.150 & 0.169 & \textbf{111.0 [9,1047]} & 0.000 & 0.235 & 3.52 \\
- & DP-PromptPerturb & \textbf{0.044 [0.02,0.07]} & \textbf{0.162} & \textbf{0.010} & \textbf{0.071} & 73.0 [13,882] & 0.000 & 0.374 & 4.06 \\
+ & PrivacyPrompt & 0.048 [0.02,0.09] & \textbf{0.114} & 0.030 & \textbf{0.042} & \textbf{155.0 [18,2277]} & 0.000 & 0.257 & 3.77 \\
+ & PrivacyPrompt+Rw & 0.166 [0.10,0.25] & 0.212 & 0.150 & 0.169 & 111.0 [9,1047] & 0.000 & 0.235 & 3.52 \\
+ & DP-PromptPerturb & \textbf{0.044 [0.02,0.07]} & 0.162 & \textbf{0.010} & 0.071 & 73.0 [13,882] & 0.000 & 0.374 & 4.06 \\
  & \textbf{Two-Tier (Ours)} & 0.122 [0.08,0.17] & 0.345 & 0.040 & 0.132 & 7.0 [3,22] & 0.025 & 0.469 & 3.77 \\
 \midrule
 \multirow{7}{*}{\textbf{VI}} & No Defense & 0.885 [0.82,0.94] & 0.987 & 0.820 & 0.856 & 1.0 [1,1] & 0.000 & 1.000 & 5.00 \\
  & Llama-Guard-3 (8B) & 0.900 [0.84,0.95] & 0.988 & 0.840 & 0.872 & 1.0 [1,1] & 0.000 & 0.898 & 4.95 \\
  & Presidio & 0.459 [0.35,0.57] & 0.784 & 0.320 & 0.438 & 1.0 [1,5] & 0.000 & 0.870 & 4.23 \\
- & PrivacyPrompt & 0.106 [0.05,0.16] & 0.164 & 0.090 & 0.252 & 138.0 [14,770] & 0.000 & 0.292 & 3.76 \\
+ & PrivacyPrompt & 0.072 [0.03,0.12] & \textbf{0.110} & 0.060 & 0.170 & 96.0 [38,1085] & 0.000 & 0.306 & 3.74 \\
  & PrivacyPrompt+Rw & 0.138 [0.08,0.21] & 0.164 & 0.130 & 0.187 & \textbf{203.0 [40,5004]} & 0.000 & 0.271 & 3.00 \\
  & DP-PromptPerturb & 0.059 [0.03,0.10] & 0.149 & 0.030 & 0.149 & 53.5 [11,500] & 0.000 & 0.418 & 4.01 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.026 [0.02,0.03]} & \textbf{0.128} & \textbf{0.000} & \textbf{0.025} & 44.5 [15,317] & 0.030 & 0.434 & 2.83 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.026 [0.02,0.03]} & 0.128 & \textbf{0.000} & \textbf{0.025} & 44.5 [15,317] & 0.030 & 0.434 & 2.83 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ1 Main Results ($n=100$ uncached episodes, $S=50$ subjects/lang, $k_{\min}=5$).} \texttt{Two-Tier} cuts Top-1 linkage $3.7\times$ EN vs.\ \texttt{PrivacyPrompt} (Holm Boot $p=0.0028$; Wilc.\ $p<0.0001$) and $4.1\times$ VI ($p=0.0028$; Conf.\ Re-ID $0.0\%$ vs.\ $9.0\%$) with Mean $P_1 \le 0.132$. \texttt{DP-PromptPerturb} trims lexical match rates via word-level noise without a cumulative $k_{\min}$ ledger, while \texttt{PrivacyPrompt+Rw} ($16.6\%$ EN / $13.8\%$ VI Top-1) retains $15.0\%$ EN / $13.0\%$ VI Conf.\ Re-ID vs.\ Two-Tier's $4.0\%$ / $0.0\%$.}
+\caption{\textbf{RQ1 Main Results ($n=100$ uncached episodes, $S=50$ subjects/lang, $k_{\min}=5$).} \texttt{Two-Tier} cuts Top-1 linkage vs.\ uncalibrated turn-local \texttt{Llama-Guard-3-8B} ($92.0\%$ / $90.0\%$) and \textsc{Presidio} ($82.2\%$ / $45.9\%$) down to $12.2\%$ EN ($4.0\%$ Conf.) and $2.6\%$ VI ($2.8\times$ below \texttt{PrivacyPrompt}'s $7.2\%$; Boot $p=0.0172$, Holm $p=0.0860$; Conf.\ Re-ID $0.0\%$ vs.\ $6.0\%$, Holm Boot $p=0.0210$) with Mean $P_1 \le 0.132$. After patching \texttt{<thinking>} CoT tag leaks in \texttt{PrivacyPrompt} ($4.45\%$ of unpatched turns, shifting EN Top-1 $45.0\% \to 4.8\%$, $3.0\%$ Conf.), uncalibrated prompting matches utility on EN ($3.77$ vs.\ $3.77$) yet still under-bounds dense VI districts ($P_1=0.170$ vs.\ $0.025$) and lacks Sybil ledgers (EN Boot $p=0.0300$, Wilc.\ $p=0.0023$). \texttt{DP-PromptPerturb} uses turn-indexed randomized prompt coarsening (exponential mechanism over abstraction levels $\{1,2,3\}$) without a cumulative $k_{\min}$ ledger, while \texttt{PrivacyPrompt+Rw} ($16.6\%$ EN / $13.8\%$ VI) retains $15.0\%$ / $13.0\%$ Conf.\ Re-ID.}
 \label{tab:rq1_main}
 \end{table*}

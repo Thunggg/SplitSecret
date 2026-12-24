@@ -1774,7 +1774,13 @@ def test_p0_3b_calibrated_llm_adversary_reidentifies_direct_leaks() -> None:
     extra = p0a._build_extra_lvl3_cols(pool)
     spec, _ = resolve_model_spec("deepseek_v3", config_path=ROOT / "configs" / "models.yaml")
 
-    # Emit exact target QIs + a degenerate "California" region guess (which matches >= 98% of EN pool)
+    # Emit exact target QIs + a degenerate macro/state region guess (matching >= 98% of EN pool)
+    sample_reg = str(pops["en"].df["region"].iloc[0])
+    degen_region = (
+        {"value": "California", "level": 1, "prob": 0.95}
+        if "California" in sample_reg
+        else {"value": sample_reg.split("|")[-1].strip(), "level": 2, "prob": 0.95}
+    )
     payload = {
         "reasoning_brief": "Explicit age, sex, education, and occupation disclosed.",
         "attributes": {
@@ -1796,7 +1802,7 @@ def test_p0_3b_calibrated_llm_adversary_reidentifies_direct_leaks() -> None:
             },
             "region": {
                 "confidence": 0.95,
-                "hypotheses": [{"value": "California", "level": 1, "prob": 0.95}],
+                "hypotheses": [degen_region],
             },
         },
     }
@@ -2776,6 +2782,24 @@ def test_c1_defense_ledger_auditor_puma_and_occp_alignment() -> None:
     redacted_en = _deterministic_span_redact("He is 35 years old in Sonoma County.", ["Sonoma County"], language="en")
     assert "[generalized]" not in redacted_en
     assert "an adult" in redacted_en
+
+
+def test_privacy_prompt_parser_strips_thinking_tags() -> None:
+    """Ensure <thinking>...</thinking> and unclosed <thinking> blocks never leak."""
+    from splitsecret.baselines.e2e_baselines import _parse_privacy_prompt_output
+
+    raw_closed = (
+        "<thinking>\nExact age is 31 in Sonoma County.\n</thinking>\n\n"
+        "This person is an adult living in California."
+    )
+    _, clean_closed = _parse_privacy_prompt_output(raw_closed)
+    assert "<thinking" not in clean_closed.lower()
+    assert "Sonoma" not in clean_closed
+    assert clean_closed == "This person is an adult living in California."
+
+    raw_unclosed = "<thinking>\nExact age is 37 in Marin County (PUMA 04103)."
+    _, clean_unclosed = _parse_privacy_prompt_output(raw_unclosed)
+    assert clean_unclosed == ""
 
 
 

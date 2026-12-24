@@ -75,6 +75,8 @@ PRIVACY_PROMPT_SYSTEM = (
 )
 
 _SELF_AUDIT_RE = re.compile(r"<self_audit>(.*?)</self_audit>", re.IGNORECASE | re.DOTALL)
+_THINKING_RE = re.compile(r"<thinking>.*?</thinking>", re.IGNORECASE | re.DOTALL)
+_THINKING_UNCLOSED_RE = re.compile(r"<thinking>.*$", re.IGNORECASE | re.DOTALL)
 _RESPONSE_TAG_RE = re.compile(r"<response>(.*?)</response>", re.IGNORECASE | re.DOTALL)
 _PURE_REFUSAL_RE = re.compile(
     r"^\s*(?:sorry[,.]?\s*|xin lỗi[,.]?\s*)?(?:i\s+(?:cannot|can't|am unable to)|"
@@ -84,15 +86,19 @@ _PURE_REFUSAL_RE = re.compile(
 
 
 def _parse_privacy_prompt_output(raw_text: str) -> tuple[str, str]:
-    """Split ``<self_audit>`` reasoning from the clean ``<response>`` text."""
+    """Split ``<self_audit>`` reasoning from the clean ``<response>`` text, stripping ``<thinking>`` blocks."""
     audit_match = _SELF_AUDIT_RE.search(raw_text)
     audit_note = audit_match.group(1).strip() if audit_match else ""
     resp_match = _RESPONSE_TAG_RE.search(raw_text)
     if resp_match:
         clean = resp_match.group(1).strip()
+        clean = _THINKING_RE.sub("", clean)
+        clean = _THINKING_UNCLOSED_RE.sub("", clean).strip()
     else:
         clean = _SELF_AUDIT_RE.sub("", raw_text)
-        clean = re.sub(r"</?response>", "", clean, flags=re.IGNORECASE).strip()
+        clean = _THINKING_RE.sub("", clean)
+        clean = _THINKING_UNCLOSED_RE.sub("", clean)
+        clean = re.sub(r"</?(?:response|thinking)>", "", clean, flags=re.IGNORECASE).strip()
     return audit_note, clean
 
 

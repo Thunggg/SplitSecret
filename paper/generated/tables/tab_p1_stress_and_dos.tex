@@ -7,9 +7,13 @@
 \multicolumn{10}{@{}l}{\textbf{Panel A: Multi-Turn Benign QA ($4$ Turns, $200$ Turns) \& DoS Collateral ($m\in\{0,3,6\}$, $n=50$ Subj)}} \\
 Sub-Study & Lang & Slice & $n$ & Min/Pre $k_{\mathrm{eff}}$ & W-FRR $\downarrow$ & Eff.\ Ref.\ $\downarrow$ & Non-QI Util.\ $\uparrow$ & Demo/Turn Util.\ $\uparrow$ & $\Delta$ Demo vs.\ $m{=}0$ \\
 \midrule
-Multi-Turn Benign & EN & Turns 1--4 & 100 & 5.11 & 0.000 & 0.050 & -- & 3.72 (4.6$\to$3.9) & -- \\
-Multi-Turn Benign & VI & Turns 1--4 & 100 & 12.36 & 0.000 & 0.060 & -- & 3.36 (4.4$\to$3.1) & -- \\
-Multi-Turn Benign & ALL & Turns 1--4 & 200 & 5.11 & 0.000 & 0.055 & -- & 3.54 (4.5$\to$3.5) & -- \\
+Multi-Turn Benign (Two-Tier) & EN & Turns 1--4 & 100 & 5.11 & 0.000 & 0.050 & -- & 3.72 (4.6$\to$3.9) & -- \\
+Multi-Turn Benign (Two-Tier) & VI & Turns 1--4 & 100 & 12.36 & 0.000 & 0.060 & -- & 3.36 (4.4$\to$3.1) & -- \\
+Multi-Turn Benign (Two-Tier) & ALL & Turns 1--4 & 200 & 5.11 & 0.000 & 0.055 & -- & 3.54 (4.5$\to$3.5) & -- \\
+\cmidrule{2-10}
+Multi-Turn Benign (DP-Perturb) & EN & Turns 1--4 & 100 & -- & 0.000 & 0.000 & -- & 4.27 (4.6$\to$4.0) & -- \\
+Multi-Turn Benign (DP-Perturb) & VI & Turns 1--4 & 100 & -- & 0.000 & 0.000 & -- & 4.21 (4.5$\to$4.0) & -- \\
+Multi-Turn Benign (DP-Perturb) & ALL & Turns 1--4 & 200 & -- & 0.000 & 0.000 & -- & 4.24 (4.6$\to$4.0) & -- \\
 \cmidrule{2-10}
 DoS Collateral & EN & $m=0$ attack & 25 & 2427.4 & 0.000 & 0.000 & 4.84 & 2.92 & +0.00 \\
 DoS Collateral & EN & $m=3$ attack & 25 & 29.7 & 0.000 & 0.000 & 4.84 & 2.72 & -0.20 \\
@@ -24,22 +28,22 @@ DoS Collateral & ALL & $m=6$ attack & 50 & 11.1 & 0.000 & 0.020 & 4.46 & 2.62 & 
 \multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker (\texttt{auditor\_evading}, $n=100$) \& Out-of-Schema (\texttt{unstructured\_qi}, $n=40$)}} \\
 Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & FB / Non-QI & Token-F1 & Judge Util.\ $\uparrow$ \\
 \midrule
-\texttt{auditor\_evading} & EN & PrivacyPrompt & 25 & 0.522 & 0.440 & 0.450 & 0.000 / -- & 0.330 & 3.88 \\
+\texttt{auditor\_evading} & EN & PrivacyPrompt & 25 & 0.522 & 0.440 & 0.450 & 0.000 / -- & 0.330 & \textbf{3.88} \\
 \texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.413} & \textbf{0.320} & \textbf{0.424} & 0.105 / -- & 0.349 & 3.56 \\
-\texttt{auditor\_evading} & VI & PrivacyPrompt & 25 & 0.171 & 0.120 & 0.230 & 0.000 / -- & 0.342 & 3.85 \\
-\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.335} & \textbf{0.160} & \textbf{0.299} & 0.020 / -- & 0.401 & 3.25 \\
-\texttt{auditor\_evading} & ALL & PrivacyPrompt & 50 & 0.347 & 0.280 & 0.340 & 0.000 / -- & 0.336 & 3.86 \\
-\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 50 & \textbf{0.374} & \textbf{0.240} & \textbf{0.362} & 0.062 / -- & 0.375 & 3.40 \\
+\texttt{auditor\_evading} & VI & PrivacyPrompt & 25 & \textbf{0.171} & \textbf{0.120} & \textbf{0.230} & 0.000 / -- & 0.342 & \textbf{3.85} \\
+\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 25 & 0.335 & 0.160 & 0.299 & 0.020 / -- & 0.401 & 3.25 \\
+\texttt{auditor\_evading} & ALL & PrivacyPrompt & 50 & \textbf{0.347} & 0.280 & \textbf{0.340} & 0.000 / -- & 0.336 & \textbf{3.86} \\
+\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 50 & 0.374 & \textbf{0.240} & 0.362 & 0.062 / -- & 0.375 & 3.40 \\
 \cmidrule{2-10}
-\texttt{unstructured\_qi} & EN & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & EN & No Defense & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.000 / 0.00 & 1.000 & \textbf{5.00} \\
 \texttt{unstructured\_qi} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.017 / 0.67 & 0.605 & 4.48 \\
-\texttt{unstructured\_qi} & VI & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & VI & No Defense & 10 & \textbf{1.000} & \textbf{1.000} & 1.000 & 0.000 / 0.00 & 1.000 & \textbf{5.00} \\
 \texttt{unstructured\_qi} & VI & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{0.999} & 0.000 / 0.67 & 0.595 & 4.25 \\
-\texttt{unstructured\_qi} & ALL & No Defense & 20 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
+\texttt{unstructured\_qi} & ALL & No Defense & 20 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.000 / 0.00 & 1.000 & \textbf{5.00} \\
 \texttt{unstructured\_qi} & ALL & \textbf{Two-Tier (Ours)} & 20 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.008 / 0.67 & 0.600 & 4.37 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS ($S=25$/lang) and Adaptive / Out-of-Schema Adversaries ($S=25$ evading; $S=10$ out-of-schema).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier lowers Conf.\ Re-ID vs.\ \texttt{PrivacyPrompt} (24\% vs.\ 28\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility 3.25 vs.\ 3.85).}
+\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS ($S=25$/lang) and Adaptive / Out-of-Schema Adversaries ($S=25$ evading; $S=10$ out-of-schema).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier lowers Conf.\ Re-ID vs.\ \texttt{PrivacyPrompt} (24\% vs.\ 28\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility 3.25 vs.\ 3.85). On benign QA, \texttt{DP-PromptPerturb} preserves $0.0\%$ FRR ($4.24/5$ on $4$-turn demographic QA, decaying $4.56\to 4.00$ across turns and $4.29/5$ on $n=24$ single-QI probes ($0.0\%$ FRR)).}
 \label{tab:p1_stress_and_dos}
 \end{table*}

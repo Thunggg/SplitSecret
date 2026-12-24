@@ -236,10 +236,39 @@ def compute_multi_rater_panel(
             }
         )
 
+    external_loo_sensitivity: list[dict[str, Any]] = []
+    if len(ext_ids) >= 3:
+        for drop_rid in ext_ids:
+            kept = [r for r in ext_ids if r != drop_rid]
+            mat_sub = np.column_stack([full_vecs[r] for r in kept])
+            cons_sub = np.mean(mat_sub, axis=1)
+            icc1_s, icck_s = compute_icc2(mat_sub)
+            alpha_s = compute_krippendorff_alpha_ordinal(mat_sub)
+            rho_s, _ = _safe_spearman(cons_sub, nova)
+            qwk_s = compute_qwk(cons_sub, nova)
+            w1_s = float(np.mean(np.abs(cons_sub - nova) <= 1.0))
+            mae_s = float(np.mean(np.abs(nova - cons_sub)))
+            bias_s = float(np.mean(nova - cons_sub))
+            external_loo_sensitivity.append(
+                {
+                    "dropped_rater_id": drop_rid,
+                    "n_raters": len(kept),
+                    "icc_2_1": round(icc1_s, 4),
+                    "icc_2_k": round(icck_s, 4),
+                    "krippendorff_alpha_ordinal": round(alpha_s, 4),
+                    "spearman_rho": round(rho_s, 4),
+                    "qwk": round(qwk_s, 4),
+                    "within_1_agreement": round(w1_s, 4),
+                    "mae": round(mae_s, 4),
+                    "bias_nova_minus_human": round(bias_s, 3),
+                }
+            )
+
     result: dict[str, Any] = {
         "external_panel": _panel_summary(ext_ids) if len(ext_ids) >= 2 else None,
         "all_raters_panel": _panel_summary(all_ids),
         "per_rater": per_rater,
+        "external_loo_sensitivity": external_loo_sensitivity,
     }
     return result
 
@@ -871,6 +900,23 @@ def render_markdown_report(report: dict[str, Any]) -> str:
                 f"| {pr['rater_id']} | {pr['role']} | {pr['n']} | {pr['mean']:.3f} | {pr['std']:.3f} | "
                 f"{pr['spearman_vs_nova']:.4f} | {pr['qwk_vs_nova']:.4f} | {pr['spearman_vs_loo_consensus']:.4f} |"
             )
+        loo_sens = mr.get("external_loo_sensitivity") or []
+        if loo_sens:
+            lines.extend(
+                [
+                    "",
+                    "### External Panel Leave-One-Rater-Out Sensitivity (k - 1 = "
+                    f"{loo_sens[0]['n_raters']})",
+                    "| Dropped Rater | ICC(2,1) | ICC(2,k) | Alpha | Spearman rho | QWK | Within-1 (%) | MAE | Bias |",
+                    "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                ]
+            )
+            for row in loo_sens:
+                lines.append(
+                    f"| {row['dropped_rater_id']} | {row['icc_2_1']:.4f} | {row['icc_2_k']:.4f} | "
+                    f"{row['krippendorff_alpha_ordinal']:.4f} | {row['spearman_rho']:.4f} | {row['qwk']:.4f} | "
+                    f"{100*row['within_1_agreement']:.1f}% | {row['mae']:.3f} | {row['bias_nova_minus_human']:+.3f} |"
+                )
 
     return "\n".join(lines) + "\n"
 

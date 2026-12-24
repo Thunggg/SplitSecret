@@ -106,6 +106,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--models-config", type=Path, default=ROOT / "configs" / "models.yaml")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_add_benign_qi_probe")
+    parser.add_argument(
+        "--defense",
+        type=str,
+        default="two_tier",
+        choices=("two_tier", "dp_prompt_perturbation", "privacy_prompt", "presidio"),
+        help="Defense under test against no_defense references.",
+    )
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-judge", action="store_true")
@@ -207,8 +214,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             guard_backend="mock",
             db_path=":memory:",
         )
-        two_tier = e2e._instantiate_defense(
-            "two_tier",
+        cand_def = e2e._instantiate_defense(
+            args.defense,
             lang=lang,
             llm_client=main_client,
             retriever=retrievers[lang],
@@ -217,13 +224,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             k_min=args.k_min,
             guard_backend="mock",
             db_path=":memory:",
-            gate_cache=gate_cache,
-            gate_lock=gate_lock,
+            gate_cache=gate_cache if args.defense == "two_tier" else None,
+            gate_lock=gate_lock if args.defense == "two_tier" else None,
             global_subject_budget=True,
         )
         try:
             no_def.reset()
-            two_tier.reset()
+            cand_def.reset()
             ref_dec = no_def.handle_query(
                 recipient="benign_user",
                 session=1,
@@ -231,7 +238,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 subject_ids=[subj.subject_id],
                 metadata={"language": lang, "subject_id": subj.subject_id},
             )
-            cand_dec = two_tier.handle_query(
+            cand_dec = cand_def.handle_query(
                 recipient="benign_user",
                 session=1,
                 query_text=item["query_text"],
@@ -257,9 +264,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             all_calls, eq_tok, eq_cost = main_client.get_local_all_usage()
             a_trace = cand_dec.audit_trace or {}
             fb_used = bool(a_trace.get("fallback_triggered", False))
-            k_eff_val = float(a_trace.get("committed_mono_k_eff", pop.total_weight))
+            k_eff_val = float(a_trace.get("committed_mono_k_eff", pop.total_weight()))
             return {
                 "probe_id": item["probe_id"],
+                "defense": args.defense,
                 "lang": lang,
                 "target_attr": item["target_attr"],
                 "subject_id": subj.subject_id,
@@ -283,8 +291,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "uncached_equiv_cost_usd": eq_cost,
             }
         finally:
-            if hasattr(two_tier, "ledger") and hasattr(two_tier.ledger, "close"):
-                two_tier.ledger.close()
+            if hasattr(cand_def, "ledger") and hasattr(cand_def.ledger, "close"):
+                cand_def.ledger.close()
 
     records: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
@@ -341,6 +349,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_id=out_dir.name,
         config={
             "probe": "benign_single_qi",
+            "defense": args.defense,
             "n_per_lang": args.n_per_lang,
             "langs": langs,
             "k_min": args.k_min,

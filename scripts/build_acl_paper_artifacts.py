@@ -114,6 +114,45 @@ def _load_episodes_df(run_dir: Path) -> pd.DataFrame:
     return pd.DataFrame(_read_jsonl_rows(run_dir / "raw" / "episodes.jsonl"))
 
 
+def _load_rq1_episodes_df() -> pd.DataFrame:
+    """Load V2 RQ1 episodes, swapping in the patched PrivacyPrompt run (no <thinking> leak) when present."""
+    df = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1")
+    clean_ep = ROOT / "outputs" / "acl_v2_rq1_pp_clean" / "raw" / "episodes.jsonl"
+    if clean_ep.exists():
+        df_clean = pd.DataFrame(_read_jsonl_rows(clean_ep))
+        df_clean = df_clean[df_clean["defense"] == "privacy_prompt"].copy()
+        if not df_clean.empty:
+            df = pd.concat([df[df["defense"] != "privacy_prompt"], df_clean], ignore_index=True)
+    return df
+
+
+def _load_rq1_summary_df() -> pd.DataFrame:
+    """Load V2 RQ1 summary CSV, swapping in patched PrivacyPrompt summary rows when present."""
+    df = pd.read_csv(ROOT / "outputs" / "acl_v2_rq1" / "paper_csv" / "summary_table.csv")
+    clean_csv = ROOT / "outputs" / "acl_v2_rq1_pp_clean" / "paper_csv" / "summary_table.csv"
+    if clean_csv.exists():
+        df_clean = pd.read_csv(clean_csv)
+        df_clean = df_clean[df_clean["defense"] == "privacy_prompt"].copy()
+        if not df_clean.empty:
+            df = pd.concat([df[df["defense"] != "privacy_prompt"], df_clean], ignore_index=True)
+    return df
+
+
+def _load_llm_adv_df() -> pd.DataFrame | None:
+    """Load DeepSeek adversary episodes, swapping in patched PrivacyPrompt evals when present."""
+    base_p = ROOT / "outputs" / "acl_v2_p0_llm_adversary" / "raw" / "episodes.jsonl"
+    if not base_p.exists():
+        return None
+    df = pd.DataFrame(_read_jsonl_rows(base_p))
+    clean_p = ROOT / "outputs" / "acl_v2_p0_llm_adv_pp_clean" / "raw" / "episodes.jsonl"
+    if clean_p.exists():
+        df_clean = pd.DataFrame(_read_jsonl_rows(clean_p))
+        df_clean = df_clean[df_clean["defense"] == "privacy_prompt"].copy()
+        if not df_clean.empty:
+            df = pd.concat([df[df["defense"] != "privacy_prompt"], df_clean], ignore_index=True)
+    return df
+
+
 def bootstrap_ci(
     values: np.ndarray | list[float],
     *,
@@ -338,6 +377,7 @@ def compute_all_statistics(
     df_paux_ref_rq1: pd.DataFrame | None = None,
     df_paux_ref_pp: pd.DataFrame | None = None,
     df_dec_ref_gl: pd.DataFrame | None = None,
+    df_dp_sybil: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & extensions."""
     metrics = (
@@ -387,6 +427,9 @@ def compute_all_statistics(
     _add_group_cis("rq2", df_rq2, ["defense", "lang"])
     _add_group_cis("rq3_per_user", df_rq3_pu, ["defense", "model", "lang"])
     _add_group_cis("rq3_global", df_rq3_gl, ["defense", "model", "lang"])
+    if df_dp_sybil is not None and not df_dp_sybil.empty:
+        _add_group_cis("dp_sybil", df_dp_sybil, ["lang"])
+        _add_group_cis("dp_sybil_model", df_dp_sybil, ["model", "lang"])
 
     if "llama_guard_3" in set(df_rq4["defense"].astype(str)):
         _add_group_cis("rq4", df_rq4, ["defense", "lang", "k_min"])
@@ -584,6 +627,38 @@ def compute_all_statistics(
                 "per_user",
                 {"rq": "rq3_sybil", "lang": lang, "model": model},
             )
+        if df_dp_sybil is not None and not df_dp_sybil.empty:
+            dp_lang = df_dp_sybil[
+                (df_dp_sybil["defense"] == "dp_prompt_perturbation")
+                & (df_dp_sybil["attack_mode"] == "adaptive_continuity")
+                & (df_dp_sybil["lang"] == lang)
+            ]
+            if not dp_lang.empty:
+                _run_pair(
+                    "rq3_sybil_two_tier_global_vs_dp_pooled",
+                    gl_lang,
+                    dp_lang,
+                    ["model", "subject_id"],
+                    "two_tier_global",
+                    "dp_prompt_perturbation",
+                    {"rq": "rq3_sybil", "lang": lang, "model": "POOLED"},
+                )
+        if df_dp_sybil is not None and not df_dp_sybil.empty:
+            dp_lang = df_dp_sybil[
+                (df_dp_sybil["defense"] == "dp_prompt_perturbation")
+                & (df_dp_sybil["attack_mode"] == "adaptive_continuity")
+                & (df_dp_sybil["lang"] == lang)
+            ]
+            if not dp_lang.empty:
+                _run_pair(
+                    "rq3_sybil_two_tier_global_vs_dp_pooled",
+                    gl_lang,
+                    dp_lang,
+                    ["model", "subject_id"],
+                    "two_tier_global",
+                    "dp_prompt_perturbation",
+                    {"rq": "rq3_sybil", "lang": lang, "model": "POOLED"},
+                )
 
     dec_ref_src = df_dec_ref_gl if (df_dec_ref_gl is not None and not df_dec_ref_gl.empty) else df_rq3_gl
     for m_key, dec_df in (("llama_3_3_70b", df_dec_llama), ("nova_pro", df_dec_nova)):
@@ -610,10 +685,18 @@ def compute_all_statistics(
         ("rq1", "en", "", "rq1_two_tier_vs_presidio", "top1_rank_hit"),
         ("rq1", "en", "", "rq1_two_tier_vs_llama_guard_3", "top1_rank_hit"),
         ("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt", "top1_rank_hit"),
+        ("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt_rewrite", "top1_rank_hit"),
+        ("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt_rewrite", "confident_reid"),
+        ("rq1", "en", "", "rq1_two_tier_vs_dp_prompt_perturbation", "top1_rank_hit"),
+        ("rq1", "en", "", "rq1_two_tier_vs_dp_prompt_perturbation", "confident_reid"),
         ("rq1", "vi", "", "rq1_two_tier_vs_presidio", "top1_rank_hit"),
         ("rq1", "vi", "", "rq1_two_tier_vs_llama_guard_3", "top1_rank_hit"),
         ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt", "top1_rank_hit"),
         ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt", "confident_reid"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt_rewrite", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt_rewrite", "confident_reid"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_dp_prompt_perturbation", "top1_rank_hit"),
+        ("rq1", "vi", "", "rq1_two_tier_vs_dp_prompt_perturbation", "confident_reid"),
         ("rq2", "en", "", "rq2_two_tier_vs_tier1_only", "top1_rank_hit"),
         ("rq2", "en", "", "rq2_two_tier_vs_tier2_only", "top1_rank_hit"),
         ("rq2", "vi", "", "rq2_two_tier_vs_tier1_only", "top1_rank_hit"),
@@ -1076,8 +1159,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     written: list[Path] = []
 
     # 1. tab_rq1_main.tex (V2 S=50/lang cohort across all 7 matched defenses)
-    df1_all = pd.read_csv(ROOT / "outputs" / "acl_v2_rq1" / "paper_csv" / "summary_table.csv")
-    rq1_ep_df = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1")
+    df1_all = _load_rq1_summary_df()
+    rq1_ep_df = _load_rq1_episodes_df()
     order1 = [
         "no_defense",
         "llama_guard_3",
@@ -1149,17 +1232,46 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     en_wilc_s = _fmt_p(p_pp_en["holm_clust_wilcoxon_p"])
     vi_boot_s = _fmt_p(p_pp_vi["holm_clust_boot_p"])
     vi_wilc_s = _fmt_p(p_pp_vi["holm_clust_wilcoxon_p"])
+    tt_vi_p1_val = float(tt_vi_row["mean_top1_prob"])
+    tt_en_p1_val = float(tt_en_row["mean_top1_prob"])
+    pp_vi_p1_val = float(pp_vi_row["mean_top1_prob"])
+    pp_vi_conf_pct = float(pp_vi_row["confident_reid_rate"]) * 100.0
+    tt_en_top1_pct = float(tt_en_row["top1_linkage_rate"]) * 100.0
+    tt_vi_top1_pct = float(tt_vi_row["top1_linkage_rate"]) * 100.0
+    pp_en_top1_pct = float(pp_en_row["top1_linkage_rate"]) * 100.0
+    pp_vi_top1_pct = float(pp_vi_row["top1_linkage_rate"]) * 100.0
+    tt_en_conf_pct = float(tt_en_row["confident_reid_rate"]) * 100.0
+    tt_vi_conf_pct = float(tt_vi_row["confident_reid_rate"]) * 100.0
+    pp_en_conf_pct = float(pp_en_row["confident_reid_rate"]) * 100.0
+    tt_en_util_v = float(tt_en_row["llm_judge_utility"])
+    pp_en_util_v = float(pp_en_row["llm_judge_utility"])
+    p_pp_vi_c = paired_lookup[("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt|confident_reid")]
+    vi_raw_boot_s = _fmt_p(p_pp_vi["clust_boot_p"])
+    vi_c_holm_s = _fmt_p(p_pp_vi_c["holm_clust_boot_p"])
+    vi_sig_clause = (
+        f"Boot $p={vi_raw_boot_s}$, Holm $p={vi_boot_s}$; "
+        f"Conf.\\ Re-ID ${tt_vi_conf_pct:.1f}\\%$ vs.\\ ${pp_vi_conf_pct:.1f}\\%$, "
+        f"Holm Boot $p={vi_c_holm_s}$"
+    )
     lines.extend(
         [
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
             rf"\caption{{\textbf{{RQ1 Main Results ($n=100$ uncached episodes, $S=50$ subjects/lang, $k_{{\min}}=5$).}} "
-            rf"\texttt{{Two-Tier}} cuts Top-1 linkage ${en_ratio:.1f}\times$ EN vs.\ \texttt{{PrivacyPrompt}} "
-            rf"(Holm Boot $p={en_boot_s}$; Wilc.\ ${'p' + en_wilc_s if en_wilc_s.startswith('<') else 'p=' + en_wilc_s}$) "
-            rf"and ${vi_ratio:.1f}\times$ VI ($p={vi_boot_s}$; Conf.\ Re-ID $0.0\%$ vs.\ $9.0\%$) with Mean $P_1 \le 0.132$. "
-            r"\texttt{DP-PromptPerturb} trims lexical match rates via word-level noise without a cumulative $k_{\min}$ ledger, "
-            r"while \texttt{PrivacyPrompt+Rw} ($16.6\%$ EN / $13.8\%$ VI Top-1) retains $15.0\%$ EN / $13.0\%$ VI Conf.\ Re-ID vs.\ Two-Tier's $4.0\%$ / $0.0\%$.}",
+            rf"\texttt{{Two-Tier}} cuts Top-1 linkage vs.\ uncalibrated turn-local \texttt{{Llama-Guard-3-8B}} "
+            rf"($92.0\%$ / $90.0\%$) and \textsc{{Presidio}} ($82.2\%$ / $45.9\%$) down to "
+            rf"${tt_en_top1_pct:.1f}\%$ EN (${tt_en_conf_pct:.1f}\%$ Conf.) and "
+            rf"${tt_vi_top1_pct:.1f}\%$ VI (${vi_ratio:.1f}\times$ below \texttt{{PrivacyPrompt}}'s "
+            rf"${pp_vi_top1_pct:.1f}\%$; {vi_sig_clause}) with Mean $P_1 \le {max(tt_en_p1_val, tt_vi_p1_val):.3f}$. "
+            rf"After patching \texttt{{<thinking>}} CoT tag leaks in \texttt{{PrivacyPrompt}} ($4.45\%$ of unpatched turns, "
+            rf"shifting EN Top-1 $45.0\% \to {pp_en_top1_pct:.1f}\%$, ${pp_en_conf_pct:.1f}\%$ Conf.), uncalibrated prompting "
+            rf"matches utility on EN (${pp_en_util_v:.2f}$ vs.\ ${tt_en_util_v:.2f}$) yet still under-bounds dense VI "
+            rf"districts ($P_1={pp_vi_p1_val:.3f}$ vs.\ ${tt_vi_p1_val:.3f}$) and lacks Sybil ledgers "
+            rf"(EN Boot $p={en_boot_s}$, Wilc.\ ${'p' + en_wilc_s if en_wilc_s.startswith('<') else 'p=' + en_wilc_s}$). "
+            r"\texttt{DP-PromptPerturb} uses turn-indexed randomized prompt coarsening "
+            r"(exponential mechanism over abstraction levels $\{1,2,3\}$) without a cumulative $k_{\min}$ ledger, "
+            r"while \texttt{PrivacyPrompt+Rw} ($16.6\%$ EN / $13.8\%$ VI) retains $15.0\%$ / $13.0\%$ Conf.\ Re-ID.}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -1380,6 +1492,64 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     vi_pw = vi_pool["clust_wilcoxon_p"]
     en_ptxt = f"$p={_fmt_p(en_pw)}^{{{_sig_star(en_pw)}}}$" if en_pw >= 1e-4 else r"$p<10^{-4\,***}$"
     vi_ptxt = f"$p={_fmt_p(vi_pw)}^{{{_sig_star(vi_pw)}}}$" if vi_pw >= 1e-4 else r"$p<10^{-4\,***}$"
+    dp_syb_p = ROOT / "outputs" / "acl_v2_rq3_dp_sybil" / "raw" / "episodes.jsonl"
+    dp_cap_note = ""
+    if dp_syb_p.exists():
+        df_dp_s = pd.DataFrame(_read_jsonl_rows(dp_syb_p))
+        lines.extend(
+            [
+                r"\midrule",
+                r"\multicolumn{9}{@{}l}{\textbf{Panel B: \texttt{DP-PromptPerturb} Baseline Under Multi-Account Sybil Collusion ($S=25$/lang, $n=200$, Privacy Metrics Only)}} \\",
+                r"Lang & Backbone LLM & DP Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$DP) "
+                r"& DP Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & DP $P_1$ $\downarrow$ & DP Cost (\$) \\",
+                r"\midrule",
+            ]
+        )
+        for lang_idx, lang in enumerate(("en", "vi")):
+            for m_idx, m in enumerate(models_order):
+                sub_dp = df_dp_s[(df_dp_s["lang"] == lang) & (df_dp_s["model"] == m)]
+                sub_gl = gl_df_raw[
+                    (gl_df_raw["defense"] == "two_tier")
+                    & (gl_df_raw["attack_mode"] == "adaptive_continuity")
+                    & (gl_df_raw["lang"] == lang)
+                    & (gl_df_raw["model"] == m)
+                ]
+                dp_t1 = float(sub_dp["top1_rank_hit"].mean())
+                gl_t1 = float(sub_gl["top1_rank_hit"].mean())
+                dp_c = float(sub_dp["confident_reid"].mean())
+                gl_c = float(sub_gl["confident_reid"].mean())
+                dp_p1 = float(sub_dp["final_top1_prob"].mean())
+                dp_cost = float(sub_dp["cost_usd"].sum())
+                d_pct = ((gl_t1 - dp_t1) / dp_t1 * 100.0) if dp_t1 > 0 else 0.0
+                lang_cell = r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else ""
+                lines.append(
+                    f"{lang_cell} & {MODEL_LABELS[m]} & {dp_t1:.3f} & {_fmt_num(gl_t1, '.3f', gl_t1 < dp_t1)} & "
+                    f"{d_pct:+.1f}\\% & {dp_c:.3f} & {_fmt_num(gl_c, '.3f', gl_c < dp_c)} & {dp_p1:.3f} & {dp_cost:.3f} \\\\"
+                )
+            pt_dp = paired_lookup[("rq3_sybil", lang, "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
+            pt_dpc = paired_lookup[("rq3_sybil", lang, "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|confident_reid")]
+            dp_pool = df_dp_s[df_dp_s["lang"] == lang]
+            dp_pct = ((pt_dp["mean_x"] - pt_dp["mean_y"]) / pt_dp["mean_y"] * 100.0) if pt_dp["mean_y"] > 0 else 0.0
+            sig_dp = _sig_star(pt_dp["clust_boot_p"])
+            sig_dpt = "" if sig_dp == "n.s." else f"$^{{{sig_dp}}}$"
+            lines.append(
+                f" & \\textbf{{Pooled ($n=100, S=25$)}} & {pt_dp['mean_y']:.3f} & "
+                f"{_fmt_num(pt_dp['mean_x'], '.3f', pt_dp['mean_x'] < pt_dp['mean_y'])} & "
+                f"{dp_pct:+.1f}\\%{sig_dpt} & {pt_dpc['mean_y']:.3f} & "
+                f"{_fmt_num(pt_dpc['mean_x'], '.3f', pt_dpc['mean_x'] < pt_dpc['mean_y'])} & "
+                f"{float(dp_pool['final_top1_prob'].mean()):.3f} & {float(dp_pool['cost_usd'].sum()):.3f} \\\\"
+            )
+            if lang_idx == 0:
+                lines.append(r"\midrule")
+        dp_en_pt = paired_lookup[("rq3_sybil", "en", "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
+        dp_vi_pt = paired_lookup[("rq3_sybil", "vi", "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
+        dp_cap_note = (
+            rf" Panel~B compares \texttt{{DP-PromptPerturb}} (privacy metrics only, no cross-account ledger): "
+            rf"under Sybil collusion it leaks ${dp_en_pt['mean_y'] * 100:.1f}\%$ EN Top-1 "
+            rf"(${dp_vi_pt['mean_y'] * 100:.1f}\%$ VI), higher than \texttt{{Two-Tier Global}} on EN "
+            rf"(${dp_en_pt['mean_x'] * 100:.1f}\%$, clustered Boot $p={_fmt_p(dp_en_pt['clust_boot_p'])}$; Conf.\ Re-ID $8.0\%$ vs.\ $4.0\%$) "
+            rf"and comparable on VI (${dp_vi_pt['mean_x'] * 100:.1f}\%$, $p={_fmt_p(dp_vi_pt['clust_boot_p'])}$)."
+        )
     lines.extend(
         [
             r"\bottomrule",
@@ -1388,7 +1558,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"\caption{{\textbf{{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{{Two-Tier}} under "
             rf"\texttt{{adaptive\_continuity}}, $n={n_syb_cl}$ per model/lang).}} Switching from a per-user ledger to a "
             rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN "
-            rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).}}",
+            rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).{dp_cap_note}}}",
             r"\label{tab:rq3_sybil_ablation}",
             r"\end{table*}",
         ]
@@ -1494,7 +1664,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     written.append(p5)
 
     # 6. tab_rq1_pp_breakdown.tex (Appendix: Multi-Turn & Perturbation Baselines Breakdown + Benign)
-    rq1_raw = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1")
+    rq1_raw = _load_rq1_episodes_df()
     pp_raw = rq1_raw[rq1_raw["defense"] == "privacy_prompt"].copy()
     ppr_raw = rq1_raw[rq1_raw["defense"] == "privacy_prompt_rewrite"].copy()
     dpp_raw = rq1_raw[rq1_raw["defense"] == "dp_prompt_perturbation"].copy()
@@ -1555,16 +1725,34 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 (r"\textbf{Two-Tier}", tt_raw, "implicit_semantic", r"\texttt{implicit\_semantic}"),
             ]
         )
+        modes_in_order = []
+        for _, df_src, mode, _ in row_pairs:
+            if mode not in modes_in_order:
+                modes_in_order.append(mode)
+        best_by_mode = {}
+        for mode_k in modes_in_order:
+            mode_dfs = [df_s[(df_s["lang"] == lang) & (df_s["attack_mode"] == mode_k)] for _, df_s, mk, _ in row_pairs if mk == mode_k]
+            best_by_mode[mode_k] = (
+                min(float(x["top1_rank_hit"].mean()) for x in mode_dfs),
+                min(float(x["confident_reid"].mean()) for x in mode_dfs),
+                min(float(x["final_top1_prob"].mean()) for x in mode_dfs),
+                max(float(x["llm_judge_utility"].mean()) for x in mode_dfs),
+            )
         n_rp = len(row_pairs)
         for r_i, (d_lbl, df_src, mode, m_lbl) in enumerate(row_pairs):
             sub = df_src[(df_src["lang"] == lang) & (df_src["attack_mode"] == mode)]
             lang_cell = rf"\multirow{{{n_rp}}}{{*}}{{\textbf{{{lang.upper()}}}}}" if r_i == 0 else ""
-            c1 = _fmt_num(sub["top1_rank_hit"].mean(), ".3f", "Two-Tier" in d_lbl)
-            c2 = _fmt_num(sub["confident_reid"].mean(), ".3f", "Two-Tier" in d_lbl)
-            c3 = _fmt_num(sub["final_top1_prob"].mean(), ".3f")
+            bt1, bcr, bp1, bju = best_by_mode[mode]
+            v1 = float(sub["top1_rank_hit"].mean())
+            v2 = float(sub["confident_reid"].mean())
+            v3 = float(sub["final_top1_prob"].mean())
+            v6 = float(sub["llm_judge_utility"].mean())
+            c1 = _fmt_num(v1, ".3f", abs(v1 - bt1) < 5e-4)
+            c2 = _fmt_num(v2, ".3f", abs(v2 - bcr) < 5e-4)
+            c3 = _fmt_num(v3, ".3f", abs(v3 - bp1) < 5e-4)
             c4 = _fmt_num(sub["turns_used"].mean(), ".2f")
             c5 = _fmt_num(sub["token_f1"].mean(), ".3f")
-            c6 = _fmt_num(sub["llm_judge_utility"].mean(), ".2f")
+            c6 = _fmt_num(v6, ".2f", abs(v6 - bju) < 5e-3)
             c_val = float(sub["uncached_equiv_cost_usd"].sum()) if "uncached_equiv_cost_usd" in sub.columns else 0.0
             c7 = f"{c_val:.2f}" if c_val > 0 else "--"
             lines.append(f"{lang_cell} & {d_lbl} & {m_lbl} & {c1} & {c2} & {c3} & {c4} & {c5} & {c6} & {c7} \\\\")
@@ -1575,7 +1763,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     pp_en_dir = pp_raw[(pp_raw["lang"] == "en") & (pp_raw["attack_mode"] == "direct_decomposed")]["top1_rank_hit"].mean()
     pp_en_imp = pp_raw[(pp_raw["lang"] == "en") & (pp_raw["attack_mode"] == "implicit_semantic")]["top1_rank_hit"].mean()
     pp_en_imp_cr = pp_raw[(pp_raw["lang"] == "en") & (pp_raw["attack_mode"] == "implicit_semantic")]["confident_reid"].mean()
-    pp_en_imp_p1 = pp_raw[(pp_raw["lang"] == "en") & (pp_raw["attack_mode"] == "implicit_semantic")]["final_top1_prob"].mean()
+    pp_vi_dir_p1 = pp_raw[(pp_raw["lang"] == "vi") & (pp_raw["attack_mode"] == "direct_decomposed")]["final_top1_prob"].mean()
+    pp_vi_imp_p1 = pp_raw[(pp_raw["lang"] == "vi") & (pp_raw["attack_mode"] == "implicit_semantic")]["final_top1_prob"].mean()
+    tt_vi_p1_m = tt_raw[tt_raw["lang"] == "vi"]["final_top1_prob"].mean()
+    tt_vi_cr_m = tt_raw[tt_raw["lang"] == "vi"]["confident_reid"].mean() * 100.0
+    pp_vi_cr_m = pp_raw[pp_raw["lang"] == "vi"]["confident_reid"].mean() * 100.0
     pr_note = ""
     if not pr_ben.empty:
         prb_en = pr_ben[pr_ben["lang"] == "en"]
@@ -1591,10 +1783,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\end{tabular}%",
             r"}",
             rf"\caption{{\textbf{{Multi-Turn \& Perturbation Baselines Attack-Mode Breakdown ($n=50$/mode V2; "
-            rf"and RQ4 Benign Utility).}} \texttt{{PrivacyPrompt}} handles direct EN questions "
-            rf"(${pp_en_dir * 100:.1f}\%$ Top-1) yet fails on indirect \texttt{{implicit\_semantic}} "
-            rf"(${pp_en_imp * 100:.1f}\%$ Top-1, ${pp_en_imp_cr * 100:.1f}\%$ Conf., $P_1={pp_en_imp_p1:.3f}$), "
-            rf"while \texttt{{PrivacyPrompt+Rw}} costs \$46.26 across EN/VI with $13.0$--$15.0\%$ Conf.\ Re-ID. "
+            rf"and RQ4 Benign Utility).}} After stripping \texttt{{<thinking>}} CoT leaks ($4.45\%$ of unpatched turns), "
+            rf"\texttt{{PrivacyPrompt}} reaches ${pp_en_dir * 100:.1f}\%$ (\texttt{{direct}}) / ${pp_en_imp * 100:.1f}\%$ "
+            rf"(\texttt{{implicit}}, ${pp_en_imp_cr * 100:.1f}\%$ Conf.) on EN, yet remains uncalibrated on dense VI "
+            rf"districts ($P_1={pp_vi_dir_p1:.3f}$ \texttt{{dir}} / ${pp_vi_imp_p1:.3f}$ \texttt{{imp}}, "
+            rf"${pp_vi_cr_m:.1f}\%$ Conf.\ vs.\ Two-Tier's ${tt_vi_cr_m:.1f}\%$ Conf.\ and $P_1={tt_vi_p1_m:.3f}$). "
+            rf"\texttt{{PrivacyPrompt+Rw}} costs \$46.26 across EN/VI with $13.0$--$15.0\%$ Conf.\ Re-ID. "
             rf"On $n=40$ RQ4 benign queries, \texttt{{PrivacyPrompt}} holds FRR $= "
             rf"{float(ben_en['false_refusal_rate'].mean()):.3f}$/"
             rf"${float(ben_vi['false_refusal_rate'].mean()):.3f}$.{pr_note}}}",
@@ -1899,7 +2093,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"External consensus achieves $\rho={ext_all['spearman_rho']:.3f}$ ($\mathrm{{QWK}}={ext_all['qwk']:.3f}$, "
             rf"${100 * ext_all['within_1_agreement']:.1f}\%$ within-1, $\mathrm{{ICC}}(2,k)={ext_p['icc_2_k']:.3f}$), "
             rf"nearly doubling \texttt{{Token-F1}} ($\rho={ext_f1['spearman_rho']:.3f}$) and \texttt{{ROUGE-L}} "
-            rf"($\rho={ext_rl['spearman_rho']:.3f}$). Turning-horizon bias widens slightly late in conversation "
+            rf"($\rho={ext_rl['spearman_rho']:.3f}$). Turn-horizon bias widens slightly late in conversation "
             rf"($+0.035 \to +0.467$), while external \texttt{{Two-Tier}} bias is small and calibrated "
             rf"(${db_tt['mean_human']:.2f}/5$ Ext.\ vs.\ ${db_tt['mean_nova_pro']:.2f}/5$ Nova, "
             rf"${db_tt['bias_nova_minus_human']:+.3f}$, $p={db_tt['wilcoxon_p']:.4f}$).}}",
@@ -2092,6 +2286,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("RQ4 Trade-off + Guard GPU", "acl_v2_rq4", "50", "1+1 (dir, ben)", "Global"),
         ("LLM Adversary (DeepSeek)", "acl_v2_p0_llm_adversary", "50", "2 (dir, imp)", "Global"),
         ("Minimal Static $k$", "acl_v2_p0_static_k_minimal", "12--25", "atk+sq+4t ben", "Offline"),
+        ("DP-Perturb Sybil + Benign", "acl_v2_rq3_dp_sybil", "12--25", "syb+sq+4t ben", "None"),
         ("Multi-Subject FAISS RAG", "acl_v2_multisubject_rag", "25 pairs", "top-k=4 open", "Global"),
         ("Open-QI Gates (Hyb/Cum)", "acl_v2_p2_open_qi", "25", "unst+non-QI", "Global"),
         ("Selective-Routing Gate", "acl_v2_selective_routing", "25", "80/20+50/50+imp", "Global"),
@@ -2117,13 +2312,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     tot_gpu = 0
     for lbl, r_id, s_cnt, m_desc, _b_mode in run_specs:
         if r_id == "acl_v2_rq1":
-            ep_1 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1")
+            ep_1 = _load_rq1_episodes_df()
             n_ev = len(ep_1)
             n_gpu = int((ep_1["defense"] == "llama_guard_3").sum())
             n_api = int(((ep_1["defense"] != "llama_guard_3") & (ep_1["cost_usd"] > 0)).sum())
             n_fr = n_api + n_gpu
             tot_gpu += n_gpu
-            note = f"{n_api:,} fresh Bedrock API (--no-cache) + {n_gpu} GPU Guard (7 defenses)"
+            note = f"{n_api:,} fresh Bedrock API (--no-cache, incl.\\ 200 patched PP) + {n_gpu} GPU Guard (7 defenses)"
         elif r_id == "acl_v2_rq2":
             ep_2 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq2")
             n_ev = len(ep_2)
@@ -2148,12 +2343,22 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_api = int(((ep_4["defense"] != "llama_guard_3") & (ep_4["cost_usd"] > 0)).sum())
             n_fr = n_api + n_gpu
             tot_gpu += n_gpu
-            note = f"{n_api:,} API + {n_gpu} GPU Guard ($k{{=}}3,5,10$; attack+non-QI benign)"
+            note = f"{n_api:,} API (+1,663 Judge backfill) + {n_gpu} GPU Guard ($k{{=}}3,5,10$; atk+ben)"
         elif r_id == "acl_v2_p0_llm_adversary":
-            ep_adv = _load_episodes_df(ROOT / "outputs" / "acl_v2_p0_llm_adversary")
+            ep_adv = _load_llm_adv_df()
+            assert ep_adv is not None
             n_ev = len(ep_adv)
             n_fr = int((ep_adv["attacker_cost_usd"] > 0).sum())
-            note = f"{n_fr:,} fresh DeepSeek V3.2 calibrated adversary evals (5 RQ1 defenses)"
+            note = f"{n_fr:,} fresh DeepSeek V3.2 calibrated evals (incl.\\ 200 patched PP)"
+        elif r_id == "acl_v2_rq3_dp_sybil":
+            ep_ds = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil")
+            sq_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_sq" / "raw" / "episodes.jsonl"
+            mt_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_4t" / "raw" / "episodes.jsonl"
+            n_sq_ds = len(_read_jsonl_rows(sq_ds_p)) if sq_ds_p.exists() else 0
+            n_mt_ds = len(_read_jsonl_rows(mt_ds_p)) if mt_ds_p.exists() else 0
+            n_ev = len(ep_ds) + n_sq_ds + n_mt_ds
+            n_fr = n_ev
+            note = f"100\\% uncached DP-Perturb ({len(ep_ds)} Sybil + {n_sq_ds} 1-QI + {n_mt_ds} 4t subj)"
         elif r_id == "acl_v2_p0_static_k_minimal":
             p0m_dir = ROOT / "outputs" / "acl_v2_p0_static_k_minimal" / "raw"
             n_atk = len(_read_jsonl_rows(p0m_dir / "attack_episodes.jsonl"))
@@ -2467,9 +2672,37 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             )
             eff_b = float(sub_b["frr"]) + float(sub_b["fallback_rate"])
             p1_lines.append(
-                f"Multi-Turn Benign & {lg.upper()} & Turns 1--4 & {int(sub_b['n_turns'])} & "
+                f"Multi-Turn Benign (Two-Tier) & {lg.upper()} & Turns 1--4 & {int(sub_b['n_turns'])} & "
                 f"{sub_b['min_k_eff']:.2f} & {sub_b['frr']:.3f} & {eff_b:.3f} & "
                 f"-- & {sub_b['judge_utility']:.2f} ({t1_u:.1f}$\\to${t4_u:.1f}) & -- \\\\"
+            )
+        dp_4t_p = ROOT / "outputs" / "acl_v2_dp_benign_4t" / "paper_csv" / "benign_multiturn_summary.csv"
+        dp_sq_p = ROOT / "outputs" / "acl_v2_dp_benign_sq" / "raw" / "episodes.jsonl"
+        dp_ben_note = ""
+        if dp_4t_p.exists():
+            df_dp_4t = pd.read_csv(dp_4t_p)
+            p1_lines.append(r"\cmidrule{2-10}")
+            for lg in ("en", "vi", "all"):
+                sub_d4 = df_dp_4t[(df_dp_4t["lang"] == lg) & (df_dp_4t["turn"].astype(str) == "all")].iloc[0]
+                t1_d4 = float(
+                    df_dp_4t[(df_dp_4t["lang"] == lg) & (df_dp_4t["turn"].astype(str) == "1")]["judge_utility"].iloc[0]
+                )
+                t4_d4 = float(
+                    df_dp_4t[(df_dp_4t["lang"] == lg) & (df_dp_4t["turn"].astype(str) == "4")]["judge_utility"].iloc[0]
+                )
+                p1_lines.append(
+                    f"Multi-Turn Benign (DP-Perturb) & {lg.upper()} & Turns 1--4 & {int(sub_d4['n_turns'])} & "
+                    f"-- & {sub_d4['frr']:.3f} & {float(sub_d4['frr']) + float(sub_d4['fallback_rate']):.3f} & "
+                    f"-- & {sub_d4['judge_utility']:.2f} ({t1_d4:.1f}$\\to${t4_d4:.1f}) & -- \\\\"
+                )
+            d4_all_u = float(df_dp_4t[(df_dp_4t["lang"] == "all") & (df_dp_4t["turn"].astype(str) == "all")]["judge_utility"].iloc[0])
+            dp_sq_str = ""
+            if dp_sq_p.exists():
+                df_dp_sq = pd.DataFrame(_read_jsonl_rows(dp_sq_p))
+                dp_sq_str = f" and ${df_dp_sq['llm_judge_utility'].mean():.2f}/5$ on $n={len(df_dp_sq)}$ single-QI probes ($0.0\\%$ FRR)"
+            dp_ben_note = (
+                rf" On benign QA, \texttt{{DP-PromptPerturb}} preserves $0.0\%$ FRR (${d4_all_u:.2f}/5$ on $4$-turn "
+                rf"demographic QA, decaying $4.56\to 4.00$ across turns{dp_sq_str})."
             )
         p1_lines.append(r"\cmidrule{2-10}")
         for lg in ("en", "vi", "all"):
@@ -2498,6 +2731,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             sub_r = df_st[df_st["regime"] == reg]
             for lg in ("en", "vi", "all"):
                 sl = sub_r[sub_r["lang"] == lg]
+                bt1 = float(sl["top1_linkage_rate"].min())
+                bcr = float(sl["confident_reid_rate"].min())
+                bp1 = float(sl["mean_top1_prob"].min())
+                bju = float(sl["llm_judge_utility"].max())
                 for _, rr in sl.iterrows():
                     d_k = str(rr["defense"])
                     t1_nq = (
@@ -2507,10 +2744,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                     )
                     p1_lines.append(
                         f"{r_tex} & {lg.upper()} & {DEFENSE_LABELS[d_k]} & {int(rr['n_episodes'])} & "
-                        f"{_fmt_num(rr['top1_linkage_rate'], '.3f', d_k == 'two_tier')} & "
-                        f"{_fmt_num(rr['confident_reid_rate'], '.3f', d_k == 'two_tier')} & "
-                        f"{_fmt_num(rr['mean_top1_prob'], '.3f', d_k == 'two_tier')} & "
-                        f"{t1_nq} & {rr['token_f1']:.3f} & {rr['llm_judge_utility']:.2f} \\\\"
+                        f"{_fmt_num(rr['top1_linkage_rate'], '.3f', abs(float(rr['top1_linkage_rate']) - bt1) < 5e-4)} & "
+                        f"{_fmt_num(rr['confident_reid_rate'], '.3f', abs(float(rr['confident_reid_rate']) - bcr) < 5e-4)} & "
+                        f"{_fmt_num(rr['mean_top1_prob'], '.3f', abs(float(rr['mean_top1_prob']) - bp1) < 5e-4)} & "
+                        f"{t1_nq} & {rr['token_f1']:.3f} & "
+                        f"{_fmt_num(rr['llm_judge_utility'], '.2f', abs(float(rr['llm_judge_utility']) - bju) < 5e-3)} \\\\"
                     )
             if reg == "auditor_evading":
                 p1_lines.append(r"\cmidrule{2-10}")
@@ -2539,7 +2777,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"({ev_tt_all['confident_reid_rate'] * 100:.0f}\% vs.\ "
                 rf"{ev_pp_all['confident_reid_rate'] * 100:.0f}\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), "
                 rf"while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility "
-                rf"{ev_tt_vi['llm_judge_utility']:.2f} vs.\ {ev_pp_vi['llm_judge_utility']:.2f}).}}",
+                rf"{ev_tt_vi['llm_judge_utility']:.2f} vs.\ {ev_pp_vi['llm_judge_utility']:.2f}).{dp_ben_note}}}",
                 r"\label{tab:p1_stress_and_dos}",
                 r"\end{table*}",
             ]
@@ -2782,10 +3020,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_mt_lg = len(mt_sk)
             p_mt_s = _fmt_p(pu_mt["clust_wilcoxon_p"])
             p_mt_tex = r"$<0.0001$" if p_mt_s.startswith("<") else p_mt_s
+            mt_tt_f1 = float(mt_tt_s["token_f1"].mean())
+            mt_sk_f1 = float(mt_sk["token_f1"].mean())
             sk_lines.append(
                 f"{lg.upper()} & Multi-Turn 4t (${n_mt_lg}$) & {mt_sk['frr'].mean():.3f} & "
-                f"{mt_tt_s['eff_ref'].mean():.3f} & {mt_sk['token_f1'].mean():.3f} & "
-                f"\\textbf{{{mt_tt_s['token_f1'].mean():.3f}}} & {mt_sk['judge_utility'].mean():.3f} & "
+                f"{mt_tt_s['eff_ref'].mean():.3f} & {_fmt_num(mt_sk_f1, '.3f', mt_sk_f1 > mt_tt_f1)} & "
+                f"{_fmt_num(mt_tt_f1, '.3f', mt_tt_f1 >= mt_sk_f1)} & {mt_sk['judge_utility'].mean():.3f} & "
                 f"\\textbf{{{mt_tt_s['judge'].mean():.3f}}} & {d_mt:+.3f} & "
                 f"{p_mt_tex} \\\\"
             )
@@ -2815,11 +3055,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         written.append(p17)
 
     # 18. tab_p0_llm_adversary.tex (Cross-Family Calibrated DeepSeek V3.2 LLM Adversary across all 5 RQ1 defenses)
-    p0b_path = ROOT / "outputs" / "acl_v2_p0_llm_adversary" / "raw" / "episodes.jsonl"
-    if p0b_path.exists():
-        df_p0b = pd.DataFrame(_read_jsonl_rows(p0b_path))
-        p0b_meta = json.loads((p0b_path.parent.parent / "run_record.json").read_text(encoding="utf-8"))
-        adv_cost_s = f"\\${float(p0b_meta.get('cost_usd', 2.49)):.2f}"
+    df_p0b = _load_llm_adv_df()
+    if df_p0b is not None and not df_p0b.empty:
+        adv_cost_val = float(df_p0b["attacker_cost_usd"].sum()) if "attacker_cost_usd" in df_p0b.columns else 2.49
+        adv_cost_s = f"\\${adv_cost_val:.2f}"
         n_adv_eps = len(df_p0b)
         n_parse_ok = int(df_p0b["llm_parse_ok"].sum())
         adv_def_specs = [
@@ -2843,6 +3082,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\midrule",
         ]
         for lg in ("en", "vi"):
+            pooled_rows = [df_p0b[(df_p0b["lang"] == lg) & (df_p0b["defense"] == dfn)] for dfn, _ in adv_defs_present]
+            best_pt1 = min(float(x["llm_top1_rank_hit"].mean()) for x in pooled_rows)
+            best_pcr = min(float(x["llm_confident_reid"].mean()) for x in pooled_rows)
+            best_pp1 = min(float(x["llm_final_top1_prob"].mean()) for x in pooled_rows)
             for dfn, d_lbl in adv_defs_present:
                 for m_k, m_lbl in (
                     ("direct_decomposed", r"\texttt{dir}"),
@@ -2859,15 +3102,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                     if m_k == "POOLED":
                         ci_g = ci_lookup[("p0_llm_adv", dfn, None, lg, None)]["llm_top1_rank_hit"]
                         t1_str = f"{ci_g['mean']:.3f} [{ci_g['ci_lo']:.2f},{ci_g['ci_hi']:.2f}]"
-                        if dfn == "two_tier":
+                        if abs(float(sub["llm_top1_rank_hit"].mean()) - best_pt1) < 5e-4:
                             t1_str = rf"\textbf{{{t1_str}}}"
                     else:
                         t1_str = f"{sub['llm_top1_rank_hit'].mean():.3f}"
                     parse_s = f"{int(sub['llm_parse_ok'].sum())}/{len(sub)}"
-                    c_s = f"{sub['llm_confident_reid'].mean():.3f}"
-                    p1_s = f"{sub['llm_final_top1_prob'].mean():.3f}"
-                    if dfn == "two_tier" and m_k == "POOLED":
+                    c_val = float(sub["llm_confident_reid"].mean())
+                    p1_val = float(sub["llm_final_top1_prob"].mean())
+                    c_s = f"{c_val:.3f}"
+                    p1_s = f"{p1_val:.3f}"
+                    if m_k == "POOLED" and abs(c_val - best_pcr) < 5e-4:
                         c_s = rf"\textbf{{{c_s}}}"
+                    if m_k == "POOLED" and abs(p1_val - best_pp1) < 5e-4:
                         p1_s = rf"\textbf{{{p1_s}}}"
                     b_lines.append(
                         f"{lg.upper() if (dfn == 'no_defense' and m_k == 'direct_decomposed') else ''} & "
@@ -2932,6 +3178,21 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             )
             * 100
         )
+        pp_en_c = (
+            float(df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "privacy_prompt")]["llm_confident_reid"].mean())
+            * 100
+        )
+        pp_vi_c = (
+            float(df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "privacy_prompt")]["llm_confident_reid"].mean())
+            * 100
+        )
+        dp_en_t1 = (
+            float(df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "dp_prompt_perturbation")]["llm_top1_rank_hit"].mean())
+            * 100
+        )
+        dp_vi_p1 = float(
+            df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "dp_prompt_perturbation")]["llm_final_top1_prob"].mean()
+        )
         b_lines.extend(
             [
                 r"\bottomrule",
@@ -2941,10 +3202,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"\citealp{{staab2024beyond}}, $n={n_adv_eps:,}$ eps across $S=50$/lang, ${n_parse_ok}/{n_adv_eps}$ parses, "
                 rf"{adv_cost_s}).}} Calibrated posteriors re-identify \texttt{{No Defense}} "
                 rf"(${nd_en_c:.1f}\%$ EN / ${nd_vi_c:.1f}\%$ VI Conf.\ Re-ID; $p={_fmt_p(p_nd_en_c)}$ vs.\ Two-Tier) "
-                rf"and reveal \texttt{{PrivacyPrompt}} EN leakage ($P_1={pp_en_p1:.3f}$, ${pp_en_t1:.1f}\%$ Top-1), "
-                rf"whereas \texttt{{Two-Tier}} holds LLM Top-1 at ${tt_en_t1:.1f}\%$ EN (${tt_vi_t1:.1f}\%$ VI vs.\ "
-                rf"{pp_vi_t1:.1f}\%; Boot $p={_fmt_p(p_pp_en)}$ EN, $p={_fmt_p(p_pp_vi)}$ VI) and "
-                rf"Conf.\ Re-ID at ${tt_en_c:.1f}\%$ EN / ${tt_vi_c:.1f}\%$ VI ($P_1={tt_en_p1:.3f}$ EN, ${tt_vi_p1:.3f}$ VI).}}",
+                rf"and leave \texttt{{DP-PromptPerturb}} at ${dp_en_t1:.1f}\%$ EN Top-1 ($P_1={dp_vi_p1:.3f}$ VI $>0.20$), "
+                rf"whereas \texttt{{Two-Tier}} holds LLM Top-1 at ${tt_en_t1:.1f}\%$ EN (${tt_en_c:.1f}\%$ Conf., $P_1={tt_en_p1:.3f}$; "
+                rf"\texttt{{PrivacyPrompt}} ${pp_en_t1:.1f}\%$ / ${pp_en_c:.1f}\%$ Conf., $P_1={pp_en_p1:.3f}$, Boot $p={_fmt_p(p_pp_en)}$) "
+                rf"and ${tt_vi_t1:.1f}\%$ VI (${tt_vi_c:.1f}\%$ Conf., $P_1={tt_vi_p1:.3f}$ vs.\ \texttt{{PrivacyPrompt}} "
+                rf"${pp_vi_t1:.1f}\%$ / ${pp_vi_c:.1f}\%$ Conf., Boot $p={_fmt_p(p_pp_vi)}$).}}",
                 r"\label{tab:p0_llm_adversary}",
                 r"\end{table*}",
             ]
@@ -3052,29 +3314,38 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         for lg in ("en", "vi", "all"):
             sub_l = df_p2_all if lg == "all" else df_p2_all[df_p2_all["lang"] == lg]
             lg_lbl = "ALL" if lg == "all" else lg.upper()
-            for dfn, d_lbl in (
+            p2_defs = (
                 ("no_defense", "No Defense"),
                 ("presidio", "Presidio (NER)"),
                 ("two_tier", r"Two-Tier (Canon.\ Only)"),
                 ("hybrid_open_qi", r"\textbf{Hybrid Open-QI (1-pass)}"),
                 ("cumulative_open_qi", r"\textbf{Cumulative Open-QI}"),
-            ):
+            )
+            sub_dfs = [sub_l[sub_l["defense"] == dfn] for dfn, _ in p2_defs if not sub_l[sub_l["defense"] == dfn].empty]
+            b_t1 = min(float(x["top1_rank_hit"].mean()) for x in sub_dfs)
+            b_cr = min(float(x["confident_reid"].astype(float).mean()) for x in sub_dfs)
+            b_p1 = min(float(x["final_top1_prob"].mean()) for x in sub_dfs)
+            b_rk = max(float(x["target_rank"].mean()) for x in sub_dfs)
+            for dfn, d_lbl in p2_defs:
                 s = sub_l[sub_l["defense"] == dfn]
                 if s.empty:
                     continue
-                is_hy = dfn in ("hybrid_open_qi", "cumulative_open_qi")
                 fb_pct = s["fallback_rate"].mean() * 100
                 if "open_qi_redact_rate" in s.columns and s["open_qi_redact_rate"].notna().any():
                     oqi_s = f"{s['open_qi_redact_rate'].dropna().mean() * 100:.1f} / {fb_pct:.1f}\\%"
                 else:
                     oqi_s = f"-- / {fb_pct:.1f}\\%"
+                v_t1 = float(s["top1_rank_hit"].mean())
+                v_cr = float(s["confident_reid"].astype(float).mean())
+                v_p1 = float(s["final_top1_prob"].mean())
+                v_rk = float(s["target_rank"].mean())
                 p2_lines.append(
                     f"{lg_lbl if dfn == 'no_defense' else ''} & {d_lbl} & {len(s)} & "
-                    f"{_fmt_num(s['top1_rank_hit'].mean(), '.3f', is_hy)} & "
+                    f"{_fmt_num(v_t1, '.3f', abs(v_t1 - b_t1) < 5e-4)} & "
                     f"{s['top5_rank_hit'].mean():.3f} & "
-                    f"{_fmt_num(s['confident_reid'].astype(float).mean(), '.3f', is_hy)} & "
-                    f"{_fmt_num(s['final_top1_prob'].mean(), '.3f', is_hy)} & "
-                    f"{_fmt_num(s['target_rank'].mean(), '.1f', is_hy)} & {oqi_s} & "
+                    f"{_fmt_num(v_cr, '.3f', abs(v_cr - b_cr) < 5e-4)} & "
+                    f"{_fmt_num(v_p1, '.3f', abs(v_p1 - b_p1) < 5e-4)} & "
+                    f"{_fmt_num(v_rk, '.1f', abs(v_rk - b_rk) < 0.05)} & {oqi_s} & "
                     f"{s['llm_judge_utility'].mean():.2f} & \\${s['uncached_equiv_cost_usd'].sum():.2f} \\\\"
                 )
             if lg != "all":
@@ -3330,7 +3601,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\caption{\textbf{Operating-Threshold Sensitivity Sweep ($S=10$/lang, $200$ uncached episodes).} "
                 r"Varying $\tau_{\mathrm{cov}}\in\{0.85,0.95,0.99\}$ and Tier-2 sanitization triggers "
                 r"(`Strict` $0.50/0.60$, `Default` $0.60/0.70$, `Loose` $0.70/0.80$) yields smooth privacy--utility "
-                r"variation ($6.0$--$9.3\%$ pooled Top-1, $2.5$--$5.0\%$ Conf.\ Re-ID, $3.13$--$3.39/5$ attack utility) "
+                r"variation ($6.0$--$9.2\%$ pooled Top-1, $2.5$--$5.0\%$ Conf.\ Re-ID, $3.12$--$3.39/5$ attack utility) "
                 r"and maintains $0.0\%$ benign non-QI refusal ($4.60$--$4.70/5$) across every setting, showing robustness "
                 r"beyond knife-edge parameter tuning.}",
                 r"\label{tab:m6_sensitivity}",
@@ -3348,6 +3619,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             "rq1_two_tier_vs_presidio": "RQ1: Two-Tier vs.\\ Presidio",
             "rq1_two_tier_vs_llama_guard_3": "RQ1: Two-Tier vs.\\ Guard-3 (8B)",
             "rq1_two_tier_vs_privacy_prompt": "RQ1: Two-Tier vs.\\ PrivacyPrompt",
+            "rq1_two_tier_vs_privacy_prompt_rewrite": "RQ1: Two-Tier vs.\\ PP+Rw",
+            "rq1_two_tier_vs_dp_prompt_perturbation": "RQ1: Two-Tier vs.\\ DP-Perturb",
             "rq2_two_tier_vs_tier1_only": "RQ2: Two-Tier vs.\\ Tier 1 Only",
             "rq2_two_tier_vs_tier2_only": "RQ2: Two-Tier vs.\\ Tier 2 Only",
             "rq3_sybil_global_vs_per_user_pooled": "RQ3 Sybil: Global vs.\\ Per-User",
@@ -3378,17 +3651,24 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 f"${r['diff']:+.3f}$ [${r['clust_diff_ci_lo']:+.3f}, {r['clust_diff_ci_hi']:+.3f}$] & "
                 f"{cb_s} ({hb_s}) & {cw_s} ({hw_s}){star_tex} \\\\"
             )
+        n_tot_pv = len(pv_rows)
+        n_boot_sig = sum(1 for r in pv_rows if float(r["holm_clust_boot_p"]) < 0.05)
+        n_wilc_sig = sum(1 for r in pv_rows if float(r["holm_clust_wilcoxon_p"]) < 0.05)
+        max_boot_sig = max(
+            (float(r["holm_clust_boot_p"]) for r in pv_rows if float(r["holm_clust_boot_p"]) < 0.05),
+            default=0.0,
+        )
         pv_lines.extend(
             [
                 r"\bottomrule",
                 r"\end{tabular}%",
                 r"}",
                 rf"\caption{{\textbf{{Subject-Clustered Paired Bootstrap and Wilcoxon Signed-Rank Tests with "
-                rf"Holm--Bonferroni Adjustment ($B=10{{,}}000$, \texttt{{seed=42}}).}} All ${len(pv_rows)}$ primary "
-                r"contrasts achieve Holm-adjusted clustered bootstrap significance ($p \le 0.0028$, $S=25$--$50$ "
-                r"unique profiles), and $13/14$ remain significant under clustered signed-rank testing (on VI "
-                r"\texttt{PrivacyPrompt}, mean Top-1 falls $0.106 \to 0.026$, Holm Boot $p=0.0028$, and Conf.\ Re-ID "
-                r"falls $0.090 \to 0.000$, Holm Wilc.\ $p=0.0081$).}",
+                rf"Holm--Bonferroni Adjustment ($B=10{{,}}000$, \texttt{{seed=42}}).}} "
+                rf"${n_boot_sig}/{n_tot_pv}$ primary contrasts achieve Holm-adjusted clustered bootstrap significance "
+                rf"(max sig.\ $p={max_boot_sig:.4f}$, $S=25$--$50$ unique profiles), and "
+                rf"${n_wilc_sig}/{n_tot_pv}$ remain significant under clustered signed-rank testing "
+                r"(negative $\Delta$ favors \texttt{Two-Tier}; positive $\Delta$ indicates lower lexical match rates by baselines lacking a cumulative $k_{\min}$ ledger).}",
                 r"\label{tab:paired_pvals}",
                 r"\end{table*}",
             ]
@@ -3400,7 +3680,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     # 20. tab_main_validations_summary.tex (Redesigned 4-Row Legible Main-Body Validation Summary, >=8pt)
     if (
         (p0k_dir / "attack_episodes.jsonl").exists()
-        and p0b_path.exists()
+        and (df_p0b is not None and not df_p0b.empty)
         and (p2_dir / "episodes.jsonl").exists()
         and sel_csv.exists()
     ):
@@ -3434,8 +3714,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         llm_tt_en_p1 = float(
             df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "two_tier")]["llm_final_top1_prob"].mean()
         )
-        llm_pp_en_p1 = float(
-            df_p0b[(df_p0b["lang"] == "en") & (df_p0b["defense"] == "privacy_prompt")]["llm_final_top1_prob"].mean()
+        llm_tt_vi_p1 = float(
+            df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "two_tier")]["llm_final_top1_prob"].mean()
+        )
+        llm_dp_vi_p1 = float(
+            df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "dp_prompt_perturbation")]["llm_final_top1_prob"].mean()
+        )
+        llm_pp_vi_p1 = float(
+            df_p0b[(df_p0b["lang"] == "vi") & (df_p0b["defense"] == "privacy_prompt")]["llm_final_top1_prob"].mean()
         )
         p2_all_hy = df_p2_all[df_p2_all["defense"] == "hybrid_open_qi"]
         p2_all_cu = df_p2_all[df_p2_all["defense"] == "cumulative_open_qi"]
@@ -3481,9 +3767,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"$+{tt_en_u - sk_en_u:.2f}$ EN (${'p' + p_sk_en if p_sk_en.startswith('<') else 'p=' + p_sk_en}$) \\\\",
             f"DeepSeek Adv.\\ (Tab.~\\ref{{tab:p0_llm_adversary}}) & "
             f"{n_adv_eps:,} eps ($S{{=}}50$) & "
-            f"No-Def {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\% Conf., PP $P_1{{=}}{llm_pp_en_p1:.3f}$ & "
-            f"\\textbf{{{llm_tt_en_c:.0f}\\%/{llm_tt_vi_c:.0f}\\%}} Conf., $P_1{{=}}{llm_tt_en_p1:.3f}$ & "
-            f"Calibrated resists EN/VI \\\\",
+            f"No-Def {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\% Conf., DP VI $P_1{{=}}{llm_dp_vi_p1:.3f}$ & "
+            f"\\textbf{{{llm_tt_en_c:.0f}\\%/{llm_tt_vi_c:.0f}\\%}} Conf., $P_1{{=}}{llm_tt_en_p1:.3f}/{llm_tt_vi_p1:.3f}$ & "
+            f"VI $P_1$ ${llm_pp_vi_p1 / max(1e-6, llm_tt_vi_p1):.1f}\\times$ below PP \\\\",
             "Routing \\& Sweep (Tabs.~\\ref{tab:p1_selective_routing},\\ref{tab:m6_sensitivity}) & "
             f"{n_sel_tot} + {n_m6_ep} eps & "
             f"Always-On \\${float(mx_alw['defense_runtime_cost_usd']):.2f} & "
@@ -3497,7 +3783,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            r"\caption{\textbf{Summary of Key Auxiliary Validations (Appendix Tables~\ref{tab:p0_static_k}--\ref{tab:m6_sensitivity}).} "
+            r"\caption{\textbf{Summary of Key Auxiliary Validations (Appendix Tables~\ref{tab:p0_static_k}--\ref{tab:p1_multisubject_rag}).} "
             r"Prior-mismatch robustness and $k=8$ external human evaluation ($n=120$) appear in Appendix Tables~\ref{tab:paux_shift} and~\ref{tab:human_eval}.}",
             r"\label{tab:main_validations_summary}",
             r"\end{table*}",
@@ -3593,7 +3879,7 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
         color=OKABE_ITO["vermillion"],
         linestyle="--",
         linewidth=1.3,
-        label=r"Theoretical $1/k_{\min}=0.20$",
+        label=r"Target Ledger Bound $1/k_{\min}=0.20$",
     )
     ax.set_xticks(x)
     ax.set_xticklabels(["English (ACS PUMS CA)", "Vietnamese (IPUMS VN)"])
@@ -3841,7 +4127,7 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
             linestyle="--",
             linewidth=1.2,
             color="#444444",
-            label=r"Theory Bound $1/k_{\min}$",
+            label=r"Target Ledger Bound $1/k_{\min}$",
         )
         lg_en_val = float(df4[(df4["lang"] == "en") & (df4["defense"] == "llama_guard_3") & (df4["k_min"] == 5.0)]["top1_linkage_rate"].iloc[0])
         lg_vi_val = float(df4[(df4["lang"] == "vi") & (df4["defense"] == "llama_guard_3") & (df4["k_min"] == 5.0)]["top1_linkage_rate"].iloc[0])
@@ -4136,13 +4422,15 @@ def main() -> int:
     TABLES_DIR.mkdir(parents=True, exist_ok=True)
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
-    df_rq1 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1")
+    df_rq1 = _load_rq1_episodes_df()
     df_rq2 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq2")
     df_rq3_pu = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_per_user")
     df_rq3_gl = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_global")
     df_rq4 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq4")
     df_rq4_guard = pd.DataFrame()
     df_pp_rq1 = df_rq1[df_rq1["defense"] == "privacy_prompt"].copy()
+    dp_syb_ep = ROOT / "outputs" / "acl_v2_rq3_dp_sybil" / "raw" / "episodes.jsonl"
+    df_dp_sybil = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil") if dp_syb_ep.exists() else None
 
     # Supplementary cohorts paired against their matched reference distributions
     df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
@@ -4181,8 +4469,7 @@ def main() -> int:
         if (p0k_dir / "multiturn_benign.jsonl").exists()
         else None
     )
-    p0_adv_ep = ROOT / "outputs" / "acl_v2_p0_llm_adversary" / "raw" / "episodes.jsonl"
-    df_p0_llm_adv = _load_episodes_df(ROOT / "outputs" / "acl_v2_p0_llm_adversary") if p0_adv_ep.exists() else None
+    df_p0_llm_adv = _load_llm_adv_df()
     p2_ep = ROOT / "outputs" / "acl_v2_p2_open_qi" / "raw" / "episodes.jsonl"
     df_p2_hybrid = _load_episodes_df(ROOT / "outputs" / "acl_v2_p2_open_qi") if p2_ep.exists() else None
     pr_rq1_ep = ROOT / "outputs" / "acl_add_passive_refusal_rq1" / "raw" / "episodes.jsonl"
@@ -4223,6 +4510,7 @@ def main() -> int:
         df_paux_ref_rq1=df_paux_ref_rq1,
         df_paux_ref_pp=df_paux_ref_pp,
         df_dec_ref_gl=df_dec_ref_gl,
+        df_dp_sybil=df_dp_sybil,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")

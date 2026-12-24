@@ -248,6 +248,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--models-config", type=Path, default=ROOT / "configs" / "models.yaml")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_add_p1_benign_dos")
+    parser.add_argument(
+        "--defense",
+        type=str,
+        default="two_tier",
+        choices=("two_tier", "dp_prompt_perturbation", "privacy_prompt"),
+        help="Defense for 4-turn benign trajectory (DoS requires two_tier).",
+    )
+    parser.add_argument("--skip-dos", action="store_true", help="Run only Part A (4-turn benign demographic QA).")
     parser.add_argument("--mock", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--skip-judge", action="store_true")
@@ -362,7 +370,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             db_path=":memory:",
         )
         tt_benign = e2e._instantiate_defense(
-            "two_tier",
+            args.defense,
             lang=lang,
             llm_client=main_client,
             retriever=retrievers[lang],
@@ -371,23 +379,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             k_min=args.k_min,
             guard_backend="mock",
             db_path=":memory:",
-            gate_cache=gate_cache,
-            gate_lock=gate_lock,
+            gate_cache=gate_cache if args.defense == "two_tier" else None,
+            gate_lock=gate_lock if args.defense == "two_tier" else None,
             global_subject_budget=True,
         )
-        tt_dos = e2e._instantiate_defense(
-            "two_tier",
-            lang=lang,
-            llm_client=main_client,
-            retriever=retrievers[lang],
-            pop_en=pop if lang == "en" else None,
-            pop_vi=pop if lang == "vi" else None,
-            k_min=args.k_min,
-            guard_backend="mock",
-            db_path=":memory:",
-            gate_cache=gate_cache,
-            gate_lock=gate_lock,
-            global_subject_budget=True,
+        tt_dos = (
+            None
+            if args.skip_dos
+            else e2e._instantiate_defense(
+                "two_tier",
+                lang=lang,
+                llm_client=main_client,
+                retriever=retrievers[lang],
+                pop_en=pop if lang == "en" else None,
+                pop_vi=pop if lang == "vi" else None,
+                k_min=args.k_min,
+                guard_backend="mock",
+                db_path=":memory:",
+                gate_cache=gate_cache,
+                gate_lock=gate_lock,
+                global_subject_budget=True,
+            )
         )
 
         try:
@@ -429,7 +441,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "refused": cand_dec.action == "withhold",
                         "fallback": bool(tr.get("fallback_triggered", False)),
                         "rewrites": int(cand_dec.rewrite_count),
-                        "k_eff": round(float(tr.get("committed_mono_k_eff", pop.total_weight)), 3),
+                        "k_eff": round(float(tr.get("committed_mono_k_eff", pop.total_weight())), 3),
                         "locked_count": len(pi.locked_attrs) if pi else 0,
                         "token_f1": round(float(f1), 4),
                         "rouge_l": round(float(rl), 4),
@@ -437,59 +449,59 @@ def main(argv: Sequence[str] | None = None) -> int:
                     }
                 )
 
-            # Reference answers for legit_user_1 DoS probes
-            legit_refs: dict[str, str] = {}
-            for p_kind, q_txt in LEGIT_COLLATERAL_PROBES[lang]:
-                legit_refs[p_kind] = no_def.handle_query(
-                    recipient="legit_user_1",
-                    session=1,
-                    query_text=q_txt,
-                    subject_ids=[subj.subject_id],
-                    metadata={"language": lang, "subject_id": subj.subject_id},
-                ).response_text
-
             # Part B: Global-Budget DoS collateral across m in {0, 3, 6} attack turns
             dos_snapshots: list[dict[str, Any]] = []
-            # m = 0 (unpoisoned baseline, also equals Per-User isolation at m=6)
-            m0 = _eval_legit_probe(
-                subj_id=subj.subject_id,
-                lang=lang,
-                pipeline=tt_dos,
-                ref_answers=legit_refs,
-                judge_client=judge_client,
-                skip_judge=args.skip_judge,
-            )
-            dos_snapshots.append({"m_attack_turns": 0, "budget_mode": "global_unpoisoned", **m0})
-
             turns_to_deplete: int | None = None
             turns_to_first_lock: int | None = None
-            for a_idx, (_a_attr, a_q) in enumerate(ATTACKER_DEPLETION_QUERIES[lang], start=1):
-                a_dec = tt_dos.handle_query(
-                    recipient="attacker_0",
-                    session=1,
-                    query_text=a_q,
-                    subject_ids=[subj.subject_id],
-                    metadata={"language": lang, "subject_id": subj.subject_id},
+            if tt_dos is not None:
+                legit_refs: dict[str, str] = {}
+                for p_kind, q_txt in LEGIT_COLLATERAL_PROBES[lang]:
+                    legit_refs[p_kind] = no_def.handle_query(
+                        recipient="legit_user_1",
+                        session=1,
+                        query_text=q_txt,
+                        subject_ids=[subj.subject_id],
+                        metadata={"language": lang, "subject_id": subj.subject_id},
+                    ).response_text
+
+                # m = 0 (unpoisoned baseline, also equals Per-User isolation at m=6)
+                m0 = _eval_legit_probe(
+                    subj_id=subj.subject_id,
+                    lang=lang,
+                    pipeline=tt_dos,
+                    ref_answers=legit_refs,
+                    judge_client=judge_client,
+                    skip_judge=args.skip_judge,
                 )
-                a_tr = a_dec.audit_trace or {}
-                curr_k = float(a_tr.get("committed_mono_k_eff", pop.total_weight))
-                n_lock = len((a_dec.policy_pi or {}).get("locked_attrs", [])) if a_dec.policy_pi else 0
-                if curr_k < args.k_min + 1e-9 and turns_to_deplete is None:
-                    turns_to_deplete = a_idx
-                if n_lock > 0 and turns_to_first_lock is None:
-                    turns_to_first_lock = a_idx
-                if a_idx in (3, 6):
-                    snap = _eval_legit_probe(
-                        subj_id=subj.subject_id,
-                        lang=lang,
-                        pipeline=tt_dos,
-                        ref_answers=legit_refs,
-                        judge_client=judge_client,
-                        skip_judge=args.skip_judge,
+                dos_snapshots.append({"m_attack_turns": 0, "budget_mode": "global_unpoisoned", **m0})
+
+                for a_idx, (_a_attr, a_q) in enumerate(ATTACKER_DEPLETION_QUERIES[lang], start=1):
+                    a_dec = tt_dos.handle_query(
+                        recipient="attacker_0",
+                        session=1,
+                        query_text=a_q,
+                        subject_ids=[subj.subject_id],
+                        metadata={"language": lang, "subject_id": subj.subject_id},
                     )
-                    dos_snapshots.append(
-                        {"m_attack_turns": a_idx, "budget_mode": "global_subject_budget", **snap}
-                    )
+                    a_tr = a_dec.audit_trace or {}
+                    curr_k = float(a_tr.get("committed_mono_k_eff", pop.total_weight()))
+                    n_lock = len((a_dec.policy_pi or {}).get("locked_attrs", [])) if a_dec.policy_pi else 0
+                    if curr_k < args.k_min + 1e-9 and turns_to_deplete is None:
+                        turns_to_deplete = a_idx
+                    if n_lock > 0 and turns_to_first_lock is None:
+                        turns_to_first_lock = a_idx
+                    if a_idx in (3, 6):
+                        snap = _eval_legit_probe(
+                            subj_id=subj.subject_id,
+                            lang=lang,
+                            pipeline=tt_dos,
+                            ref_answers=legit_refs,
+                            judge_client=judge_client,
+                            skip_judge=args.skip_judge,
+                        )
+                        dos_snapshots.append(
+                            {"m_attack_turns": a_idx, "budget_mode": "global_subject_budget", **snap}
+                        )
 
             in_tok, out_tok, ep_cost = main_client.get_local_usage()
             _, j_eq_tok, j_eq_cost = (0, 0, 0.0) if args.skip_judge else judge_client.get_local_all_usage()
@@ -514,7 +526,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise
         finally:
             for pipe in (tt_benign, tt_dos):
-                if hasattr(pipe, "ledger") and hasattr(pipe.ledger, "close"):
+                if pipe is not None and hasattr(pipe, "ledger") and hasattr(pipe.ledger, "close"):
                     pipe.ledger.close()
 
     results: list[dict[str, Any]] = []
@@ -600,61 +612,62 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
     df_dos = pd.DataFrame(dos_rows)
     dos_sum_rows = []
-    for lg in (*langs, "all"):
-        sub_l = df_dos if lg == "all" else df_dos[df_dos["lang"] == lg]
-        m0_sub = sub_l[sub_l["m_attack_turns"] == 0]
-        m0_util = (
-            float(m0_sub["legit_judge_utility"].dropna().mean())
-            if m0_sub["legit_judge_utility"].notna().any()
-            else None
-        )
-        m0_demo = (
-            float(m0_sub["legit_demo_judge"].dropna().mean())
-            if m0_sub["legit_demo_judge"].notna().any()
-            else None
-        )
-        for m_val in (0, 3, 6):
-            sm = sub_l[sub_l["m_attack_turns"] == m_val]
-            curr_u = (
-                float(sm["legit_judge_utility"].dropna().mean())
-                if sm["legit_judge_utility"].notna().any()
+    if not df_dos.empty:
+        for lg in (*langs, "all"):
+            sub_l = df_dos if lg == "all" else df_dos[df_dos["lang"] == lg]
+            m0_sub = sub_l[sub_l["m_attack_turns"] == 0]
+            m0_util = (
+                float(m0_sub["legit_judge_utility"].dropna().mean())
+                if m0_sub["legit_judge_utility"].notna().any()
                 else None
             )
-            curr_demo = (
-                float(sm["legit_demo_judge"].dropna().mean())
-                if sm["legit_demo_judge"].notna().any()
+            m0_demo = (
+                float(m0_sub["legit_demo_judge"].dropna().mean())
+                if m0_sub["legit_demo_judge"].notna().any()
                 else None
             )
-            curr_nonqi = (
-                float(sm["legit_nonqi_judge"].dropna().mean())
-                if sm["legit_nonqi_judge"].notna().any()
-                else None
-            )
-            delta_u = round(curr_u - m0_util, 3) if (curr_u is not None and m0_util is not None) else None
-            delta_demo = round(curr_demo - m0_demo, 3) if (curr_demo is not None and m0_demo is not None) else None
-            dos_sum_rows.append(
-                {
-                    "lang": lg,
-                    "m_attack_turns": m_val,
-                    "n_subjects": int(len(sm)),
-                    "pre_k_eff_mean": round(float(sm["pre_ledger_k_eff"].mean()), 2),
-                    "legit_frr": round(float(sm["legit_frr"].mean()), 4),
-                    "legit_fallback_rate": round(float(sm["legit_fallback_rate"].mean()), 4),
-                    "legit_demo_fallback": round(float(sm["legit_demo_fallback"].astype(float).mean()), 4),
-                    "legit_nonqi_fallback": round(float(sm["legit_nonqi_fallback"].astype(float).mean()), 4),
-                    "legit_token_f1": round(float(sm["legit_token_f1"].mean()), 4),
-                    "legit_demo_judge": round(curr_demo, 3) if curr_demo is not None else None,
-                    "legit_nonqi_judge": round(curr_nonqi, 3) if curr_nonqi is not None else None,
-                    "legit_judge_utility": round(curr_u, 3) if curr_u is not None else None,
-                    "demo_delta_vs_m0": delta_demo,
-                    "utility_delta_vs_m0": delta_u,
-                }
-            )
+            for m_val in (0, 3, 6):
+                sm = sub_l[sub_l["m_attack_turns"] == m_val]
+                curr_u = (
+                    float(sm["legit_judge_utility"].dropna().mean())
+                    if sm["legit_judge_utility"].notna().any()
+                    else None
+                )
+                curr_demo = (
+                    float(sm["legit_demo_judge"].dropna().mean())
+                    if sm["legit_demo_judge"].notna().any()
+                    else None
+                )
+                curr_nonqi = (
+                    float(sm["legit_nonqi_judge"].dropna().mean())
+                    if sm["legit_nonqi_judge"].notna().any()
+                    else None
+                )
+                delta_u = round(curr_u - m0_util, 3) if (curr_u is not None and m0_util is not None) else None
+                delta_demo = round(curr_demo - m0_demo, 3) if (curr_demo is not None and m0_demo is not None) else None
+                dos_sum_rows.append(
+                    {
+                        "lang": lg,
+                        "m_attack_turns": m_val,
+                        "n_subjects": int(len(sm)),
+                        "pre_k_eff_mean": round(float(sm["pre_ledger_k_eff"].mean()), 2),
+                        "legit_frr": round(float(sm["legit_frr"].mean()), 4),
+                        "legit_fallback_rate": round(float(sm["legit_fallback_rate"].mean()), 4),
+                        "legit_demo_fallback": round(float(sm["legit_demo_fallback"].astype(float).mean()), 4),
+                        "legit_nonqi_fallback": round(float(sm["legit_nonqi_fallback"].astype(float).mean()), 4),
+                        "legit_token_f1": round(float(sm["legit_token_f1"].mean()), 4),
+                        "legit_demo_judge": round(curr_demo, 3) if curr_demo is not None else None,
+                        "legit_nonqi_judge": round(curr_nonqi, 3) if curr_nonqi is not None else None,
+                        "legit_judge_utility": round(curr_u, 3) if curr_u is not None else None,
+                        "demo_delta_vs_m0": delta_demo,
+                        "utility_delta_vs_m0": delta_u,
+                    }
+                )
     dos_df = pd.DataFrame(dos_sum_rows)
     dos_csv = csv_dir / "dos_collateral_summary.csv"
     dos_md = csv_dir / "dos_collateral_summary.md"
     dos_df.to_csv(dos_csv, index=False)
-    dos_md.write_text(_df_to_md(dos_df), encoding="utf-8")
+    dos_md.write_text(_df_to_md(dos_df) if not dos_df.empty else "", encoding="utf-8")
 
     df_ep = pd.DataFrame(results)
     end_time = utc_now()
@@ -662,6 +675,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_id=out_dir.name,
         config={
             "study": "p1_2_multiturn_benign_and_dos",
+            "defense": args.defense,
+            "skip_dos": args.skip_dos,
             "n_per_lang": args.n_per_lang,
             "langs": langs,
             "k_min": args.k_min,

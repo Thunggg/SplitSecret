@@ -4,7 +4,7 @@
   \node[normal,text width=48mm] (q) at (0,0) {1. Incoming query + subject IDs};
   \node[count,text width=48mm,below=of q] (t1) {2. Tier 1 Gate ($n_{\mathrm{eff}}$) $\rightarrow$ Policy $\pi$};
   \node[normal,text width=48mm,below=of t1] (rag) {3. Coarsened RAG generation};
-  \node[count,text width=48mm,below=of rag] (aud) {4. Tier 2 Auditor + Soft Ledger ($k_{\mathrm{eff}}$)};
+  \node[count,text width=48mm,below=of rag] (aud) {4. Tier 2 Auditor + Soft Ledger ($k_{\infty}$)};
   \node[safe,text width=29mm,below=5.0mm of aud,xshift=-17.5mm] (rel) {Release draft /\\sanitized text};
   \node[risk,text width=29mm,below=5.0mm of aud,xshift=17.5mm] (fb) {Rewrite ($\le 3$) or\\safe fallback};
   \begin{scope}[on background layer]

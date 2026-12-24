@@ -12,7 +12,7 @@ pytest -q -k "not test_live_bedrock"
 
 ```bash
 python scripts/build_acl_paper_artifacts.py
-python scripts/analyze_human_eval.py --blind-key outputs/acl_add_human_eval/blind_key.json --rater1 outputs/acl_add_human_eval/human_ratings.json --rater2 outputs/acl_add_human_eval/human_ratings_rater_2.json --output-dir outputs/acl_add_human_eval
+python scripts/analyze_human_eval.py --blind-key outputs/acl_v2_human_eval/blind_key.json --raters-dir outputs/acl_v2_human_eval/raters --exclude-raters author_01 --output-dir outputs/acl_v2_human_eval
 ```
 
 - **End-to-End Experiment Re-Execution:** Live Bedrock LLM calls and GPU `Llama-Guard-3-8B` runs depend on external model serving endpoints and licensed microdata in `data_raw/` (excluded from the anonymous zip per data governance).

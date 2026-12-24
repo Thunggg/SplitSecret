@@ -47,6 +47,7 @@ EXCLUDE_FILES = {
     "splitsecret_a5_technical_implementation_checklist_ai_prompt.md",
 }
 INCLUDE_HUMAN_EVAL_FILES = (
+    Path("outputs/acl_v2_human_eval/annotate.html"),
     Path("outputs/acl_v2_human_eval/blind_items.json"),
     Path("outputs/acl_v2_human_eval/blind_key.json"),
 )
@@ -130,10 +131,26 @@ def main() -> int:
                 txt = txt.replace(orig, alias)
             return txt
 
+        import hashlib as _hashlib
+
+        sha_updates: dict[str, str] = {}
+        for rel_he in INCLUDE_HUMAN_EVAL_FILES:
+            hp = ROOT / rel_he
+            if hp.exists():
+                sha_updates[hp.name] = _hashlib.sha256(hp.read_bytes()).hexdigest()
+
         for report_name in ("human_eval_report.json", "human_eval_report.md"):
             rp = he_root / report_name
             if rp.exists():
-                virtual_files.append((HUMAN_EVAL_DIR / report_name, _anonymize_text(rp.read_text(encoding="utf-8"))))
+                anon_rep = _anonymize_text(rp.read_text(encoding="utf-8"))
+                sha_updates[report_name] = _hashlib.sha256(anon_rep.encode("utf-8")).hexdigest()
+                virtual_files.append((HUMAN_EVAL_DIR / report_name, anon_rep))
+
+        rr_p = he_root / "run_record.json"
+        if rr_p.exists():
+            rr_data = _json.loads(rr_p.read_text(encoding="utf-8"))
+            rr_data["output_sha256"] = sha_updates
+            virtual_files.append((HUMAN_EVAL_DIR / "run_record.json", _json.dumps(rr_data, indent=2) + "\n"))
         raters_dir = he_root / "raters"
         if raters_dir.is_dir():
             for rf in sorted(raters_dir.glob("human_ratings_*.json")):
