@@ -1,11 +1,11 @@
 \begin{table*}[t]
 \centering
 \small
-\renewcommand{\arraystretch}{0.92}
+\renewcommand{\arraystretch}{0.90}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
-\multicolumn{9}{@{}l}{\textbf{Panel A: Prior-Mismatch Robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ Shifted, $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$ Unchanged, $n=40$/cell)}} \\
+\multicolumn{9}{@{}l}{\textbf{Panel A: Prior-Mismatch Robustness ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$ Shifted, $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$ Unchanged, $n=40$/cell, $S=20$ suppl.\ cohort)}} \\
 Lang & Regime / Contrast & Row TVD & Top-1 $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean (Med) Rank & Judge Util.\ $\uparrow$ / Boot $p$ \\
 \midrule
 EN & Two-Tier (Matched) & 0.000 & 0.131 & 0.224 & 0.075 & 0.187 & 222.6 (24) & 3.80 (--) \\
@@ -17,16 +17,16 @@ VI & Two-Tier (Dirichlet) & 0.280 & 0.034 & 0.170 & 0.000 & 0.034 & 41.8 (27) & 
 VI & Two-Tier (Domain Skew) & 0.380 & 0.037 & 0.187 & 0.000 & 0.037 & 40.0 (25) & 3.79 (0.7309) \\
 VI & PrivacyPrompt (Ref.) & -- & 0.377 & 0.409 & 0.375 & 0.480 & 421.2 (34) & 4.12 (--) \\
 \midrule
-\multicolumn{9}{@{}l}{\textbf{Panel B: Co-Author Blind Human Eval ($n=60$; IAA: $\rho=0.621$, $\mathrm{QWK}=0.547$, Within-1 $=88.3\%$)}} \\
-Defense / Scope & $n$ & Rater-2 Mean & Consensus Mean & Nova-Pro Mean & Bias (Nova$-$R2) & Alignment ($\rho$) & \multicolumn{2}{c@{}}{Key Limitation} \\
+\multicolumn{9}{@{}l}{\textbf{Panel B: Stratified External Human Eval ($n=120$ turns, $k=8$ Non-Authors, $\mathrm{ICC}(2,k)=0.768$; Full $k=9$ $\rho=0.832$)}} \\
+Slice / Defense & $n$ & Ext.\ Mean & Nova-Pro Mean & Bias (Nova$-$Ext) & Wilc.\ $p$ & Alignment ($\rho$ / QWK / W-1) & \multicolumn{2}{c@{}}{Comparison / Horizon Note} \\
 \midrule
-All vs.\ Nova-Pro & 60 & -- & -- & -- & -- & Cons 0.900 / R2 0.819 & \multicolumn{2}{c@{}}{QWK 0.763 (R2), 0.547 (IAA)} \\
-Two-Tier (All / VI) & 20 & 2.95 (2.80 VI) & 3.30 & 3.40 & +0.450 ($p=0.0126$) & -- & \multicolumn{2}{c@{}}{R1 leniency $+0.700$ vs.\ R2} \\
-PrivacyPrompt (All) & 20 & 3.35 & 3.58 & 3.85 & +0.500 ($p=0.0589$) & -- & \multicolumn{2}{c@{}}{Nova verbosity $+0.55$ EN} \\
-Presidio (All) & 20 & 3.35 & 3.58 & 3.60 & +0.250 ($p=0.1290$) & -- & \multicolumn{2}{c@{}}{Near-zero bias} \\
+All External ($k=8$) & 120 & -- & -- & -- & -- & 0.809 / 0.653 / 85.0\% & \multicolumn{2}{c@{}}{EN $\rho=0.848$, VI $\rho=0.738$; F1 $\rho=0.482$} \\
+Two-Tier / Benign & 56 & 3.56 (3.96 ben.) & 3.82 (4.21) & +0.263 & 0.0087 & 0.848 / 0.707 / 87.5\% & \multicolumn{2}{c@{}}{T1--3 +0.04, T4--6 +0.25, T7--10 +0.47} \\
+PrivacyPrompt (Atk) & 32 & 3.13 & 3.31 & +0.184 & 0.2690 & 0.384 / 0.325 / 71.9\% & \multicolumn{2}{c@{}}{Verbosity $5.70\times$} \\
+Presidio (Atk) & 32 & 3.68 & 3.94 & +0.258 & 0.0096 & 0.830 / 0.791 / 93.8\% & \multicolumn{2}{c@{}}{Preserves rank parity} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Main-Body Summary of Prior-Mismatch Robustness and Blind Co-Author Human Evaluation.} Full breakdowns in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:paux_shift_detail} and \ref{tab:human_eval}. Panel~A shows Boot $p$ vs.\ Matched (all shifts $p=0.0002$ vs.\ Prompt) and reports VI rank compression ($570.0\to 41.8/40.0$ mean, $25\to 27/26$ med) cleanly. Panel~B reports non-implementer Rater-2 scoring ($2.95/5$ Two-Tier, Nova bias $+0.450$, $p=0.0126$).}
+\caption{\textbf{Main-Body Summary of Prior-Mismatch Robustness and Stratified External Human Evaluation.} Full tables appear in Appendix Tables~\ref{tab:paux_shift}--\ref{tab:human_eval}. Panel~A shows Boot $p$ vs.\ Matched (all shifts $p=0.0002$ vs.\ Prompt). Panel~B summarizes our $k=8$ independent external panel across T1--3, T4--6, T7--10, and benign turns ($n=120$).}
 \label{tab:main_robustness_human}
 \end{table*}

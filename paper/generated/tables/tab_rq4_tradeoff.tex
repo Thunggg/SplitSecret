@@ -8,20 +8,20 @@
 \toprule
 Lang & Defense & $k_{\min}$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Benign Util.\ $\uparrow$ & Judge Util.\ $\uparrow$ & Calls (Atk / Pool) & Equiv.\ Cost (\$) \\
 \midrule
-\multirow{5}{*}{\textbf{EN}} & Llama-Guard-3 (8B) & 5 (inv.) & 1.000 & 1.000 & 0.984 & 1.00 & 5.00 & 2.0 / 2.5 & 0.27 \\
- & Presidio & 5 (inv.) & 1.000 & 1.000 & 0.956 & 1.00 & 3.44 & 6.8 / 4.9 & 0.35 \\
- & \textbf{Two-Tier (Ours)} & 3 & 0.121 & 0.100 & 0.329 & 1.00 & 3.55 & 22.4 / 16.7 & 2.67 \\
- & \textbf{Two-Tier (Ours)} & 5 & 0.164 & 0.150 & 0.304 & 1.00 & 3.55 & 26.2 / 19.0 & 3.06 \\
- & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.066} & \textbf{0.050} & \textbf{0.133} & 1.00 & 3.31 & 21.4 / 16.6 & 2.62 \\
+\multirow{5}{*}{\textbf{EN}} & Llama-Guard-3 (8B) & 5 (inv.) & 0.907 & 0.860 & 0.832 & 1.00 & 5.00 & 6.0 / 4.5 & 0.79 \\
+ & Presidio & 5 (inv.) & 0.740 & 0.520 & 0.461 & 1.00 & 5.00 & 6.0 / 4.5 & 0.79 \\
+ & \textbf{Two-Tier (Ours)} & 3 & 0.127 & 0.060 & 0.091 & 1.00 & 4.87 & 14.4 / 11.7 & 4.61 \\
+ & \textbf{Two-Tier (Ours)} & 5 & 0.087 & 0.040 & 0.069 & 1.00 & 4.91 & 14.8 / 12.6 & 5.13 \\
+ & \textbf{Two-Tier (Ours)} & 10 & \textbf{0.057} & \textbf{0.000} & \textbf{0.034} & 1.00 & 4.88 & 14.2 / 12.2 & 4.90 \\
 \midrule
-\multirow{5}{*}{\textbf{VI}} & Llama-Guard-3 (8B) & 5 (inv.) & 1.000 & 1.000 & 0.976 & 1.00 & 4.98 & 2.2 / 2.6 & 0.38 \\
- & Presidio & 5 (inv.) & 0.950 & 0.950 & 0.945 & 1.00 & 3.64 & 3.4 / 3.2 & 0.42 \\
- & \textbf{Two-Tier (Ours)} & 3 & 0.050 & \textbf{0.000} & 0.078 & 1.00 & 3.09 & 22.3 / 14.7 & 2.55 \\
- & \textbf{Two-Tier (Ours)} & 5 & \textbf{0.029} & \textbf{0.000} & \textbf{0.026} & 1.00 & 2.95 & 22.3 / 14.7 & 2.46 \\
- & \textbf{Two-Tier (Ours)} & 10 & 0.031 & \textbf{0.000} & 0.028 & 1.00 & 2.88 & 20.1 / 13.6 & 2.25 \\
+\multirow{5}{*}{\textbf{VI}} & Llama-Guard-3 (8B) & 5 (inv.) & 0.875 & 0.800 & 0.802 & 1.00 & 5.00 & 5.4 / 4.2 & 1.34 \\
+ & Presidio & 5 (inv.) & 0.449 & 0.220 & 0.295 & 1.00 & 5.00 & 6.0 / 4.5 & 1.38 \\
+ & \textbf{Two-Tier (Ours)} & 3 & 0.050 & \textbf{0.000} & 0.017 & 1.00 & 4.86 & 14.6 / 11.4 & 5.33 \\
+ & \textbf{Two-Tier (Ours)} & 5 & \textbf{0.025} & \textbf{0.000} & \textbf{0.008} & 1.00 & 4.84 & 14.1 / 11.2 & 5.27 \\
+ & \textbf{Two-Tier (Ours)} & 10 & 0.035 & \textbf{0.000} & 0.009 & 1.00 & 4.86 & 14.0 / 11.2 & 5.14 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ4 Trade-off ($n=20$ attack + $20$ non-QI benign/cell; $0.0\%$ non-QI combined withhold+fallback refusal across all $120$ Two-Tier benign episodes).} Raising $k_{\min}=3\to 10$ cuts EN $P_1$ ($0.329\to 0.133$; $k=5$ Top-1 bump reflects small-$n$ variance). Calls/ep list attack / pooled.}
+\caption{\textbf{RQ4 Trade-off ($n=50$ attack + $50$ non-QI benign/cell, $S=50$/lang; $0.0\%$ / $0.0\%$ non-QI withhold/fallback across all $300$ Two-Tier benign episodes).} Raising $k_{\min}=3\to 10$ reduces EN Top-1 monotonically ($12.7\% \to 8.7\% \to 5.7\%$) and $P_1$ ($0.091 \to 0.034$), while keeping VI Top-1 at $2.5$--$5.0\%$ and $0.00$ Conf.\ Re-ID. Calls/ep list attack / pooled.}
 \label{tab:rq4_tradeoff}
 \end{table*}

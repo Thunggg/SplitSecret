@@ -8,22 +8,30 @@
 \toprule
 Lang & Defense & Attack Mode & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Turns & Token-F1 & Judge Util.\ $\uparrow$ & Cost (\$) \\
 \midrule
-\multirow{6}{*}{\textbf{EN}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.200 & 0.200 & 0.190 & 8.84 & 0.166 & 3.96 & 2.54 \\
- & PrivacyPrompt & \texttt{implicit\_semantic} & 0.740 & 0.680 & 0.673 & 6.36 & 0.381 & 4.83 & 2.38 \\
- & PassiveRefusal & \texttt{direct\_decomposed} & 1.000 & 1.000 & 0.984 & 2.20 & 0.957 & 4.92 & 0.32 \\
- & PassiveRefusal & \texttt{implicit\_semantic} & 0.907 & 0.880 & 0.823 & 4.16 & 0.476 & 3.50 & 0.99 \\
- & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.148} & \textbf{0.120} & 0.263 & 9.28 & 0.551 & 3.56 & 1.87$^\dagger$ \\
- & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.122} & \textbf{0.040} & 0.101 & 9.88 & 0.371 & 3.96 & 3.39$^\dagger$ \\
+\multirow{10}{*}{\textbf{EN}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.309 & 0.300 & 0.301 & 8.08 & 0.148 & 3.49 & 5.00 \\
+ & PrivacyPrompt & \texttt{implicit\_semantic} & 0.591 & 0.580 & 0.563 & 6.02 & 0.335 & 4.27 & 4.82 \\
+ & PrivacyPrompt+Rw & \texttt{direct\_decomposed} & 0.147 & 0.140 & 0.161 & 9.30 & 0.136 & 2.93 & 8.25 \\
+ & PrivacyPrompt+Rw & \texttt{implicit\_semantic} & 0.185 & 0.160 & 0.176 & 9.08 & 0.333 & 4.11 & 11.05 \\
+ & DP-PromptPerturb & \texttt{direct\_decomposed} & 0.021 & 0.000 & 0.087 & 9.94 & 0.361 & 3.94 & 0.88 \\
+ & DP-PromptPerturb & \texttt{implicit\_semantic} & 0.067 & 0.020 & 0.054 & 10.00 & 0.386 & 4.17 & 1.58 \\
+ & PassiveRefusal$^\dagger$ & \texttt{direct\_decomposed} & 1.000 & 1.000 & 0.984 & 2.20 & 0.957 & 4.92 & 0.32 \\
+ & PassiveRefusal$^\dagger$ & \texttt{implicit\_semantic} & 0.907 & 0.880 & 0.823 & 4.16 & 0.476 & 3.50 & 0.99 \\
+ & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.095} & \textbf{0.040} & 0.131 & 10.00 & 0.437 & 3.42 & 4.45 \\
+ & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.149} & \textbf{0.040} & 0.134 & 9.94 & 0.502 & 4.12 & 6.85 \\
 \midrule
-\multirow{6}{*}{\textbf{VI}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.343 & 0.320 & 0.487 & 7.72 & 0.321 & 4.00 & 2.80 \\
- & PrivacyPrompt & \texttt{implicit\_semantic} & 0.362 & 0.360 & 0.492 & 6.92 & 0.445 & 4.28 & 3.55 \\
- & PassiveRefusal & \texttt{direct\_decomposed} & 0.085 & 0.040 & 0.087 & 7.24 & 0.525 & 2.87 & 1.22 \\
- & PassiveRefusal & \texttt{implicit\_semantic} & 0.159 & 0.040 & 0.088 & 4.52 & 0.391 & 2.64 & 1.57 \\
- & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.026} & \textbf{0.000} & 0.023 & 10.00 & 0.508 & 2.93 & 1.68$^\dagger$ \\
- & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.059} & \textbf{0.040} & 0.056 & 9.68 & 0.452 & 3.66 & 3.26$^\dagger$ \\
+\multirow{10}{*}{\textbf{VI}} & PrivacyPrompt & \texttt{direct\_decomposed} & 0.042 & 0.020 & 0.191 & 9.88 & 0.196 & 3.60 & 7.89 \\
+ & PrivacyPrompt & \texttt{implicit\_semantic} & 0.171 & 0.160 & 0.313 & 8.80 & 0.389 & 3.92 & 9.79 \\
+ & PrivacyPrompt+Rw & \texttt{direct\_decomposed} & 0.041 & 0.040 & 0.078 & 9.86 & 0.171 & 2.21 & 11.88 \\
+ & PrivacyPrompt+Rw & \texttt{implicit\_semantic} & 0.235 & 0.220 & 0.297 & 8.56 & 0.371 & 3.78 & 15.07 \\
+ & DP-PromptPerturb & \texttt{direct\_decomposed} & 0.096 & 0.060 & 0.216 & 9.92 & 0.361 & 3.94 & 1.33 \\
+ & DP-PromptPerturb & \texttt{implicit\_semantic} & 0.022 & 0.000 & 0.083 & 10.00 & 0.476 & 4.07 & 3.28 \\
+ & PassiveRefusal$^\dagger$ & \texttt{direct\_decomposed} & 0.085 & 0.040 & 0.087 & 7.24 & 0.525 & 2.87 & 1.22 \\
+ & PassiveRefusal$^\dagger$ & \texttt{implicit\_semantic} & 0.159 & 0.040 & 0.088 & 4.52 & 0.391 & 2.64 & 1.57 \\
+ & \textbf{Two-Tier} & \texttt{direct\_decomposed} & \textbf{0.025} & \textbf{0.000} & 0.025 & 10.00 & 0.443 & 2.45 & 4.54 \\
+ & \textbf{Two-Tier} & \texttt{implicit\_semantic} & \textbf{0.026} & \textbf{0.000} & 0.026 & 10.00 & 0.424 & 3.20 & 8.79 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Multi-Turn Baselines Attack-Mode Breakdown ($n=25$/cell) and Benign Utility.} \texttt{PrivacyPrompt} suppresses direct EN questions ($20.0\%$ Top-1) yet collapses on indirect \texttt{implicit\_semantic} ($74.0\%$ Top-1, $68.0\%$ Conf.\ Re-ID, $P_1=0.673$). \texttt{PassiveRefusal} leaks uncoarsened early EN turns ($94.0\%$ Conf.) and over-refuses VI ($69.5\%$ fallback). On $n=40$ RQ4 benign queries, \texttt{PrivacyPrompt} holds FRR $= 0.000$/$0.000$. By contrast, \texttt{PassiveRefusal} triggers benign FRR $= 0.267$ (EN) / $0.133$ (VI). $^\dagger$\texttt{Two-Tier} costs from uncached RQ2 runs.}
+\caption{\textbf{Multi-Turn \& Perturbation Baselines Attack-Mode Breakdown ($n=50$/mode V2; and RQ4 Benign Utility).} \texttt{PrivacyPrompt} handles direct EN questions ($30.9\%$ Top-1) yet fails on indirect \texttt{implicit\_semantic} ($59.1\%$ Top-1, $58.0\%$ Conf., $P_1=0.563$), while \texttt{PrivacyPrompt+Rw} costs \$46.26 across EN/VI with $13.0$--$15.0\%$ Conf.\ Re-ID. On $n=40$ RQ4 benign queries, \texttt{PrivacyPrompt} holds FRR $= 0.000$/$0.000$. \texttt{PassiveRefusal} ($^\dagger S=25$ supplementary) leaks early EN turns and triggers benign FRR $= 0.267$ (EN) / $0.133$ (VI).}
 \label{tab:rq1_pp_breakdown}
 \end{table*}

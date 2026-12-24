@@ -16,10 +16,11 @@ Chengquan Guo, Zhaorun Chen, Zinan Lin, Xiaodong Liu, and Bo~Li. 2026.
 
 \bibitem[{Huang et~al.(2026)Huang, Haffari, Yuan, and Qu}]{huang2026conformal}
 Shuo Huang, Gholamreza Haffari, Xingliang Yuan, and Lizhen Qu. 2026.
-\newblock Conformal privacy auditing: Calibrated re-identification attacks with
-  statistical guarantees.
+\newblock \href {https://aclanthology.org/2026.emnlp-main.58/} {Conformal
+  privacy auditing: Calibrated re-identification attacks with statistical
+  guarantees}.
 \newblock In \emph{Proceedings of the 2026 Conference on Empirical Methods in
-  Natural Language Processing}.
+  Natural Language Processing}, pages 1336--1351.
 
 \bibitem[{Kenthapadi et~al.(2005)Kenthapadi, Mishra, and
   Nissim}]{kenthapadi2005simulatable}
@@ -158,9 +159,9 @@ Shenglai Zeng, Jiankun Zhang, Pengfei He, Yue Xing, Yiding Liu, Han Xu, Jie
   Shen}]{zheng2026dp3}
 Lele Zheng, Chao Zhang, Feiyang Yuan, Ke~Cheng, Tao Zhang, Anxiao Song, and
   Yulong Shen. 2026.
-\newblock {DP}$^3$: Differentially private prompt perturbation for multi-turn
-  {LLM} inference.
+\newblock \href {https://aclanthology.org/2026.findings-acl.924/} {{DP}$^3$:
+  Differentially private prompt perturbation for multi-turn {LLM} inference}.
 \newblock In \emph{Findings of the Association for Computational Linguistics:
-  ACL 2026}.
+  ACL 2026}, pages 18538--18552.
 
 \end{thebibliography}

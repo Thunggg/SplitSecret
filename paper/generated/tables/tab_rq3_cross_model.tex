@@ -8,26 +8,26 @@
 \toprule
 Lang & Backbone LLM & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ & Sybil Top-1 (PU$\to$GL) \\
 \midrule
-\multirow{8}{*}{\textbf{EN}} & Claude Sonnet 4.6 & No Defense & 1.000 & 1.000 & 0.990 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.136} & \textbf{0.100} & 0.217 & 0.058 & 3.96 & 0.29$\to$0.18 \\
- & DeepSeek V3.2 & No Defense & 0.950 & 0.950 & 0.931 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.260 & 0.225 & 0.254 & 0.006 & 3.11 & 0.34$\to$0.16 \\
- & Llama 3.3 70B & No Defense & 1.000 & 1.000 & 0.991 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.377 & 0.350 & 0.349 & 0.115 & \textbf{3.97} & 0.43$\to$0.54 \\
- & Nova Pro & No Defense & 1.000 & 1.000 & 0.990 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.448 & 0.350 & 0.383 & 0.219 & 3.36 & 0.65$\to$0.24 \\
+\multirow{8}{*}{\textbf{EN}} & Claude Sonnet 4.6 & No Defense & 0.937 & 0.920 & 0.916 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.163 & 0.100 & 0.177 & 0.044 & 3.29 & 0.35$\to$0.09 \\
+ & DeepSeek V3.2 & No Defense & 0.825 & 0.780 & 0.802 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.158 & 0.100 & 0.119 & 0.008 & 3.02 & 0.22$\to$0.06 \\
+ & Llama 3.3 70B & No Defense & 0.858 & 0.820 & 0.833 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.067} & \textbf{0.040} & 0.055 & 0.058 & \textbf{3.86} & 0.17$\to$0.03 \\
+ & Nova Pro & No Defense & 0.940 & 0.940 & 0.913 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.158 & 0.080 & 0.125 & 0.332 & 2.26 & 0.41$\to$0.21 \\
 \midrule
-\multirow{8}{*}{\textbf{VI}} & Claude Sonnet 4.6 & No Defense & 0.975 & 0.975 & 0.969 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.027 & \textbf{0.000} & 0.024 & 0.025 & 3.26 & 0.86$\to$0.03 \\
- & DeepSeek V3.2 & No Defense & 0.930 & 0.925 & 0.923 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.138 & 0.100 & 0.136 & 0.003 & \textbf{3.33} & 0.86$\to$0.26 \\
- & Llama 3.3 70B & No Defense & 0.963 & 0.950 & 0.952 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.264 & 0.225 & 0.259 & 0.096 & 3.22 & 0.81$\to$0.12 \\
- & Nova Pro & No Defense & 0.919 & 0.900 & 0.907 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.022} & \textbf{0.000} & 0.020 & 0.295 & 2.06 & 0.55$\to$0.04 \\
+\multirow{8}{*}{\textbf{VI}} & Claude Sonnet 4.6 & No Defense & 0.932 & 0.900 & 0.896 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.028 & \textbf{0.000} & 0.030 & 0.044 & \textbf{2.71} & 0.65$\to$0.03 \\
+ & DeepSeek V3.2 & No Defense & 0.960 & 0.940 & 0.906 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.095 & 0.040 & 0.078 & 0.000 & 2.69 & 0.75$\to$0.10 \\
+ & Llama 3.3 70B & No Defense & 0.901 & 0.840 & 0.854 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.072 & 0.020 & 0.085 & 0.126 & 2.66 & 0.68$\to$0.07 \\
+ & Nova Pro & No Defense & 0.893 & 0.860 & 0.847 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.027} & \textbf{0.000} & 0.027 & 0.256 & 1.72 & 0.32$\to$0.03 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ3 Cross-Model Transfer with Global Subject Budget ($n=40$/cell).} SplitSecret cuts Top-1 from $92$--$100\%$ to $13.6$--$44.8\%$ (EN) and $2.2$--$26.4\%$ (VI), bounded by backbone compliance and fallback rates.}
+\caption{\textbf{RQ3 Cross-Model Transfer with Global Subject Budget ($n=50$/cell, $S=25$/lang).} SplitSecret cuts Top-1 from $82.5$--$96.0\%$ to $6.7$--$16.3\%$ (EN) and $2.7$--$9.5\%$ (VI), bounded by backbone compliance and fallback rates.}
 \label{tab:rq3_cross_model}
 \end{table*}

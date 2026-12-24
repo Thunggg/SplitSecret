@@ -13,42 +13,42 @@ Reallocating 'wiz_functions' (item size: 4) to 6000 items.
 Database file #1: references_verified.bib
 You've used 20 entries,
             3782 wiz_defined-function locations,
-            865 strings with 11227 characters,
-and the built_in function-call counts, 17987 in all, are:
-= -- 1512
+            869 strings with 11340 characters,
+and the built_in function-call counts, 18545 in all, are:
+= -- 1581
 > -- 1044
-< -- 12
+< -- 14
 + -- 426
 - -- 316
-* -- 1270
-:= -- 2629
+* -- 1306
+:= -- 2680
 add.period$ -- 80
 call.type$ -- 20
 change.case$ -- 225
 chr.to.int$ -- 21
 cite$ -- 20
-duplicate$ -- 1033
-empty$ -- 1182
+duplicate$ -- 1063
+empty$ -- 1229
 format.name$ -- 371
-if$ -- 3886
+if$ -- 4036
 int.to.chr$ -- 1
 int.to.str$ -- 1
-missing$ -- 239
+missing$ -- 241
 newline$ -- 104
 num.names$ -- 80
-pop$ -- 642
+pop$ -- 640
 preamble$ -- 1
 purify$ -- 185
 quote$ -- 0
-skip$ -- 888
+skip$ -- 929
 stack$ -- 0
-substring$ -- 629
-swap$ -- 623
-text.length$ -- 20
+substring$ -- 717
+swap$ -- 657
+text.length$ -- 22
 text.prefix$ -- 0
 top$ -- 0
 type$ -- 180
 warning$ -- 0
-while$ -- 89
+while$ -- 95
 width$ -- 0
-write$ -- 258
+write$ -- 260

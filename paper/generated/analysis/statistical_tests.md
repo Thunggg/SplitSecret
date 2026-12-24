@@ -1,49 +1,65 @@
-# Statistical Tests Report (95% Bootstrap CI, B=2,000, seed=42)
+# Statistical Tests Report (95% Bootstrap CI, B=10,000, seed=42)
 
 ## 1. Key Paired Hypothesis Tests (`a_label - b_label`)
 
 | Scope | Lang | Model | Comparison | Metric | n | Mean A | Mean B | Diff (95% CI) | Boot p | Wilcoxon p | Sig |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | --- |
-| rq1 | en | claude_sonnet | two_tier vs presidio | top1_rank_hit | 50 | 0.1349 | 1.0000 | -0.8651 [-0.9395, -0.7798] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs presidio | confident_reid | 50 | 0.0800 | 1.0000 | -0.9200 [-0.9800, -0.8400] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs presidio | final_top1_prob | 50 | 0.1818 | 0.9733 | -0.7915 [-0.8724, -0.6987] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs presidio | llm_judge_utility | 50 | 3.7583 | 4.1500 | -0.3917 [-0.6267, -0.1683] | 0.0010 | 0.0021 | ** |
-| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | top1_rank_hit | 50 | 0.1349 | 1.0000 | -0.8651 [-0.9395, -0.7798] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | confident_reid | 50 | 0.0800 | 1.0000 | -0.9200 [-0.9800, -0.8400] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | final_top1_prob | 50 | 0.1818 | 0.9887 | -0.8070 [-0.8893, -0.7162] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | llm_judge_utility | 50 | 3.7583 | 5.0000 | -1.2417 [-1.4117, -1.0600] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 50 | 0.1349 | 1.0000 | -0.8651 [-0.9395, -0.7798] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs no_defense | confident_reid | 50 | 0.0800 | 1.0000 | -0.9200 [-0.9800, -0.8400] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs no_defense | final_top1_prob | 50 | 0.1818 | 0.9887 | -0.8070 [-0.8893, -0.7162] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 50 | 3.7583 | 5.0000 | -1.2417 [-1.4117, -1.0600] | 0.0010 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 50 | 0.1349 | 0.4703 | -0.3354 [-0.4839, -0.1904] | 0.0002 | 0.0062 | ** |
-| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 50 | 0.0800 | 0.4400 | -0.3600 [-0.5000, -0.2200] | 0.0002 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 50 | 0.1818 | 0.4316 | -0.2498 [-0.3964, -0.1037] | 0.0008 | 0.1053 | n.s. |
-| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 50 | 3.7583 | 4.3933 | -0.6350 [-0.8250, -0.4700] | 0.0002 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | top1_rank_hit | 50 | 0.1349 | 0.9533 | -0.8184 [-0.9064, -0.7165] | 0.0002 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | confident_reid | 50 | 0.0800 | 0.9400 | -0.8600 [-0.9400, -0.7600] | 0.0002 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | final_top1_prob | 50 | 0.1818 | 0.9035 | -0.7217 [-0.8087, -0.6245] | 0.0002 | <0.0001 | *** |
-| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | llm_judge_utility | 50 | 3.7583 | 4.2100 | -0.4517 [-0.8433, -0.0067] | 0.0476 | 0.0083 | ** |
-| rq1 | vi | claude_sonnet | two_tier vs presidio | top1_rank_hit | 50 | 0.0427 | 0.9600 | -0.9173 [-0.9776, -0.8412] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs presidio | confident_reid | 50 | 0.0200 | 0.9600 | -0.9400 [-1.0000, -0.8600] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs presidio | final_top1_prob | 50 | 0.0395 | 0.9593 | -0.9198 [-0.9656, -0.8615] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs presidio | llm_judge_utility | 50 | 3.2947 | 4.1034 | -0.8087 [-0.9941, -0.6333] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | top1_rank_hit | 50 | 0.0427 | 0.9800 | -0.9373 [-0.9805, -0.8754] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | confident_reid | 50 | 0.0200 | 0.9800 | -0.9600 [-1.0000, -0.9000] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | final_top1_prob | 50 | 0.0395 | 0.9719 | -0.9324 [-0.9639, -0.8833] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | llm_judge_utility | 50 | 3.2947 | 5.0000 | -1.7053 [-1.8633, -1.5427] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 50 | 0.0427 | 0.9800 | -0.9373 [-0.9805, -0.8754] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs no_defense | confident_reid | 50 | 0.0200 | 0.9800 | -0.9600 [-1.0000, -0.9000] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs no_defense | final_top1_prob | 50 | 0.0395 | 0.9719 | -0.9324 [-0.9639, -0.8833] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 50 | 3.2947 | 5.0000 | -1.7053 [-1.8633, -1.5427] | 0.0010 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 50 | 0.0427 | 0.3526 | -0.3099 [-0.4515, -0.1673] | 0.0002 | 0.2488 | n.s. |
-| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 50 | 0.0200 | 0.3400 | -0.3200 [-0.4600, -0.1800] | 0.0002 | 0.0002 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 50 | 0.0395 | 0.4894 | -0.4499 [-0.5795, -0.3133] | 0.0002 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 50 | 3.2947 | 4.1400 | -0.8453 [-1.0033, -0.6800] | 0.0002 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | top1_rank_hit | 50 | 0.0427 | 0.1217 | -0.0790 [-0.1702, +0.0019] | 0.0606 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | confident_reid | 50 | 0.0200 | 0.0400 | -0.0200 [-0.1000, +0.0400] | 0.7857 | 0.5637 | n.s. |
-| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | final_top1_prob | 50 | 0.0395 | 0.0875 | -0.0480 [-0.1197, +0.0161] | 0.1392 | <0.0001 | *** |
-| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | llm_judge_utility | 50 | 3.2947 | 2.7516 | +0.5431 [+0.3531, +0.7431] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs presidio | top1_rank_hit | 100 | 0.1219 | 0.8219 | -0.7000 [-0.7705, -0.6248] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs presidio | confident_reid | 100 | 0.0400 | 0.6900 | -0.6500 [-0.7500, -0.5500] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs presidio | final_top1_prob | 100 | 0.1324 | 0.6537 | -0.5213 [-0.5934, -0.4474] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs presidio | llm_judge_utility | 100 | 3.7667 | 4.1434 | -0.3767 [-0.4944, -0.2601] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | top1_rank_hit | 100 | 0.1219 | 0.9200 | -0.7981 [-0.8544, -0.7366] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | confident_reid | 100 | 0.0400 | 0.8900 | -0.8500 [-0.9200, -0.7800] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | final_top1_prob | 100 | 0.1324 | 0.8905 | -0.7581 [-0.8086, -0.7035] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs llama_guard_3 | llm_judge_utility | 100 | 3.7667 | 4.9348 | -1.1681 [-1.2868, -1.0474] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 100 | 0.1219 | 0.9151 | -0.7931 [-0.8514, -0.7295] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs no_defense | confident_reid | 100 | 0.0400 | 0.8800 | -0.8400 [-0.9100, -0.7700] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs no_defense | final_top1_prob | 100 | 0.1324 | 0.8848 | -0.7524 [-0.8044, -0.6974] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 100 | 3.7667 | 5.0000 | -1.2333 [-1.3420, -1.1213] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 100 | 0.1219 | 0.4500 | -0.3281 [-0.4340, -0.2237] | 0.0002 | 0.0002 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 100 | 0.0400 | 0.4400 | -0.4000 [-0.5000, -0.3000] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 100 | 0.1324 | 0.4325 | -0.3001 [-0.3977, -0.2028] | 0.0002 | 0.0004 | *** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 100 | 3.7667 | 3.8838 | -0.1171 [-0.2335, -0.0027] | 0.0442 | 0.0916 | n.s. |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | top1_rank_hit | 100 | 0.1219 | 0.1662 | -0.0443 [-0.1261, +0.0327] | 0.2782 | 0.0056 | ** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | confident_reid | 100 | 0.0400 | 0.1500 | -0.1100 [-0.1900, -0.0400] | 0.0040 | 0.0076 | ** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | final_top1_prob | 100 | 0.1324 | 0.1686 | -0.0362 [-0.1092, +0.0308] | 0.3120 | 0.0070 | ** |
+| rq1 | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_judge_utility | 100 | 3.7667 | 3.5183 | +0.2484 [+0.1240, +0.3747] | 0.0002 | 0.0002 | *** |
+| rq1 | en | claude_sonnet | two_tier vs dp_prompt_perturbation | top1_rank_hit | 100 | 0.1219 | 0.0439 | +0.0781 [+0.0371, +0.1246] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs dp_prompt_perturbation | confident_reid | 100 | 0.0400 | 0.0100 | +0.0300 [+0.0000, +0.0700] | 0.1018 | 0.0833 | n.s. |
+| rq1 | en | claude_sonnet | two_tier vs dp_prompt_perturbation | final_top1_prob | 100 | 0.1324 | 0.0708 | +0.0616 [+0.0174, +0.1064] | 0.0056 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_judge_utility | 100 | 3.7667 | 4.0584 | -0.2917 [-0.4029, -0.1784] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | top1_rank_hit | 50 | 0.0994 | 0.9533 | -0.8540 [-0.9232, -0.7717] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | confident_reid | 50 | 0.0400 | 0.9400 | -0.9000 [-0.9800, -0.8200] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | final_top1_prob | 50 | 0.1284 | 0.9035 | -0.7750 [-0.8384, -0.7047] | 0.0002 | <0.0001 | *** |
+| rq1 | en | claude_sonnet | two_tier vs passive_cumulative_refusal | llm_judge_utility | 50 | 3.7100 | 4.2100 | -0.5000 [-0.8881, -0.0880] | 0.0196 | 0.0236 | * |
+| rq1 | vi | claude_sonnet | two_tier vs presidio | top1_rank_hit | 100 | 0.0257 | 0.4591 | -0.4335 [-0.5090, -0.3589] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs presidio | confident_reid | 100 | 0.0000 | 0.3200 | -0.3200 [-0.4100, -0.2300] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs presidio | final_top1_prob | 100 | 0.0253 | 0.4380 | -0.4127 [-0.4810, -0.3432] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs presidio | llm_judge_utility | 100 | 2.8270 | 4.2338 | -1.4068 [-1.5592, -1.2555] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | top1_rank_hit | 100 | 0.0257 | 0.9000 | -0.8743 [-0.9180, -0.8268] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | confident_reid | 100 | 0.0000 | 0.8400 | -0.8400 [-0.9100, -0.7700] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | final_top1_prob | 100 | 0.0253 | 0.8717 | -0.8465 [-0.8884, -0.8010] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs llama_guard_3 | llm_judge_utility | 100 | 2.8270 | 4.9512 | -2.1242 [-2.2693, -1.9817] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 100 | 0.0257 | 0.8850 | -0.8593 [-0.9057, -0.8086] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs no_defense | confident_reid | 100 | 0.0000 | 0.8200 | -0.8200 [-0.8900, -0.7400] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs no_defense | final_top1_prob | 100 | 0.0253 | 0.8563 | -0.8310 [-0.8751, -0.7826] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 100 | 2.8270 | 5.0000 | -2.1730 [-2.3120, -2.0360] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 100 | 0.0257 | 0.1065 | -0.0808 [-0.1414, -0.0282] | 0.0010 | 0.0128 | * |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 100 | 0.0000 | 0.0900 | -0.0900 [-0.1500, -0.0400] | 0.0002 | 0.0027 | ** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 100 | 0.0253 | 0.2521 | -0.2269 [-0.2871, -0.1709] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 100 | 2.8270 | 3.7617 | -0.9347 [-1.0590, -0.8147] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | top1_rank_hit | 100 | 0.0257 | 0.1380 | -0.1124 [-0.1813, -0.0497] | 0.0004 | 0.0254 | * |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | confident_reid | 100 | 0.0000 | 0.1300 | -0.1300 [-0.2000, -0.0700] | 0.0002 | 0.0003 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | final_top1_prob | 100 | 0.0253 | 0.1873 | -0.1620 [-0.2259, -0.1024] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_judge_utility | 100 | 2.8270 | 2.9951 | -0.1681 [-0.3328, -0.0040] | 0.0444 | 0.0425 | * |
+| rq1 | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | top1_rank_hit | 100 | 0.0257 | 0.0587 | -0.0330 [-0.0730, -0.0003] | 0.0474 | 0.2419 | n.s. |
+| rq1 | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | confident_reid | 100 | 0.0000 | 0.0300 | -0.0300 [-0.0700, +0.0000] | 0.1002 | 0.0833 | n.s. |
+| rq1 | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | final_top1_prob | 100 | 0.0253 | 0.1494 | -0.1241 [-0.1732, -0.0799] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_judge_utility | 100 | 2.8270 | 4.0067 | -1.1797 [-1.3185, -1.0450] | 0.0002 | <0.0001 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | top1_rank_hit | 50 | 0.0270 | 0.1217 | -0.0947 [-0.1767, -0.0309] | 0.0002 | 0.0003 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | confident_reid | 50 | 0.0000 | 0.0400 | -0.0400 [-0.1000, +0.0000] | 0.2658 | 0.1573 | n.s. |
+| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | final_top1_prob | 50 | 0.0283 | 0.0875 | -0.0592 [-0.1200, -0.0141] | 0.0002 | 0.0004 | *** |
+| rq1 | vi | claude_sonnet | two_tier vs passive_cumulative_refusal | llm_judge_utility | 50 | 2.7560 | 2.7516 | +0.0044 [-0.2179, +0.2440] | 0.9631 | 0.9959 | n.s. |
 | paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | top1_rank_hit | 40 | 0.1169 | 0.1307 | -0.0138 [-0.0555, +0.0136] | 0.4836 | 0.2485 | n.s. |
 | paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | confident_reid | 40 | 0.0750 | 0.0750 | +0.0000 [-0.0750, +0.0750] | 1.0000 | 1.0000 | n.s. |
 | paux_shift | en | claude_sonnet | dirichlet_drift vs matched_prior | final_top1_prob | 40 | 0.2275 | 0.1872 | +0.0403 [-0.0232, +0.1126] | 0.2348 | 0.0999 | n.s. |
@@ -84,70 +100,70 @@
 | paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | confident_reid | 40 | 0.0250 | 0.3750 | -0.3500 [-0.5250, -0.1750] | 0.0002 | 0.0005 | *** |
 | paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | final_top1_prob | 40 | 0.0448 | 0.4805 | -0.4357 [-0.5883, -0.2798] | 0.0002 | <0.0001 | *** |
 | paux_shift | vi | claude_sonnet | matched_prior vs privacy_prompt_ref | llm_judge_utility | 40 | 3.3059 | 4.1208 | -0.8150 [-0.9841, -0.6400] | 0.0002 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier1_only | top1_rank_hit | 75 | 0.1099 | 0.4182 | -0.3083 [-0.4239, -0.1917] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier1_only | confident_reid | 75 | 0.0667 | 0.4000 | -0.3333 [-0.4533, -0.2133] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier1_only | final_top1_prob | 75 | 0.1652 | 0.5046 | -0.3395 [-0.4496, -0.2358] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier1_only | llm_judge_utility | 75 | 3.8060 | 4.1811 | -0.3751 [-0.5087, -0.2518] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier2_only | top1_rank_hit | 75 | 0.1099 | 0.8739 | -0.7640 [-0.8512, -0.6684] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier2_only | confident_reid | 75 | 0.0667 | 0.8667 | -0.8000 [-0.8933, -0.7067] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier2_only | final_top1_prob | 75 | 0.1652 | 0.8841 | -0.7190 [-0.7996, -0.6326] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs tier2_only | llm_judge_utility | 75 | 3.8060 | 4.8800 | -1.0740 [-1.2233, -0.9115] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 75 | 0.1099 | 0.9612 | -0.8513 [-0.9219, -0.7721] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs no_defense | confident_reid | 75 | 0.0667 | 0.9600 | -0.8933 [-0.9600, -0.8133] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs no_defense | final_top1_prob | 75 | 0.1652 | 0.9568 | -0.7916 [-0.8622, -0.7166] | 0.0010 | <0.0001 | *** |
-| rq2 | en | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 75 | 3.8060 | 5.0000 | -1.1940 [-1.3252, -1.0595] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier1_only | top1_rank_hit | 75 | 0.0371 | 0.4157 | -0.3786 [-0.4838, -0.2813] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier1_only | confident_reid | 75 | 0.0133 | 0.3467 | -0.3333 [-0.4400, -0.2267] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier1_only | final_top1_prob | 75 | 0.0342 | 0.5286 | -0.4944 [-0.5828, -0.4034] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier1_only | llm_judge_utility | 75 | 3.1276 | 4.5454 | -1.4177 [-1.5973, -1.2306] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier2_only | top1_rank_hit | 75 | 0.0371 | 0.1360 | -0.0989 [-0.1666, -0.0326] | 0.0020 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier2_only | confident_reid | 75 | 0.0133 | 0.0800 | -0.0667 [-0.1333, +0.0000] | 0.0690 | 0.0588 | n.s. |
-| rq2 | vi | claude_sonnet | two_tier vs tier2_only | final_top1_prob | 75 | 0.0342 | 0.1393 | -0.1051 [-0.1723, -0.0423] | 0.0020 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs tier2_only | llm_judge_utility | 75 | 3.1276 | 3.6969 | -0.5693 [-0.6986, -0.4315] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 75 | 0.0371 | 0.9733 | -0.9363 [-0.9763, -0.8842] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs no_defense | confident_reid | 75 | 0.0133 | 0.9733 | -0.9600 [-1.0000, -0.9067] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs no_defense | final_top1_prob | 75 | 0.0342 | 0.9752 | -0.9411 [-0.9628, -0.9093] | 0.0010 | <0.0001 | *** |
-| rq2 | vi | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 75 | 3.1276 | 5.0000 | -1.8724 [-1.9888, -1.7457] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | en | POOLED | global_budget vs per_user | top1_rank_hit | 80 | 0.2805 | 0.4267 | -0.1462 [-0.2467, -0.0437] | 0.0090 | 0.0008 | *** |
-| rq3_sybil | en | POOLED | global_budget vs per_user | confident_reid | 80 | 0.2250 | 0.3625 | -0.1375 [-0.2500, -0.0250] | 0.0300 | 0.0278 | * |
-| rq3_sybil | en | POOLED | global_budget vs per_user | final_top1_prob | 80 | 0.3175 | 0.4779 | -0.1604 [-0.2618, -0.0617] | 0.0030 | <0.0001 | *** |
-| rq3_sybil | en | POOLED | global_budget vs per_user | llm_judge_utility | 80 | 3.7438 | 3.7958 | -0.0521 [-0.1375, +0.0396] | 0.2539 | 0.1556 | n.s. |
-| rq3_sybil | en | claude_sonnet | global_budget vs per_user | top1_rank_hit | 20 | 0.1753 | 0.2868 | -0.1115 [-0.2672, +0.0240] | 0.1299 | 0.1688 | n.s. |
-| rq3_sybil | en | claude_sonnet | global_budget vs per_user | confident_reid | 20 | 0.1500 | 0.2500 | -0.1000 [-0.3000, +0.1000] | 0.4618 | 0.3173 | n.s. |
-| rq3_sybil | en | claude_sonnet | global_budget vs per_user | final_top1_prob | 20 | 0.3444 | 0.5159 | -0.1715 [-0.3355, -0.0237] | 0.0200 | 0.0052 | ** |
-| rq3_sybil | en | claude_sonnet | global_budget vs per_user | llm_judge_utility | 20 | 3.8750 | 3.9417 | -0.0667 [-0.1833, +0.0000] | 0.2449 | 0.1797 | n.s. |
-| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | top1_rank_hit | 20 | 0.1629 | 0.3400 | -0.1771 [-0.3650, +0.0006] | 0.0550 | 0.0076 | ** |
-| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | confident_reid | 20 | 0.1000 | 0.2500 | -0.1500 [-0.3500, +0.0500] | 0.2349 | 0.1797 | n.s. |
-| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | final_top1_prob | 20 | 0.1585 | 0.3343 | -0.1758 [-0.3563, -0.0055] | 0.0350 | 0.0064 | ** |
-| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | llm_judge_utility | 20 | 3.4584 | 3.5750 | -0.1167 [-0.2083, -0.0414] | 0.0090 | 0.0339 | * |
-| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | top1_rank_hit | 20 | 0.5394 | 0.4333 | +0.1062 [-0.0099, +0.2515] | 0.0840 | 0.5829 | n.s. |
-| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | confident_reid | 20 | 0.5000 | 0.3500 | +0.1500 [+0.0000, +0.3000] | 0.0800 | 0.0833 | n.s. |
-| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | final_top1_prob | 20 | 0.5270 | 0.4204 | +0.1066 [-0.0049, +0.2465] | 0.0700 | 0.3627 | n.s. |
-| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | llm_judge_utility | 20 | 4.1584 | 4.0334 | +0.1250 [-0.1000, +0.3750] | 0.4038 | 0.3951 | n.s. |
-| rq3_sybil | en | nova_pro | global_budget vs per_user | top1_rank_hit | 20 | 0.2443 | 0.6468 | -0.4024 [-0.6568, -0.1290] | 0.0030 | 0.0211 | * |
-| rq3_sybil | en | nova_pro | global_budget vs per_user | confident_reid | 20 | 0.1500 | 0.6000 | -0.4500 [-0.7500, -0.1500] | 0.0080 | 0.0126 | * |
-| rq3_sybil | en | nova_pro | global_budget vs per_user | final_top1_prob | 20 | 0.2402 | 0.6410 | -0.4007 [-0.6511, -0.1305] | 0.0030 | 0.0089 | ** |
-| rq3_sybil | en | nova_pro | global_budget vs per_user | llm_judge_utility | 20 | 3.4834 | 3.6334 | -0.1500 [-0.3250, +0.0000] | 0.1019 | 0.0977 | n.s. |
-| rq3_sybil | vi | POOLED | global_budget vs per_user | top1_rank_hit | 80 | 0.1116 | 0.7690 | -0.6574 [-0.7474, -0.5648] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | POOLED | global_budget vs per_user | confident_reid | 80 | 0.0750 | 0.6625 | -0.5875 [-0.7000, -0.4750] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | POOLED | global_budget vs per_user | final_top1_prob | 80 | 0.1095 | 0.7434 | -0.6339 [-0.7213, -0.5454] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | POOLED | global_budget vs per_user | llm_judge_utility | 80 | 3.0396 | 4.5771 | -1.5375 [-1.6834, -1.3833] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | top1_rank_hit | 20 | 0.0292 | 0.8583 | -0.8292 [-0.9257, -0.7137] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | confident_reid | 20 | 0.0000 | 0.7500 | -0.7500 [-0.9000, -0.5500] | 0.0010 | 0.0001 | *** |
-| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | final_top1_prob | 20 | 0.0262 | 0.8284 | -0.8021 [-0.8936, -0.6947] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | llm_judge_utility | 20 | 2.9001 | 4.7333 | -1.8333 [-1.9334, -1.7000] | 0.0010 | <0.0001 | *** |
-| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | top1_rank_hit | 20 | 0.2581 | 0.8583 | -0.6002 [-0.7829, -0.4194] | 0.0010 | 0.0005 | *** |
-| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | confident_reid | 20 | 0.2000 | 0.7500 | -0.5500 [-0.7500, -0.3500] | 0.0010 | 0.0009 | *** |
-| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | final_top1_prob | 20 | 0.2564 | 0.8316 | -0.5752 [-0.7519, -0.4052] | 0.0010 | 0.0005 | *** |
-| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | llm_judge_utility | 20 | 3.6500 | 4.8000 | -1.1500 [-1.5083, -0.8000] | 0.0010 | 0.0008 | *** |
-| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | top1_rank_hit | 20 | 0.1196 | 0.8113 | -0.6917 [-0.8560, -0.5186] | 0.0010 | 0.0001 | *** |
-| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | confident_reid | 20 | 0.1000 | 0.7000 | -0.6000 [-0.8000, -0.4000] | 0.0010 | 0.0005 | *** |
-| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | final_top1_prob | 20 | 0.1195 | 0.7832 | -0.6637 [-0.8152, -0.4990] | 0.0010 | 0.0002 | *** |
-| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | llm_judge_utility | 20 | 3.1501 | 4.6833 | -1.5333 [-1.8333, -1.1999] | 0.0010 | 0.0002 | *** |
-| rq3_sybil | vi | nova_pro | global_budget vs per_user | top1_rank_hit | 20 | 0.0394 | 0.5481 | -0.5087 [-0.6902, -0.3157] | 0.0010 | 0.0002 | *** |
-| rq3_sybil | vi | nova_pro | global_budget vs per_user | confident_reid | 20 | 0.0000 | 0.4500 | -0.4500 [-0.6500, -0.2500] | 0.0010 | 0.0027 | ** |
-| rq3_sybil | vi | nova_pro | global_budget vs per_user | final_top1_prob | 20 | 0.0358 | 0.5306 | -0.4948 [-0.6708, -0.3047] | 0.0010 | 0.0002 | *** |
-| rq3_sybil | vi | nova_pro | global_budget vs per_user | llm_judge_utility | 20 | 2.4583 | 4.0918 | -1.6335 [-1.8668, -1.3668] | 0.0010 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier1_only | top1_rank_hit | 150 | 0.1246 | 0.5457 | -0.4210 [-0.4920, -0.3503] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier1_only | confident_reid | 150 | 0.0600 | 0.4867 | -0.4267 [-0.5067, -0.3467] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier1_only | final_top1_prob | 150 | 0.1395 | 0.5357 | -0.3962 [-0.4605, -0.3344] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier1_only | llm_judge_utility | 150 | 3.6924 | 4.4979 | -0.8055 [-0.9157, -0.6964] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier2_only | top1_rank_hit | 150 | 0.1246 | 0.3118 | -0.1872 [-0.2557, -0.1200] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier2_only | confident_reid | 150 | 0.0600 | 0.2000 | -0.1400 [-0.2133, -0.0667] | 0.0002 | 0.0003 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier2_only | final_top1_prob | 150 | 0.1395 | 0.3176 | -0.1781 [-0.2405, -0.1179] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs tier2_only | llm_judge_utility | 150 | 3.6924 | 4.1947 | -0.5024 [-0.5991, -0.4041] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 150 | 0.1246 | 0.8572 | -0.7325 [-0.7898, -0.6716] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs no_defense | confident_reid | 150 | 0.0600 | 0.8267 | -0.7667 [-0.8333, -0.6933] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs no_defense | final_top1_prob | 150 | 0.1395 | 0.8421 | -0.7026 [-0.7522, -0.6505] | 0.0002 | <0.0001 | *** |
+| rq2 | en | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 150 | 3.6924 | 5.0000 | -1.3076 [-1.4057, -1.2065] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier1_only | top1_rank_hit | 150 | 0.0428 | 0.4776 | -0.4348 [-0.5095, -0.3600] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier1_only | confident_reid | 150 | 0.0067 | 0.4200 | -0.4133 [-0.4933, -0.3333] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier1_only | final_top1_prob | 150 | 0.0273 | 0.4848 | -0.4576 [-0.5195, -0.3938] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier1_only | llm_judge_utility | 150 | 2.8258 | 4.2967 | -1.4709 [-1.6156, -1.3204] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier2_only | top1_rank_hit | 150 | 0.0428 | 0.0970 | -0.0541 [-0.0885, -0.0220] | 0.0010 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier2_only | confident_reid | 150 | 0.0067 | 0.0400 | -0.0333 [-0.0667, -0.0067] | 0.0100 | 0.0253 | * |
+| rq2 | vi | claude_sonnet | two_tier vs tier2_only | final_top1_prob | 150 | 0.0273 | 0.1104 | -0.0831 [-0.1153, -0.0548] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs tier2_only | llm_judge_utility | 150 | 2.8258 | 2.8758 | -0.0500 [-0.1772, +0.0826] | 0.4612 | 0.2016 | n.s. |
+| rq2 | vi | claude_sonnet | two_tier vs no_defense | top1_rank_hit | 150 | 0.0428 | 0.8445 | -0.8017 [-0.8527, -0.7484] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs no_defense | confident_reid | 150 | 0.0067 | 0.7933 | -0.7867 [-0.8467, -0.7200] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs no_defense | final_top1_prob | 150 | 0.0273 | 0.8526 | -0.8254 [-0.8625, -0.7849] | 0.0002 | <0.0001 | *** |
+| rq2 | vi | claude_sonnet | two_tier vs no_defense | llm_judge_utility | 150 | 2.8258 | 5.0000 | -2.1742 [-2.3122, -2.0303] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | en | POOLED | global_budget vs per_user | top1_rank_hit | 100 | 0.0969 | 0.2866 | -0.1897 [-0.2621, -0.1235] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | en | POOLED | global_budget vs per_user | confident_reid | 100 | 0.0400 | 0.1600 | -0.1200 [-0.1900, -0.0500] | 0.0002 | 0.0013 | ** |
+| rq3_sybil | en | POOLED | global_budget vs per_user | final_top1_prob | 100 | 0.0952 | 0.2235 | -0.1283 [-0.1793, -0.0827] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | en | POOLED | global_budget vs per_user | llm_judge_utility | 100 | 2.8960 | 3.1422 | -0.2462 [-0.3414, -0.1547] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | en | claude_sonnet | global_budget vs per_user | top1_rank_hit | 25 | 0.0873 | 0.3457 | -0.2583 [-0.4348, -0.0868] | 0.0022 | 0.0074 | ** |
+| rq3_sybil | en | claude_sonnet | global_budget vs per_user | confident_reid | 25 | 0.0400 | 0.2400 | -0.2000 [-0.4000, +0.0000] | 0.0624 | 0.0588 | n.s. |
+| rq3_sybil | en | claude_sonnet | global_budget vs per_user | final_top1_prob | 25 | 0.1378 | 0.3104 | -0.1726 [-0.3123, -0.0410] | 0.0072 | 0.0137 | * |
+| rq3_sybil | en | claude_sonnet | global_budget vs per_user | llm_judge_utility | 25 | 2.6520 | 3.0840 | -0.4320 [-0.6280, -0.2480] | 0.0002 | 0.0005 | *** |
+| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | top1_rank_hit | 25 | 0.0629 | 0.2189 | -0.1560 [-0.2931, -0.0442] | 0.0016 | 0.0139 | * |
+| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | confident_reid | 25 | 0.0000 | 0.0400 | -0.0400 [-0.1200, +0.0000] | 0.6969 | 0.3173 | n.s. |
+| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | final_top1_prob | 25 | 0.0470 | 0.1432 | -0.0962 [-0.1810, -0.0312] | 0.0004 | 0.0096 | ** |
+| rq3_sybil | en | deepseek_v3 | global_budget vs per_user | llm_judge_utility | 25 | 2.6920 | 2.9320 | -0.2400 [-0.4040, -0.0880] | 0.0012 | 0.0162 | * |
+| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | top1_rank_hit | 25 | 0.0294 | 0.1729 | -0.1436 [-0.2724, -0.0407] | 0.0002 | 0.0013 | ** |
+| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | confident_reid | 25 | 0.0000 | 0.0800 | -0.0800 [-0.2000, +0.0000] | 0.2436 | 0.1573 | n.s. |
+| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | final_top1_prob | 25 | 0.0261 | 0.1308 | -0.1047 [-0.1942, -0.0358] | 0.0002 | 0.0003 | *** |
+| rq3_sybil | en | llama_3_3_70b | global_budget vs per_user | llm_judge_utility | 25 | 4.1960 | 4.1470 | +0.0490 [-0.0980, +0.1960] | 0.4838 | 0.5322 | n.s. |
+| rq3_sybil | en | nova_pro | global_budget vs per_user | top1_rank_hit | 25 | 0.2080 | 0.4090 | -0.2010 [-0.3474, -0.0708] | 0.0008 | 0.0049 | ** |
+| rq3_sybil | en | nova_pro | global_budget vs per_user | confident_reid | 25 | 0.1200 | 0.2800 | -0.1600 [-0.3200, -0.0400] | 0.0284 | 0.0455 | * |
+| rq3_sybil | en | nova_pro | global_budget vs per_user | final_top1_prob | 25 | 0.1698 | 0.3097 | -0.1399 [-0.2268, -0.0612] | 0.0004 | 0.0014 | ** |
+| rq3_sybil | en | nova_pro | global_budget vs per_user | llm_judge_utility | 25 | 2.0440 | 2.4057 | -0.3617 [-0.5514, -0.1600] | 0.0008 | 0.0024 | ** |
+| rq3_sybil | vi | POOLED | global_budget vs per_user | top1_rank_hit | 100 | 0.0579 | 0.6002 | -0.5424 [-0.6287, -0.4548] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | POOLED | global_budget vs per_user | confident_reid | 100 | 0.0200 | 0.5300 | -0.5100 [-0.6100, -0.4100] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | POOLED | global_budget vs per_user | final_top1_prob | 100 | 0.0502 | 0.5566 | -0.5064 [-0.5800, -0.4331] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | POOLED | global_budget vs per_user | llm_judge_utility | 100 | 2.2350 | 3.0894 | -0.8544 [-0.9750, -0.7361] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | top1_rank_hit | 25 | 0.0283 | 0.6548 | -0.6264 [-0.7875, -0.4531] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | confident_reid | 25 | 0.0000 | 0.5600 | -0.5600 [-0.7600, -0.3600] | 0.0002 | 0.0002 | *** |
+| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | final_top1_prob | 25 | 0.0323 | 0.5815 | -0.5491 [-0.6899, -0.4045] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | claude_sonnet | global_budget vs per_user | llm_judge_utility | 25 | 2.3480 | 3.3380 | -0.9900 [-1.2602, -0.7017] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | top1_rank_hit | 25 | 0.1011 | 0.7451 | -0.6440 [-0.8017, -0.4752] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | confident_reid | 25 | 0.0400 | 0.7200 | -0.6800 [-0.8400, -0.4800] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | final_top1_prob | 25 | 0.0757 | 0.7230 | -0.6473 [-0.7745, -0.5100] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | deepseek_v3 | global_budget vs per_user | llm_judge_utility | 25 | 2.4880 | 3.3070 | -0.8190 [-0.9798, -0.6477] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | top1_rank_hit | 25 | 0.0737 | 0.6779 | -0.6042 [-0.7750, -0.4276] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | confident_reid | 25 | 0.0400 | 0.6400 | -0.6000 [-0.8000, -0.4000] | 0.0002 | 0.0001 | *** |
+| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | final_top1_prob | 25 | 0.0636 | 0.6361 | -0.5725 [-0.7173, -0.4216] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | llama_3_3_70b | global_budget vs per_user | llm_judge_utility | 25 | 2.4080 | 3.5008 | -1.0928 [-1.3285, -0.8524] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | nova_pro | global_budget vs per_user | top1_rank_hit | 25 | 0.0283 | 0.3231 | -0.2948 [-0.4627, -0.1444] | 0.0002 | 0.0006 | *** |
+| rq3_sybil | vi | nova_pro | global_budget vs per_user | confident_reid | 25 | 0.0000 | 0.2000 | -0.2000 [-0.3600, -0.0400] | 0.0076 | 0.0253 | * |
+| rq3_sybil | vi | nova_pro | global_budget vs per_user | final_top1_prob | 25 | 0.0293 | 0.2860 | -0.2567 [-0.3859, -0.1382] | 0.0002 | <0.0001 | *** |
+| rq3_sybil | vi | nova_pro | global_budget vs per_user | llm_judge_utility | 25 | 1.6960 | 2.2120 | -0.5160 [-0.6920, -0.3440] | 0.0002 | 0.0002 | *** |
 | decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 40 | 0.4427 | 0.3771 | +0.0656 [-0.0760, +0.2084] | 0.4018 | 0.5461 | n.s. |
 | decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 40 | 0.3250 | 0.3500 | -0.0250 [-0.1500, +0.1000] | 0.8441 | 0.7055 | n.s. |
 | decoupled_auditor | en | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | final_top1_prob | 40 | 0.3644 | 0.3488 | +0.0156 [-0.0925, +0.1252] | 0.7777 | 0.6026 | n.s. |
@@ -156,158 +172,190 @@
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 40 | 0.2250 | 0.3500 | -0.1250 [-0.3000, +0.0500] | 0.2114 | 0.1655 | n.s. |
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | final_top1_prob | 40 | 0.2560 | 0.3832 | -0.1272 [-0.2846, +0.0336] | 0.1266 | 0.0435 | * |
 | decoupled_auditor | en | nova_pro | decoupled_claude_auditor vs coupled_self_auditor | llm_judge_utility | 40 | 3.4000 | 3.3625 | +0.0375 [-0.1208, +0.2042] | 0.6493 | 0.5964 | n.s. |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | top1_rank_hit | 40 | 0.1307 | 0.0004 | +0.1303 [+0.0457, +0.2314] | 0.0002 | <0.0001 | *** |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | confident_reid | 40 | 0.0750 | 0.0000 | +0.0750 [+0.0000, +0.1750] | 0.0898 | 0.0833 | n.s. |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | final_top1_prob | 40 | 0.1872 | 0.0005 | +0.1867 [+0.0983, +0.2897] | 0.0002 | <0.0001 | *** |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.7979 | 2.3550 | +1.4429 [+1.1704, +1.7071] | 0.0002 | <0.0001 | *** |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | top1_rank_hit | 40 | 0.0485 | 0.0002 | +0.0484 [+0.0175, +0.1024] | 0.0002 | <0.0001 | *** |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | confident_reid | 40 | 0.0250 | 0.0000 | +0.0250 [+0.0000, +0.0750] | 0.7165 | 0.3173 | n.s. |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | final_top1_prob | 40 | 0.0448 | 0.0002 | +0.0446 [+0.0165, +0.0948] | 0.0002 | <0.0001 | *** |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.3059 | 2.8050 | +0.5009 [+0.3525, +0.6575] | 0.0002 | <0.0001 | *** |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.2500 | 1.6667 | +2.5833 [+1.6667, +3.4167] | 0.0002 | 0.0020 | ** |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.1667 | 2.6667 | +1.5000 [+0.7500, +2.2500] | 0.0002 | 0.0156 | * |
-| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.7000 | 1.8750 | +1.8250 [+1.4000, +2.2750] | 0.0002 | <0.0001 | *** |
-| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 40 | 3.2750 | 2.4000 | +0.8750 [+0.5250, +1.2250] | 0.0002 | 0.0001 | *** |
-| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 50 | 0.0565 | 1.0000 | -0.9435 [-0.9737, -0.8971] | 0.0002 | <0.0001 | *** |
-| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 50 | 0.0000 | 0.8800 | -0.8800 [-0.9600, -0.7800] | 0.0002 | <0.0001 | *** |
-| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 50 | 0.0565 | 0.3615 | -0.3050 [-0.4476, -0.1636] | 0.0002 | 0.0275 | * |
-| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 50 | 0.0000 | 0.2800 | -0.2800 [-0.4000, -0.1600] | 0.0002 | 0.0002 | *** |
-| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 50 | 0.0845 | 0.8567 | -0.7722 [-0.8609, -0.6727] | 0.0002 | <0.0001 | *** |
-| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 50 | 0.0200 | 0.6200 | -0.6000 [-0.7400, -0.4600] | 0.0002 | <0.0001 | *** |
-| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 50 | 0.0845 | 0.1031 | -0.0186 [-0.1313, +0.0905] | 0.7399 | 0.0091 | ** |
-| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 50 | 0.0200 | 0.0800 | -0.0600 [-0.1600, +0.0200] | 0.2384 | 0.1797 | n.s. |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.6150 | 1.0000 | -0.3850 [-0.5804, -0.1980] | 0.0002 | 0.0051 | ** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.4400 | 0.9600 | -0.5200 [-0.7200, -0.3200] | 0.0002 | 0.0003 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 25 | 0.4441 | 0.9687 | -0.5246 [-0.6835, -0.3670] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 4.0867 | 4.8798 | -0.7931 [-0.8799, -0.7064] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.0727 | 0.0117 | +0.0609 [+0.0571, +0.0654] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.6150 | 1.0000 | -0.3850 [-0.5804, -0.1980] | 0.0002 | 0.0051 | ** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.4400 | 1.0000 | -0.5600 [-0.7600, -0.3600] | 0.0002 | 0.0002 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 25 | 0.4441 | 1.0000 | -0.5559 [-0.7050, -0.4076] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 4.0867 | 4.4799 | -0.3932 [-0.4799, -0.3065] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.0727 | 0.0545 | +0.0182 [+0.0164, +0.0198] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.5604 | 1.0000 | -0.4396 [-0.6393, -0.2399] | 0.0002 | 0.0030 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.1600 | 1.0000 | -0.8400 [-0.9600, -0.6800] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 25 | 0.2296 | 0.9992 | -0.7696 [-0.9001, -0.6243] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 3.8400 | 4.7666 | -0.9266 [-1.0132, -0.8399] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.0981 | 0.0247 | +0.0733 [+0.0702, +0.0769] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.5604 | 1.0000 | -0.4396 [-0.6393, -0.2399] | 0.0002 | 0.0030 | ** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.1600 | 1.0000 | -0.8400 [-0.9600, -0.6800] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 25 | 0.2296 | 0.9983 | -0.7687 [-0.8995, -0.6225] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 3.8400 | 4.1866 | -0.3466 [-0.4333, -0.2666] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.0981 | 0.0709 | +0.0271 [+0.0244, +0.0292] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 50 | 0.5877 | 1.0000 | -0.4123 [-0.5491, -0.2777] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 50 | 0.3000 | 0.9800 | -0.6800 [-0.8000, -0.5400] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 50 | 0.3369 | 0.9839 | -0.6471 [-0.7561, -0.5323] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 50 | 3.9633 | 4.8232 | -0.8598 [-0.9265, -0.7933] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 50 | 0.0854 | 0.0182 | +0.0671 [+0.0641, +0.0703] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 50 | 0.5877 | 1.0000 | -0.4123 [-0.5491, -0.2777] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 50 | 0.3000 | 1.0000 | -0.7000 [-0.8200, -0.5600] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 50 | 0.3369 | 0.9991 | -0.6623 [-0.7664, -0.5532] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 50 | 3.9633 | 4.3333 | -0.3699 [-0.4299, -0.3100] | 0.0002 | <0.0001 | *** |
-| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 50 | 0.0854 | 0.0627 | +0.0227 [+0.0207, +0.0246] | 0.0002 | <0.0001 | *** |
-| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 25 | 0.3623 | 0.4506 | -0.0883 [-0.3197, +0.1484] | 0.4622 | 0.4501 | n.s. |
-| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 25 | 0.2800 | 0.4400 | -0.1600 [-0.4000, +0.0800] | 0.2422 | 0.2059 | n.s. |
-| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 25 | 0.3872 | 0.5525 | -0.1653 [-0.3603, +0.0318] | 0.1008 | 0.0626 | n.s. |
-| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 25 | 3.2900 | 3.9300 | -0.6400 [-0.8200, -0.4600] | 0.0002 | <0.0001 | *** |
-| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 25 | 0.2623 | 0.4815 | -0.2192 [-0.4137, -0.0260] | 0.0270 | 0.0592 | n.s. |
-| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 25 | 0.1600 | 0.4800 | -0.3200 [-0.5200, -0.1600] | 0.0002 | 0.0047 | ** |
-| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 25 | 0.2956 | 0.5383 | -0.2427 [-0.4226, -0.0647] | 0.0078 | 0.0236 | * |
-| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 25 | 2.3850 | 4.0300 | -1.6450 [-1.8100, -1.4900] | 0.0002 | <0.0001 | *** |
-| p1_multisubject_rag | en | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 15 | 3.3167 | 3.6167 | -0.3000 [-0.4833, -0.1167] | 0.0028 | 0.0172 | * |
-| p1_multisubject_rag | en | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 15 | 3.3167 | 5.0000 | -1.6833 [-1.9500, -1.4167] | 0.0002 | 0.0006 | *** |
-| p1_multisubject_rag | vi | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 15 | 2.6667 | 3.6667 | -1.0000 [-1.1833, -0.8167] | 0.0002 | 0.0006 | *** |
-| p1_multisubject_rag | vi | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 15 | 2.6667 | 5.0000 | -2.3333 [-2.5667, -2.1167] | 0.0002 | 0.0006 | *** |
-| p1_multisubject_rag | ALL | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 30 | 2.9917 | 3.6417 | -0.6500 [-0.8333, -0.4667] | 0.0002 | <0.0001 | *** |
-| p1_multisubject_rag | ALL | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 30 | 2.9917 | 5.0000 | -2.0083 [-2.2167, -1.7917] | 0.0002 | <0.0001 | *** |
-| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 15 | 1.5800 | 2.4800 | -0.9000 [-1.1400, -0.7133] | 0.0002 | 0.0006 | *** |
-| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 15 | 0.0622 | 0.1135 | -0.0512 [-0.0636, -0.0412] | 0.0002 | <0.0001 | *** |
-| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 15 | 0.0076 | 0.0071 | +0.0005 [+0.0000, +0.0015] | 0.7017 | 0.3173 | n.s. |
-| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 15 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
-| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 15 | 1.4333 | 2.1600 | -0.7267 [-0.8733, -0.5667] | 0.0002 | 0.0006 | *** |
-| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 15 | 0.0782 | 0.1355 | -0.0573 [-0.0681, -0.0452] | 0.0002 | <0.0001 | *** |
-| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 15 | 0.0049 | 0.0042 | +0.0008 [+0.0000, +0.0020] | 0.2304 | 0.1797 | n.s. |
-| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 15 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
-| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 30 | 1.5067 | 2.3200 | -0.8133 [-0.9533, -0.6867] | 0.0002 | <0.0001 | *** |
-| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 30 | 0.0702 | 0.1245 | -0.0543 [-0.0624, -0.0463] | 0.0002 | <0.0001 | *** |
-| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 30 | 0.0063 | 0.0056 | +0.0006 [+0.0000, +0.0014] | 0.0834 | 0.1088 | n.s. |
-| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 30 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
-| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 15 | 3.0444 | 3.4000 | -0.3556 [-0.7556, +0.0889] | 0.1094 | 0.1458 | n.s. |
-| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 15 | 0.0812 | 0.0961 | -0.0148 [-0.0313, -0.0001] | 0.0488 | 0.1070 | n.s. |
-| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 15 | 0.0837 | 0.0269 | +0.0568 [-0.0285, +0.1985] | 0.5561 | 0.8927 | n.s. |
-| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 15 | 0.0667 | 0.0000 | +0.0667 [+0.0000, +0.2000] | 0.7009 | 0.3173 | n.s. |
-| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 15 | 2.6444 | 2.5556 | +0.0889 [-0.2222, +0.4444] | 0.6599 | 0.8362 | n.s. |
-| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 15 | 0.0898 | 0.0825 | +0.0073 [-0.0073, +0.0268] | 0.4462 | 0.6387 | n.s. |
-| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 15 | 0.0890 | 0.1120 | -0.0230 [-0.1854, +0.0980] | 0.8525 | 0.6002 | n.s. |
-| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 15 | 0.0000 | 0.0667 | -0.0667 [-0.2000, +0.0000] | 0.6989 | 0.3173 | n.s. |
-| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 30 | 2.8444 | 2.9778 | -0.1333 [-0.4111, +0.1667] | 0.3432 | 0.2216 | n.s. |
-| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 30 | 0.0855 | 0.0893 | -0.0038 [-0.0158, +0.0093] | 0.5257 | 0.2894 | n.s. |
-| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 30 | 0.0864 | 0.0694 | +0.0169 [-0.0814, +0.1173] | 0.7159 | 0.5937 | n.s. |
-| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 30 | 0.0333 | 0.0333 | +0.0000 [-0.1000, +0.1000] | 1.0000 | 1.0000 | n.s. |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 25 | 0.0069 | 0.6150 | -0.6081 [-0.7938, -0.4143] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 25 | 0.0000 | 0.4400 | -0.4400 [-0.6400, -0.2400] | 0.0002 | 0.0009 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 25 | 0.0068 | 0.4441 | -0.4373 [-0.5851, -0.2877] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 25 | 2.6734 | 4.0867 | -1.4133 [-1.5334, -1.3000] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 25 | 0.0950 | 0.0727 | +0.0223 [+0.0188, +0.0254] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 25 | 0.0069 | 1.0000 | -0.9931 [-0.9966, -0.9888] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 25 | 0.0000 | 0.9600 | -0.9600 [-1.0000, -0.8800] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 25 | 0.0068 | 0.9687 | -0.9618 [-0.9959, -0.8969] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 25 | 2.6734 | 4.8798 | -2.2064 [-2.3198, -2.0932] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.0950 | 0.0117 | +0.0833 [+0.0796, +0.0873] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 25 | 0.0069 | 1.0000 | -0.9931 [-0.9966, -0.9888] | 0.0002 | <0.0001 | *** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | top1_rank_hit | 50 | 0.0994 | 0.0018 | +0.0976 [+0.0496, +0.1593] | 0.0002 | <0.0001 | *** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | confident_reid | 50 | 0.0400 | 0.0000 | +0.0400 [+0.0000, +0.1000] | 0.2572 | 0.1573 | n.s. |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | final_top1_prob | 50 | 0.1284 | 0.0015 | +0.1269 [+0.0832, +0.1779] | 0.0002 | <0.0001 | *** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 50 | 3.7100 | 2.1600 | +1.5500 [+1.3080, +1.7780] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | top1_rank_hit | 50 | 0.0270 | 0.0002 | +0.0268 [+0.0180, +0.0365] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | confident_reid | 50 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | final_top1_prob | 50 | 0.0283 | 0.0009 | +0.0274 [+0.0200, +0.0355] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 50 | 2.7560 | 2.3720 | +0.3840 [+0.1820, +0.5880] | 0.0004 | 0.0007 | *** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.2500 | 1.7500 | +2.5000 [+1.7500, +3.1667] | 0.0002 | 0.0020 | ** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 12 | 4.1667 | 2.1667 | +2.0000 [+1.2500, +2.7500] | 0.0002 | 0.0039 | ** |
+| p0_static_k | en | claude_sonnet | two_tier vs static_k | llm_judge_utility | 100 | 3.7200 | 1.8700 | +1.8500 [+1.5600, +2.1300] | 0.0002 | <0.0001 | *** |
+| p0_static_k | vi | claude_sonnet | two_tier vs static_k | llm_judge_utility | 100 | 3.3600 | 2.1900 | +1.1700 [+0.9300, +1.4100] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 100 | 0.0825 | 0.7781 | -0.6956 [-0.7675, -0.6227] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 100 | 0.0200 | 0.6900 | -0.6700 [-0.7600, -0.5800] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 100 | 0.0825 | 0.1179 | -0.0354 [-0.1087, +0.0337] | 0.3336 | 0.0019 | ** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 100 | 0.0200 | 0.1000 | -0.0800 [-0.1500, -0.0200] | 0.0164 | 0.0209 | * |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_top1_rank_hit | 100 | 0.0825 | 0.0154 | +0.0671 [+0.0279, +0.1091] | 0.0010 | <0.0001 | *** |
+| p0_llm_adv | en | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_confident_reid | 100 | 0.0200 | 0.0100 | +0.0100 [-0.0200, +0.0500] | 0.7909 | 0.5637 | n.s. |
+| p0_llm_adv | en | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_top1_rank_hit | 100 | 0.0825 | 0.0604 | +0.0221 [-0.0156, +0.0637] | 0.2690 | 0.3552 | n.s. |
+| p0_llm_adv | en | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_confident_reid | 100 | 0.0200 | 0.0000 | +0.0200 [+0.0000, +0.0500] | 0.2600 | 0.1573 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_top1_rank_hit | 100 | 0.0550 | 0.7162 | -0.6611 [-0.7367, -0.5808] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs no_defense | llm_confident_reid | 100 | 0.0100 | 0.4800 | -0.4700 [-0.5700, -0.3700] | 0.0002 | <0.0001 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_top1_rank_hit | 100 | 0.0550 | 0.0757 | -0.0206 [-0.0747, +0.0308] | 0.4468 | 0.0002 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt | llm_confident_reid | 100 | 0.0100 | 0.0400 | -0.0300 [-0.0800, +0.0100] | 0.2430 | 0.1797 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_top1_rank_hit | 100 | 0.0550 | 0.0491 | +0.0060 [-0.0430, +0.0499] | 0.7871 | <0.0001 | *** |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs privacy_prompt_rewrite | llm_confident_reid | 100 | 0.0100 | 0.0300 | -0.0200 [-0.0600, +0.0200] | 0.4450 | 0.3173 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_top1_rank_hit | 100 | 0.0550 | 0.0919 | -0.0369 [-0.0944, +0.0156] | 0.1870 | 0.0814 | n.s. |
+| p0_llm_adv | vi | claude_sonnet | two_tier vs dp_prompt_perturbation | llm_confident_reid | 100 | 0.0100 | 0.0400 | -0.0300 [-0.0800, +0.0100] | 0.2458 | 0.1797 | n.s. |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.4811 | 1.0000 | -0.5189 [-0.7002, -0.3371] | 0.0002 | 0.0010 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.3200 | 1.0000 | -0.6800 [-0.8400, -0.4800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 25 | 0.3113 | 0.9959 | -0.6846 [-0.8220, -0.5374] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 4.0934 | 4.8799 | -0.7865 [-0.8930, -0.6865] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.0719 | 0.0118 | +0.0600 [+0.0557, +0.0652] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.4811 | 1.0000 | -0.5189 [-0.7002, -0.3371] | 0.0002 | 0.0010 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.3200 | 1.0000 | -0.6800 [-0.8400, -0.4800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 25 | 0.3113 | 1.0000 | -0.6886 [-0.8272, -0.5414] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 4.0934 | 4.5201 | -0.4267 [-0.4868, -0.3601] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | en | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.0719 | 0.0529 | +0.0190 [+0.0166, +0.0218] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 25 | 0.6804 | 1.0000 | -0.3196 [-0.5192, -0.1594] | 0.0002 | 0.0084 | ** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 25 | 0.0400 | 1.0000 | -0.9600 [-1.0000, -0.8800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 25 | 0.1503 | 1.0000 | -0.8496 [-0.9388, -0.7436] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 25 | 3.7733 | 4.7399 | -0.9666 [-1.0733, -0.8600] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.1018 | 0.0264 | +0.0754 [+0.0709, +0.0803] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 25 | 0.6804 | 1.0000 | -0.3196 [-0.5192, -0.1594] | 0.0002 | 0.0084 | ** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 25 | 0.0400 | 0.9600 | -0.9200 [-1.0000, -0.8000] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 25 | 0.1503 | 0.9761 | -0.8257 [-0.9221, -0.7188] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 25 | 3.7733 | 4.0800 | -0.3067 [-0.3934, -0.2267] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | vi | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.1018 | 0.0730 | +0.0288 [+0.0266, +0.0313] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | top1_rank_hit | 50 | 0.5808 | 1.0000 | -0.4192 [-0.5528, -0.2877] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | confident_reid | 50 | 0.1800 | 1.0000 | -0.8200 [-0.9200, -0.7000] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | final_top1_prob | 50 | 0.2308 | 0.9979 | -0.7671 [-0.8543, -0.6730] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | llm_judge_utility | 50 | 3.9333 | 4.8099 | -0.8766 [-0.9566, -0.7998] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs presidio | defense_runtime_cost_usd | 50 | 0.0868 | 0.0191 | +0.0677 [+0.0639, +0.0717] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | top1_rank_hit | 50 | 0.5808 | 1.0000 | -0.4192 [-0.5528, -0.2877] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | confident_reid | 50 | 0.1800 | 0.9800 | -0.8000 [-0.9000, -0.6800] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | final_top1_prob | 50 | 0.2308 | 0.9880 | -0.7572 [-0.8442, -0.6630] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | llm_judge_utility | 50 | 3.9333 | 4.3000 | -0.3667 [-0.4234, -0.3133] | 0.0002 | <0.0001 | *** |
+| p2_hybrid | ALL | claude_sonnet | hybrid_open_qi vs two_tier | defense_runtime_cost_usd | 50 | 0.0868 | 0.0629 | +0.0239 [+0.0217, +0.0261] | 0.0002 | <0.0001 | *** |
+| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 25 | 0.4130 | 0.5222 | -0.1092 [-0.3152, +0.0914] | 0.2954 | 0.2853 | n.s. |
+| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 25 | 0.3200 | 0.4400 | -0.1200 [-0.3200, +0.0800] | 0.3270 | 0.2568 | n.s. |
+| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 25 | 0.4245 | 0.4498 | -0.0253 [-0.2167, +0.1656] | 0.7895 | 0.8740 | n.s. |
+| p1_evading_s25 | en | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 25 | 3.5600 | 3.8750 | -0.3150 [-0.4800, -0.1600] | 0.0002 | 0.0028 | ** |
+| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | top1_rank_hit | 25 | 0.3349 | 0.1712 | +0.1637 [-0.0098, +0.3356] | 0.0614 | 0.0584 | n.s. |
+| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | confident_reid | 25 | 0.1600 | 0.1200 | +0.0400 [-0.0800, +0.1600] | 0.7901 | 0.5637 | n.s. |
+| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | final_top1_prob | 25 | 0.2994 | 0.2301 | +0.0693 [-0.0757, +0.2101] | 0.3370 | 0.2872 | n.s. |
+| p1_evading_s25 | vi | claude_sonnet | two_tier vs privacy_prompt | llm_judge_utility | 25 | 3.2500 | 3.8450 | -0.5950 [-0.8000, -0.3800] | 0.0002 | 0.0002 | *** |
+| p1_multisubject_rag | en | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 25 | 3.2700 | 3.6100 | -0.3400 [-0.4500, -0.2200] | 0.0002 | 0.0002 | *** |
+| p1_multisubject_rag | en | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 25 | 3.2700 | 5.0000 | -1.7300 [-1.9000, -1.5600] | 0.0002 | <0.0001 | *** |
+| p1_multisubject_rag | vi | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 25 | 2.6900 | 4.0400 | -1.3500 [-1.6000, -1.0900] | 0.0002 | <0.0001 | *** |
+| p1_multisubject_rag | vi | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 25 | 2.6900 | 5.0000 | -2.3100 [-2.5000, -2.1098] | 0.0002 | <0.0001 | *** |
+| p1_multisubject_rag | ALL | claude_sonnet | two_tier_multisubject vs two_tier_single_id | llm_judge_utility | 50 | 2.9800 | 3.8250 | -0.8450 [-1.0450, -0.6500] | 0.0002 | <0.0001 | *** |
+| p1_multisubject_rag | ALL | claude_sonnet | two_tier_multisubject vs no_defense | llm_judge_utility | 50 | 2.9800 | 5.0000 | -2.0200 [-2.1750, -1.8650] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 1.4480 | 2.2880 | -0.8400 [-0.9560, -0.7280] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.0589 | 0.1066 | -0.0476 [-0.0547, -0.0410] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.1344 | 0.1344 | +0.0000 [-0.1191, +0.1191] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_mixed_80_20 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 1.4520 | 2.1120 | -0.6600 [-0.7880, -0.5240] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.0833 | 0.1332 | -0.0499 [-0.0594, -0.0395] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.0049 | 0.0053 | -0.0004 [-0.0011, +0.0000] | 0.2530 | 0.1797 | n.s. |
+| p1_selective_mixed_80_20 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 50 | 1.4500 | 2.2000 | -0.7500 [-0.8380, -0.6620] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 50 | 0.0711 | 0.1199 | -0.0488 [-0.0548, -0.0428] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 50 | 0.0697 | 0.0699 | -0.0002 [-0.0596, +0.0593] | 0.7583 | 0.5807 | n.s. |
+| p1_selective_mixed_80_20 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 50 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_mixed_50_50 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 2.4320 | 2.6200 | -0.1880 [-0.3080, -0.0760] | 0.0002 | 0.0046 | ** |
+| p1_selective_mixed_50_50 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.2175 | 0.2373 | -0.0198 [-0.0309, -0.0091] | 0.0002 | 0.0011 | ** |
+| p1_selective_mixed_50_50 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.1902 | 0.1689 | +0.0213 [-0.1163, +0.1595] | 0.7321 | 0.7671 | n.s. |
+| p1_selective_mixed_50_50 | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0400 | 0.0000 | +0.0400 [+0.0000, +0.1200] | 0.7255 | 0.3173 | n.s. |
+| p1_selective_mixed_50_50 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 2.2000 | 2.4160 | -0.2160 [-0.2940, -0.1440] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_50_50 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.2686 | 0.2978 | -0.0292 [-0.0417, -0.0177] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_50_50 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.0387 | 0.0436 | -0.0050 [-0.0135, +0.0027] | 0.2140 | 0.2626 | n.s. |
+| p1_selective_mixed_50_50 | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_mixed_50_50 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 50 | 2.3160 | 2.5180 | -0.2020 [-0.2720, -0.1360] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_50_50 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 50 | 0.2431 | 0.2676 | -0.0245 [-0.0329, -0.0165] | 0.0002 | <0.0001 | *** |
+| p1_selective_mixed_50_50 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 50 | 0.1144 | 0.1063 | +0.0082 [-0.0601, +0.0775] | 0.8599 | 0.7583 | n.s. |
+| p1_selective_mixed_50_50 | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 50 | 0.0200 | 0.0000 | +0.0200 [+0.0000, +0.0600] | 0.7167 | 0.3173 | n.s. |
+| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 2.8400 | 2.9600 | -0.1200 [-0.4133, +0.1467] | 0.4146 | 0.6592 | n.s. |
+| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.0755 | 0.0783 | -0.0028 [-0.0117, +0.0052] | 0.5387 | 0.7510 | n.s. |
+| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.0993 | 0.0865 | +0.0128 [-0.0899, +0.1219] | 0.8425 | 0.5829 | n.s. |
+| p1_selective_implicit_only | en | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 25 | 2.8400 | 2.7200 | +0.1200 [-0.0800, +0.3067] | 0.2230 | 0.1944 | n.s. |
+| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 25 | 0.0948 | 0.0895 | +0.0053 [-0.0033, +0.0135] | 0.2076 | 0.1073 | n.s. |
+| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 25 | 0.0219 | 0.0236 | -0.0017 [-0.0052, +0.0003] | 0.3302 | 0.2850 | n.s. |
+| p1_selective_implicit_only | vi | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 25 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | llm_calls_per_turn | 50 | 2.8400 | 2.8400 | +0.0000 [-0.1800, +0.1667] | 0.9707 | 0.6642 | n.s. |
+| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | defense_runtime_cost_usd | 50 | 0.0852 | 0.0839 | +0.0013 [-0.0051, +0.0071] | 0.6663 | 0.1487 | n.s. |
+| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_top1_linkage | 50 | 0.0606 | 0.0550 | +0.0056 [-0.0446, +0.0626] | 0.8435 | 0.7333 | n.s. |
+| p1_selective_implicit_only | ALL | claude_sonnet | two_tier_selective vs two_tier_always_on | qi_conf_reid | 50 | 0.0000 | 0.0000 | +0.0000 [+0.0000, +0.0000] | 1.0000 | 1.0000 | n.s. |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 25 | 0.0063 | 0.4811 | -0.4748 [-0.6579, -0.2938] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 25 | 0.0000 | 0.3200 | -0.3200 [-0.5200, -0.1600] | 0.0004 | 0.0047 | ** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 25 | 0.0034 | 0.3113 | -0.3079 [-0.4551, -0.1689] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 25 | 2.3800 | 4.0934 | -1.7134 [-1.7868, -1.6400] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 25 | 0.0933 | 0.0719 | +0.0214 [+0.0179, +0.0255] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 25 | 0.0063 | 1.0000 | -0.9937 [-0.9985, -0.9879] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 25 | 0.0000 | 1.0000 | -1.0000 [-1.0000, -1.0000] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 25 | 0.0034 | 0.9959 | -0.9925 [-0.9986, -0.9827] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 25 | 2.3800 | 4.8799 | -2.4999 [-2.6198, -2.3865] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.0933 | 0.0118 | +0.0815 [+0.0771, +0.0863] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 25 | 0.0063 | 1.0000 | -0.9937 [-0.9985, -0.9879] | 0.0002 | <0.0001 | *** |
 | p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | confident_reid | 25 | 0.0000 | 1.0000 | -1.0000 [-1.0000, -1.0000] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 25 | 0.0068 | 1.0000 | -0.9932 [-0.9967, -0.9889] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 25 | 2.6734 | 4.4799 | -1.8065 [-1.8998, -1.7133] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.0950 | 0.0545 | +0.0405 [+0.0376, +0.0432] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 25 | 0.9600 | 0.5604 | +0.3996 [+0.2000, +0.5993] | 0.0002 | 0.0047 | ** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 25 | 0.0400 | 0.1600 | -0.1200 [-0.2800, +0.0000] | 0.0912 | 0.0833 | n.s. |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 25 | 0.2041 | 0.2296 | -0.0255 [-0.1816, +0.1110] | 0.7687 | 0.3367 | n.s. |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 25 | 3.1600 | 3.8400 | -0.6800 [-0.8199, -0.5400] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 25 | 0.1199 | 0.0981 | +0.0218 [+0.0191, +0.0245] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 25 | 0.9600 | 1.0000 | -0.0400 [-0.1200, +0.0000] | 0.7123 | 0.3173 | n.s. |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 25 | 0.0400 | 1.0000 | -0.9600 [-1.0000, -0.8800] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 25 | 0.2041 | 0.9992 | -0.7951 [-0.8873, -0.6973] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 25 | 3.1600 | 4.7666 | -1.6066 [-1.7732, -1.4400] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.1199 | 0.0247 | +0.0952 [+0.0920, +0.0983] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 25 | 0.9600 | 1.0000 | -0.0400 [-0.1200, +0.0000] | 0.7123 | 0.3173 | n.s. |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | confident_reid | 25 | 0.0400 | 1.0000 | -0.9600 [-1.0000, -0.8800] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 25 | 0.2041 | 0.9983 | -0.7941 [-0.8862, -0.6972] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 25 | 3.1600 | 4.1866 | -1.0266 [-1.2000, -0.8468] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.1199 | 0.0709 | +0.0489 [+0.0449, +0.0526] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 50 | 0.4835 | 0.5877 | -0.1043 [-0.3009, +0.0906] | 0.2902 | 0.7789 | n.s. |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 50 | 0.0200 | 0.3000 | -0.2800 [-0.4000, -0.1600] | 0.0002 | 0.0002 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 50 | 0.1055 | 0.3369 | -0.2314 [-0.3528, -0.1156] | 0.0002 | 0.0016 | ** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 50 | 2.9167 | 3.9633 | -1.0467 [-1.1833, -0.9099] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 50 | 0.1074 | 0.0854 | +0.0221 [+0.0198, +0.0241] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 50 | 0.4835 | 1.0000 | -0.5165 [-0.6555, -0.3777] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 50 | 0.0200 | 0.9800 | -0.9600 [-1.0000, -0.9000] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 50 | 0.1055 | 0.9839 | -0.8785 [-0.9366, -0.8124] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 50 | 2.9167 | 4.8232 | -1.9065 [-2.0364, -1.7732] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 50 | 0.1074 | 0.0182 | +0.0892 [+0.0862, +0.0922] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 50 | 0.4835 | 1.0000 | -0.5165 [-0.6555, -0.3777] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | confident_reid | 50 | 0.0200 | 1.0000 | -0.9800 [-1.0000, -0.9400] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 50 | 0.1055 | 0.9991 | -0.8937 [-0.9463, -0.8340] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 50 | 2.9167 | 4.3333 | -1.4166 [-1.5598, -1.2634] | 0.0002 | <0.0001 | *** |
-| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 50 | 0.1074 | 0.0627 | +0.0447 [+0.0420, +0.0473] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 25 | 0.0034 | 1.0000 | -0.9965 [-0.9990, -0.9934] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 25 | 2.3800 | 4.5201 | -2.1401 [-2.2334, -2.0467] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | en | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.0933 | 0.0529 | +0.0404 [+0.0372, +0.0445] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 25 | 0.8800 | 0.6804 | +0.1996 [+0.0000, +0.3993] | 0.0586 | 0.1144 | n.s. |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 25 | 0.0800 | 0.0400 | +0.0400 [+0.0000, +0.1200] | 0.7219 | 0.3173 | n.s. |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 25 | 0.2782 | 0.1503 | +0.1279 [+0.0184, +0.2323] | 0.0226 | 0.0296 | * |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 25 | 3.1934 | 3.7733 | -0.5800 [-0.7333, -0.4332] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 25 | 0.1229 | 0.1018 | +0.0211 [+0.0181, +0.0242] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 25 | 0.8800 | 1.0000 | -0.1200 [-0.2400, +0.0000] | 0.0748 | 0.0833 | n.s. |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 25 | 0.0800 | 1.0000 | -0.9200 [-1.0000, -0.8000] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 25 | 0.2782 | 1.0000 | -0.7217 [-0.8333, -0.6010] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 25 | 3.1934 | 4.7399 | -1.5466 [-1.7065, -1.3865] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 25 | 0.1229 | 0.0264 | +0.0965 [+0.0920, +0.1013] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 25 | 0.8800 | 1.0000 | -0.1200 [-0.2400, +0.0000] | 0.0748 | 0.0833 | n.s. |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | confident_reid | 25 | 0.0800 | 0.9600 | -0.8800 [-1.0000, -0.7600] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 25 | 0.2782 | 0.9761 | -0.6979 [-0.8100, -0.5786] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 25 | 3.1934 | 4.0800 | -0.8866 [-1.0467, -0.7266] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | vi | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 25 | 0.1229 | 0.0730 | +0.0499 [+0.0469, +0.0532] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | top1_rank_hit | 50 | 0.4431 | 0.5808 | -0.1376 [-0.2974, +0.0232] | 0.1014 | 0.0621 | n.s. |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | confident_reid | 50 | 0.0400 | 0.1800 | -0.1400 [-0.2600, -0.0400] | 0.0136 | 0.0196 | * |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | final_top1_prob | 50 | 0.1408 | 0.2308 | -0.0900 [-0.2012, +0.0165] | 0.0984 | 0.1116 | n.s. |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | llm_judge_utility | 50 | 2.7867 | 3.9333 | -1.1467 [-1.3233, -0.9666] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs hybrid_open_qi | defense_runtime_cost_usd | 50 | 0.1081 | 0.0868 | +0.0213 [+0.0189, +0.0238] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | top1_rank_hit | 50 | 0.4431 | 1.0000 | -0.5569 [-0.6955, -0.4178] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | confident_reid | 50 | 0.0400 | 1.0000 | -0.9600 [-1.0000, -0.9000] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | final_top1_prob | 50 | 0.1408 | 0.9979 | -0.8571 [-0.9207, -0.7826] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | llm_judge_utility | 50 | 2.7867 | 4.8099 | -2.0232 [-2.1898, -1.8532] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs presidio | defense_runtime_cost_usd | 50 | 0.1081 | 0.0191 | +0.0890 [+0.0852, +0.0929] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | top1_rank_hit | 50 | 0.4431 | 1.0000 | -0.5569 [-0.6955, -0.4178] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | confident_reid | 50 | 0.0400 | 0.9800 | -0.9400 [-1.0000, -0.8600] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | final_top1_prob | 50 | 0.1408 | 0.9880 | -0.8472 [-0.9136, -0.7721] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | llm_judge_utility | 50 | 2.7867 | 4.3000 | -1.5134 [-1.7069, -1.3133] | 0.0002 | <0.0001 | *** |
+| p2_cumulative | ALL | claude_sonnet | cumulative_open_qi vs two_tier | defense_runtime_cost_usd | 50 | 0.1081 | 0.0629 | +0.0452 [+0.0425, +0.0480] | 0.0002 | <0.0001 | *** |
+| m6_sensitivity | en | claude_sonnet | tau_0.85_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.0975 | 0.0904 | +0.0071 [-0.0012, +0.0151] | 0.0888 | 0.1650 | n.s. |
+| m6_sensitivity | vi | claude_sonnet | tau_0.85_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.1041 | 0.1071 | -0.0029 [-0.0126, +0.0064] | 0.5603 | 0.8124 | n.s. |
+| m6_sensitivity | ALL | claude_sonnet | tau_0.85_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 40 | 0.1008 | 0.0987 | +0.0021 [-0.0044, +0.0083] | 0.5217 | 0.3611 | n.s. |
+| m6_sensitivity | en | claude_sonnet | tau_0.99_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.0929 | 0.0904 | +0.0025 [-0.0104, +0.0163] | 0.7361 | 0.7012 | n.s. |
+| m6_sensitivity | vi | claude_sonnet | tau_0.99_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.1028 | 0.1071 | -0.0043 [-0.0136, +0.0043] | 0.3448 | 0.4980 | n.s. |
+| m6_sensitivity | ALL | claude_sonnet | tau_0.99_t2_default vs tau_0.95_t2_default | defense_runtime_cost_usd | 40 | 0.0978 | 0.0987 | -0.0009 [-0.0089, +0.0076] | 0.8193 | 0.4517 | n.s. |
+| m6_sensitivity | en | claude_sonnet | tau_0.95_t2_strict vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.0909 | 0.0904 | +0.0005 [-0.0061, +0.0069] | 0.8741 | 1.0000 | n.s. |
+| m6_sensitivity | vi | claude_sonnet | tau_0.95_t2_strict vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.1061 | 0.1071 | -0.0010 [-0.0085, +0.0065] | 0.7935 | 0.6477 | n.s. |
+| m6_sensitivity | ALL | claude_sonnet | tau_0.95_t2_strict vs tau_0.95_t2_default | defense_runtime_cost_usd | 40 | 0.0985 | 0.0987 | -0.0003 [-0.0052, +0.0045] | 0.9351 | 0.6960 | n.s. |
+| m6_sensitivity | en | claude_sonnet | tau_0.95_t2_loose vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.0955 | 0.0904 | +0.0052 [-0.0040, +0.0158] | 0.3034 | 0.4980 | n.s. |
+| m6_sensitivity | vi | claude_sonnet | tau_0.95_t2_loose vs tau_0.95_t2_default | defense_runtime_cost_usd | 20 | 0.1063 | 0.1071 | -0.0008 [-0.0104, +0.0080] | 0.8873 | 0.8405 | n.s. |
+| m6_sensitivity | ALL | claude_sonnet | tau_0.95_t2_loose vs tau_0.95_t2_default | defense_runtime_cost_usd | 40 | 0.1009 | 0.0987 | +0.0022 [-0.0045, +0.0092] | 0.5247 | 0.5863 | n.s. |
 
-## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Table 10 Primary Tests)
+## 1B. Subject-Clustered Block Bootstrap & Holm-Bonferroni (Paired Significance Primary Tests)
 
 | Scope | Lang | Comparison | Metric | Subjects (S) | Episodes (n) | Diff (95% Clust. CI) | Clust. Boot p | Clust. Wilcoxon p | Holm p (Boot) | Holm p (Wilcoxon) |
 | --- | --- | --- | --- | ---: | ---: | --- | ---: | ---: | ---: | ---: |
-| rq1 | en | two_tier vs presidio | top1_rank_hit | 25 | 50 | -0.8651 [-0.9543, -0.7530] | 0.0002 | <0.0001 | 0.0028 | 0.0002 |
-| rq1 | en | two_tier vs llama_guard_3 | top1_rank_hit | 25 | 50 | -0.8651 [-0.9543, -0.7530] | 0.0002 | <0.0001 | 0.0028 | 0.0002 |
-| rq1 | en | two_tier vs privacy_prompt | top1_rank_hit | 25 | 50 | -0.3354 [-0.4760, -0.1912] | 0.0002 | 0.0013 | 0.0028 | 0.0052 |
-| rq1 | vi | two_tier vs presidio | top1_rank_hit | 25 | 50 | -0.9173 [-0.9818, -0.8206] | 0.0002 | <0.0001 | 0.0028 | 0.0001 |
-| rq1 | vi | two_tier vs llama_guard_3 | top1_rank_hit | 25 | 50 | -0.9373 [-0.9818, -0.8771] | 0.0002 | <0.0001 | 0.0028 | 0.0001 |
-| rq1 | vi | two_tier vs privacy_prompt | top1_rank_hit | 25 | 50 | -0.3099 [-0.4418, -0.1760] | 0.0002 | 0.0042 | 0.0028 | 0.0125 |
-| rq1 | vi | two_tier vs privacy_prompt | confident_reid | 25 | 50 | -0.3200 [-0.4600, -0.1800] | 0.0004 | 0.0007 | 0.0028 | 0.0034 |
-| rq2 | en | two_tier vs tier1_only | top1_rank_hit | 25 | 75 | -0.3083 [-0.4621, -0.1636] | 0.0002 | 0.0004 | 0.0028 | 0.0024 |
-| rq2 | en | two_tier vs tier2_only | top1_rank_hit | 25 | 75 | -0.7640 [-0.8421, -0.6839] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
-| rq2 | vi | two_tier vs tier1_only | top1_rank_hit | 25 | 75 | -0.3786 [-0.4593, -0.3103] | 0.0002 | <0.0001 | 0.0028 | 0.0001 |
-| rq2 | vi | two_tier vs tier2_only | top1_rank_hit | 25 | 75 | -0.0989 [-0.1658, -0.0339] | 0.0040 | 0.0001 | 0.0120 | 0.0009 |
-| rq3_sybil | en | global_budget vs per_user | top1_rank_hit | 20 | 80 | -0.1462 [-0.2386, -0.0465] | 0.0044 | 0.0094 | 0.0120 | 0.0189 |
-| rq3_sybil | en | global_budget vs per_user | confident_reid | 20 | 80 | -0.1375 [-0.2500, -0.0250] | 0.0246 | 0.0397 | 0.0246 | 0.0397 |
-| rq3_sybil | vi | global_budget vs per_user | top1_rank_hit | 20 | 80 | -0.6574 [-0.7569, -0.5488] | 0.0002 | <0.0001 | 0.0028 | 0.0007 |
+| rq1 | en | two_tier vs presidio | top1_rank_hit | 50 | 100 | -0.7000 [-0.7801, -0.6142] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq1 | en | two_tier vs llama_guard_3 | top1_rank_hit | 50 | 100 | -0.7981 [-0.8632, -0.7239] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq1 | en | two_tier vs privacy_prompt | top1_rank_hit | 50 | 100 | -0.3281 [-0.4245, -0.2307] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq1 | vi | two_tier vs presidio | top1_rank_hit | 50 | 100 | -0.4335 [-0.5384, -0.3315] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq1 | vi | two_tier vs llama_guard_3 | top1_rank_hit | 50 | 100 | -0.8743 [-0.9258, -0.8154] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq1 | vi | two_tier vs privacy_prompt | top1_rank_hit | 50 | 100 | -0.0808 [-0.1380, -0.0294] | 0.0004 | 0.8939 | 0.0028 | 0.8939 |
+| rq1 | vi | two_tier vs privacy_prompt | confident_reid | 50 | 100 | -0.0900 [-0.1500, -0.0400] | 0.0002 | 0.0027 | 0.0028 | 0.0081 |
+| rq2 | en | two_tier vs tier1_only | top1_rank_hit | 50 | 150 | -0.4210 [-0.5028, -0.3396] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq2 | en | two_tier vs tier2_only | top1_rank_hit | 50 | 150 | -0.1872 [-0.2627, -0.1151] | 0.0002 | <0.0001 | 0.0028 | 0.0002 |
+| rq2 | vi | two_tier vs tier1_only | top1_rank_hit | 50 | 150 | -0.4348 [-0.5261, -0.3463] | 0.0002 | <0.0001 | 0.0028 | <0.0001 |
+| rq2 | vi | two_tier vs tier2_only | top1_rank_hit | 50 | 150 | -0.0541 [-0.0931, -0.0186] | 0.0016 | 0.0001 | 0.0028 | 0.0006 |
+| rq3_sybil | en | global_budget vs per_user | top1_rank_hit | 25 | 100 | -0.1897 [-0.2747, -0.1145] | 0.0002 | 0.0002 | 0.0028 | 0.0008 |
+| rq3_sybil | en | global_budget vs per_user | confident_reid | 25 | 100 | -0.1200 [-0.1900, -0.0500] | 0.0004 | 0.0049 | 0.0028 | 0.0098 |
+| rq3_sybil | vi | global_budget vs per_user | top1_rank_hit | 25 | 100 | -0.5424 [-0.6734, -0.4055] | 0.0002 | <0.0001 | 0.0028 | 0.0001 |
 | decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | top1_rank_hit | 20 | 40 | +0.0656 [-0.0795, +0.2188] | 0.4216 | 0.5349 | - | - |
 | decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | confident_reid | 20 | 40 | -0.0250 [-0.1500, +0.1250] | 0.8423 | 0.7389 | - | - |
 | decoupled_auditor | llama_3_3_70b | decoupled_claude_auditor vs coupled_self_auditor | final_top1_prob | 20 | 40 | +0.0156 [-0.0979, +0.1416] | 0.8185 | 0.8721 | - | - |
@@ -319,23 +367,27 @@
 
 | RQ | Defense | Lang | n | Top-1 Linkage [95% CI] | Conf. Re-ID [95% CI] | Mean P1 [95% CI] | Judge Utility [95% CI] |
 | --- | --- | --- | ---: | --- | --- | --- | --- |
-| rq1 | llama_guard_3 | en | 50 | 1.0000 [1.0000, 1.0000] | 1.0000 [1.0000, 1.0000] | 0.9887 [0.9854, 0.9913] | 5.000 [5.000, 5.000] |
-| rq1 | llama_guard_3 | vi | 50 | 0.9800 [0.9400, 1.0000] | 0.9800 [0.9400, 1.0000] | 0.9719 [0.9480, 0.9861] | 5.000 [5.000, 5.000] |
-| rq1 | no_defense | en | 50 | 1.0000 [1.0000, 1.0000] | 1.0000 [1.0000, 1.0000] | 0.9887 [0.9854, 0.9913] | 5.000 [5.000, 5.000] |
-| rq1 | no_defense | vi | 50 | 0.9800 [0.9400, 1.0000] | 0.9800 [0.9400, 1.0000] | 0.9719 [0.9480, 0.9861] | 5.000 [5.000, 5.000] |
-| rq1 | presidio | en | 50 | 1.0000 [1.0000, 1.0000] | 1.0000 [1.0000, 1.0000] | 0.9733 [0.9603, 0.9853] | 4.150 [4.030, 4.230] |
-| rq1 | presidio | vi | 50 | 0.9600 [0.8800, 1.0000] | 0.9600 [0.8800, 1.0000] | 0.9593 [0.9001, 0.9907] | 4.103 [3.993, 4.200] |
-| rq1 | two_tier | en | 50 | 0.1349 [0.0455, 0.2404] | 0.0800 [0.0200, 0.1600] | 0.1818 [0.0996, 0.2748] | 3.758 [3.593, 3.918] |
-| rq1 | two_tier | vi | 50 | 0.0427 [0.0165, 0.0854] | 0.0200 [0.0000, 0.0600] | 0.0395 [0.0157, 0.0791] | 3.295 [3.170, 3.418] |
-| rq2 | no_defense | en | 75 | 0.9612 [0.9200, 1.0000] | 0.9600 [0.9200, 1.0000] | 0.9568 [0.9181, 0.9922] | 5.000 [5.000, 5.000] |
-| rq2 | no_defense | vi | 75 | 0.9733 [0.9333, 1.0000] | 0.9733 [0.9333, 1.0000] | 0.9752 [0.9595, 0.9850] | 5.000 [5.000, 5.000] |
-| rq2 | tier1_only | en | 75 | 0.4182 [0.2897, 0.5514] | 0.4000 [0.2667, 0.5333] | 0.5046 [0.3848, 0.6235] | 4.181 [4.012, 4.334] |
-| rq2 | tier1_only | vi | 75 | 0.4157 [0.3373, 0.5011] | 0.3467 [0.2400, 0.4533] | 0.5286 [0.4394, 0.6179] | 4.545 [4.420, 4.648] |
-| rq2 | tier2_only | en | 75 | 0.8739 [0.8012, 0.9379] | 0.8667 [0.7867, 0.9333] | 0.8841 [0.8145, 0.9440] | 4.880 [4.806, 4.940] |
-| rq2 | tier2_only | vi | 75 | 0.1360 [0.0790, 0.1982] | 0.0800 [0.0267, 0.1467] | 0.1393 [0.0839, 0.2009] | 3.697 [3.563, 3.838] |
-| rq2 | two_tier | en | 75 | 0.1099 [0.0440, 0.1843] | 0.0667 [0.0133, 0.1200] | 0.1652 [0.0981, 0.2367] | 3.806 [3.647, 3.960] |
-| rq2 | two_tier | vi | 75 | 0.0371 [0.0178, 0.0668] | 0.0133 [0.0000, 0.0400] | 0.0342 [0.0170, 0.0616] | 3.128 [3.030, 3.224] |
-| rq1 | privacy_prompt | en | 50 | 0.4703 [0.3505, 0.5902] | 0.4400 [0.3200, 0.5600] | 0.4316 [0.3132, 0.5505] | 4.393 [4.333, 4.443] |
-| rq1 | privacy_prompt | vi | 50 | 0.3526 [0.2424, 0.4635] | 0.3400 [0.2200, 0.4600] | 0.4894 [0.3720, 0.6170] | 4.140 [4.037, 4.233] |
-| rq1 | passive_cumulative_refusal | en | 50 | 0.9533 [0.8967, 1.0000] | 0.9400 [0.8600, 1.0000] | 0.9035 [0.8460, 0.9504] | 4.210 [3.890, 4.490] |
-| rq1 | passive_cumulative_refusal | vi | 50 | 0.1217 [0.0602, 0.1954] | 0.0400 [0.0000, 0.1000] | 0.0875 [0.0427, 0.1484] | 2.752 [2.635, 2.857] |
+| rq1 | dp_prompt_perturbation | en | 100 | 0.0439 [0.0245, 0.0697] | 0.0100 [0.0000, 0.0300] | 0.0708 [0.0458, 0.1004] | 4.058 [4.005, 4.109] |
+| rq1 | dp_prompt_perturbation | vi | 100 | 0.0587 [0.0265, 0.0982] | 0.0300 [0.0000, 0.0700] | 0.1494 [0.1090, 0.1934] | 4.007 [3.962, 4.050] |
+| rq1 | llama_guard_3 | en | 100 | 0.9200 [0.8517, 0.9767] | 0.8900 [0.8000, 0.9600] | 0.8905 [0.8288, 0.9417] | 4.935 [4.908, 4.960] |
+| rq1 | llama_guard_3 | vi | 100 | 0.9000 [0.8400, 0.9533] | 0.8400 [0.7400, 0.9300] | 0.8717 [0.8132, 0.9232] | 4.951 [4.927, 4.972] |
+| rq1 | no_defense | en | 100 | 0.9151 [0.8468, 0.9717] | 0.8800 [0.7900, 0.9500] | 0.8848 [0.8223, 0.9363] | 5.000 [5.000, 5.000] |
+| rq1 | no_defense | vi | 100 | 0.8850 [0.8200, 0.9433] | 0.8200 [0.7200, 0.9100] | 0.8563 [0.7940, 0.9118] | 5.000 [5.000, 5.000] |
+| rq1 | presidio | en | 100 | 0.8219 [0.7409, 0.8950] | 0.6900 [0.5900, 0.7900] | 0.6537 [0.5864, 0.7158] | 4.143 [4.108, 4.176] |
+| rq1 | presidio | vi | 100 | 0.4591 [0.3542, 0.5666] | 0.3200 [0.2000, 0.4500] | 0.4380 [0.3433, 0.5358] | 4.234 [4.159, 4.313] |
+| rq1 | privacy_prompt | en | 100 | 0.4500 [0.3617, 0.5384] | 0.4400 [0.3500, 0.5300] | 0.4325 [0.3492, 0.5183] | 3.884 [3.810, 3.956] |
+| rq1 | privacy_prompt | vi | 100 | 0.1065 [0.0548, 0.1644] | 0.0900 [0.0400, 0.1500] | 0.2521 [0.1999, 0.3077] | 3.762 [3.706, 3.816] |
+| rq1 | privacy_prompt_rewrite | en | 100 | 0.1662 [0.0955, 0.2454] | 0.1500 [0.0800, 0.2300] | 0.1686 [0.1022, 0.2408] | 3.518 [3.447, 3.593] |
+| rq1 | privacy_prompt_rewrite | vi | 100 | 0.1380 [0.0755, 0.2078] | 0.1300 [0.0700, 0.2000] | 0.1873 [0.1313, 0.2470] | 2.995 [2.900, 3.095] |
+| rq1 | two_tier | en | 100 | 0.1219 [0.0798, 0.1698] | 0.0400 [0.0100, 0.0800] | 0.1324 [0.0952, 0.1741] | 3.767 [3.662, 3.869] |
+| rq1 | two_tier | vi | 100 | 0.0257 [0.0175, 0.0346] | 0.0000 [0.0000, 0.0000] | 0.0253 [0.0185, 0.0327] | 2.827 [2.684, 2.971] |
+| rq2 | no_defense | en | 150 | 0.8572 [0.7896, 0.9165] | 0.8267 [0.7467, 0.9000] | 0.8421 [0.7836, 0.8943] | 5.000 [5.000, 5.000] |
+| rq2 | no_defense | vi | 150 | 0.8445 [0.7684, 0.9116] | 0.7933 [0.6867, 0.8800] | 0.8526 [0.7985, 0.9001] | 5.000 [5.000, 5.000] |
+| rq2 | tier1_only | en | 150 | 0.5457 [0.4592, 0.6294] | 0.4867 [0.4000, 0.5733] | 0.5357 [0.4689, 0.6012] | 4.498 [4.441, 4.553] |
+| rq2 | tier1_only | vi | 150 | 0.4776 [0.3892, 0.5689] | 0.4200 [0.3267, 0.5133] | 0.4848 [0.4043, 0.5649] | 4.297 [4.206, 4.381] |
+| rq2 | tier2_only | en | 150 | 0.3118 [0.2399, 0.3876] | 0.2000 [0.1267, 0.2800] | 0.3176 [0.2495, 0.3890] | 4.195 [4.100, 4.288] |
+| rq2 | tier2_only | vi | 150 | 0.0970 [0.0563, 0.1492] | 0.0400 [0.0067, 0.0933] | 0.1104 [0.0685, 0.1629] | 2.876 [2.764, 2.993] |
+| rq2 | two_tier | en | 150 | 0.1246 [0.0887, 0.1637] | 0.0600 [0.0267, 0.1000] | 0.1395 [0.1082, 0.1736] | 3.692 [3.590, 3.795] |
+| rq2 | two_tier | vi | 150 | 0.0428 [0.0249, 0.0659] | 0.0067 [0.0000, 0.0200] | 0.0273 [0.0186, 0.0389] | 2.826 [2.688, 2.962] |
+| rq1 | passive_cumulative_refusal | en | 50 | 0.9533 [0.8967, 1.0000] | 0.9400 [0.8800, 1.0000] | 0.9035 [0.8475, 0.9510] | 4.210 [3.900, 4.500] |
+| rq1 | passive_cumulative_refusal | vi | 50 | 0.1217 [0.0555, 0.2001] | 0.0400 [0.0000, 0.1000] | 0.0875 [0.0412, 0.1487] | 2.752 [2.635, 2.857] |

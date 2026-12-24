@@ -582,12 +582,13 @@ def run_tier2_fallback_simulation(
 def run_empirical_fallback_audit(
     subjects_by_lang: dict[str, list[SynthPAISubject]],
     pops_by_lang: dict[str, JointMicrodataTable],
+    datasets: Sequence[str] = ("acl_v2_rq1", "acl_v2_rq2", "acl_v2_rq3_global"),
 ) -> pd.DataFrame:
     """Audit real observed fallback correlation with subject rarity across RQ1, RQ2, RQ3."""
     sub_map = {lg: {s.subject_id: s for s in subs} for lg, subs in subjects_by_lang.items()}
     rows: list[dict[str, Any]] = []
 
-    for ds in ("acl_full_rq1", "acl_full_rq2", "acl_full_rq3_global"):
+    for ds in datasets:
         ep_path = ROOT / "outputs" / ds / "raw" / "episodes.jsonl"
         if not ep_path.exists():
             continue
@@ -664,8 +665,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--n-aux", type=int, default=10000)
     parser.add_argument("--k-min", type=float, default=5.0)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--datasets",
+        type=str,
+        default="acl_v2_rq1,acl_v2_rq2,acl_v2_rq3_global",
+        help="Comma-separated run IDs under outputs/ for empirical fallback selectivity audit.",
+    )
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_add_p1_side_channel")
     args = parser.parse_args(list(argv) if argv is not None else None)
+    datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
 
     start_time = utc_now()
     subs_by_lang, pops_by_lang = e2e._load_data_bundle(args.n_profiles, ["en", "vi"], is_mock=False)
@@ -680,7 +688,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     df_t2 = run_tier2_fallback_simulation(
         subs_by_lang, pops_by_lang, k_min=args.k_min, n_aux=args.n_aux, seed=args.seed
     )
-    df_emp = run_empirical_fallback_audit(subs_by_lang, pops_by_lang)
+    df_emp = run_empirical_fallback_audit(subs_by_lang, pops_by_lang, datasets=datasets)
 
     out_dir = Path(args.output_dir)
     csv_dir = out_dir / "paper_csv"

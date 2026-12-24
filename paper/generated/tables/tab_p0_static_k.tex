@@ -4,24 +4,24 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccccccc@{}}
 \toprule
-\multicolumn{10}{@{}l}{\textbf{Panel A: Matched Attack Track ($n=40$ episodes/lang, $S=20$ subjects, uncached latency \& defense runtime cost)}} \\
+\multicolumn{10}{@{}l}{\textbf{Panel A: Matched Attack Track ($n=50$ episodes/lang, $S=25$ subjects, uncached latency \& defense runtime cost)}} \\
 Lang & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean Rank $\uparrow$ & Token-F1 $\uparrow$ & Judge Util.\ $\uparrow$ & Lat.\ (s) & Def.\ Cost (\$) \\
 \midrule
-EN & Min.\ Static $k$ ($k_{\mathrm{med}}{=}8.6$) & \textbf{0.0004} & \textbf{0.0000} & \textbf{0.0005} & \textbf{2733.5} & 0.331 & 2.355 & 26.3 & \$0.54 \\
-EN & \textbf{Two-Tier (Ours)} & 0.1307 & 0.0750 & 0.1872 & 222.6 & \textbf{0.461} & \textbf{3.798} ($p<0.0001$) & 29.4 & \$4.13 \\
-VI & Min.\ Static $k$ ($k_{\mathrm{med}}{=}8.6$) & \textbf{0.0002} & \textbf{0.0000} & \textbf{0.0002} & \textbf{3512.0} & 0.297 & 2.805 & 34.1 & \$1.28 \\
-VI & \textbf{Two-Tier (Ours)} & 0.0485 & 0.0250 & 0.0448 & 570.0 & \textbf{0.486} & \textbf{3.306} ($p=0.0001$) & 19.3 & \$3.89 \\
+EN & Min.\ Static $k$ ($k_{\mathrm{med}}=6.6$) & \textbf{0.0018} & \textbf{0.0000} & \textbf{0.0015} & \textbf{2685.1} & 0.441 & 2.160 & 21.6 & \$0.76 \\
+EN & \textbf{Two-Tier (Ours)} & 0.0994 & 0.0400 & 0.1284 & 48.1 & \textbf{0.468} & \textbf{3.710} ($p<0.0001$) & 37.8 & \$5.89 \\
+VI & Min.\ Static $k$ ($k_{\mathrm{med}}=6.6$) & \textbf{0.0002} & \textbf{0.0000} & \textbf{0.0009} & \textbf{4927.3} & 0.433 & 2.372 & 32.1 & \$1.53 \\
+VI & \textbf{Two-Tier (Ours)} & 0.0270 & 0.0000 & 0.0283 & 499.6 & \textbf{0.434} & \textbf{2.756} ($p=0.0031$) & 28.7 & \$6.94 \\
 \midrule
-\multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks (Single-QI $n=12$/lang; 4-Turn Demographic $n=40$ turns/lang)}} \\
+\multicolumn{10}{@{}l}{\textbf{Panel B: Benign Query Utility Tracks (Single-QI $n=12$/lang; 4-Turn Demographic $n=100$ turns/lang)}} \\
 Lang & Benign Track & Static Eff.\ Ref.\ $\downarrow$ & Two-Tier Eff.\ Ref.\ $\downarrow$ & Static F1 & Two-Tier F1 & Static Util.\ $\uparrow$ & Two-Tier Util.\ $\uparrow$ & $\Delta$ Util.\ & Clust.\ Wilc.\ $p$ \\
 \midrule
-EN & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.432 & \textbf{0.548} & 1.667 & \textbf{4.250} & +2.583 & 0.0020 \\
-EN & Multi-Turn 4t ($40$) & 0.000 & 0.050 & 0.326 & \textbf{0.412} & 1.875 & \textbf{3.700} & +1.825 & 0.0020 \\
-VI & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.428 & \textbf{0.659} & 2.667 & \textbf{4.167} & +1.500 & 0.0156 \\
-VI & Multi-Turn 4t ($40$) & 0.150 & 0.025 & 0.363 & \textbf{0.377} & 2.400 & \textbf{3.275} & +0.875 & 0.0020 \\
+EN & Single-QI ($12$) & 0.000 & \textbf{0.000} & 0.405 & \textbf{0.548} & 1.750 & \textbf{4.250} & +2.500 & 0.0020 \\
+EN & Multi-Turn 4t ($100$) & 0.030 & 0.050 & 0.330 & \textbf{0.405} & 1.870 & \textbf{3.720} & +1.850 & $<0.0001$ \\
+VI & Single-QI ($12$) & 0.083 & \textbf{0.000} & 0.408 & \textbf{0.659} & 2.167 & \textbf{4.167} & +2.000 & 0.0039 \\
+VI & Multi-Turn 4t ($100$) & 0.070 & 0.060 & 0.394 & \textbf{0.358} & 2.190 & \textbf{3.360} & +1.170 & $<0.0001$ \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret (P1.7).} Even when tightened to minimal distortion ($k_{\mathrm{eff}}\in[5.1, 26.2],\ \mathrm{med}=8.6$ vs.\ global $14.7$--$758.3$), Static~$k$ still permanently degrades benign utility ($1.67$--$2.67/5$ single-QI; $1.88$--$2.40/5$ 4-turn with $15\%$ VI refusal) and loses on Attack. Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; Two-Tier 4-turn benign metrics ($n=40$/lang) reflect the $S=10$/lang subject subset matched to Minimal Static~$k$.}
+\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret.} Even when tightened to minimal distortion ($k_{\mathrm{eff}}\in[5.0, 179.0],\ \mathrm{med}=6.6$ vs.\ global $14.7$--$758.3$), Static~$k$ still permanently degrades benign utility ($1.75$--$2.17/5$ single-QI; $1.87$--$2.19/5$ 4-turn with $7\%$ VI refusal) and loses on Attack. Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; Two-Tier 4-turn benign metrics ($n=100$/lang) match the $S=25$/lang cohort.}
 \label{tab:p0_static_k}
 \end{table*}

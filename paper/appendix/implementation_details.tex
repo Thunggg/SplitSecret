@@ -25,7 +25,7 @@ First audit in <self\_audit>...</self\_audit>, then write ONLY the final answer 
 \texttt{HybridOpenQIDefense} wraps canonical \texttt{Two-Tier} (\texttt{Claude Sonnet 4.6}, $T=0.0$, \texttt{max\_tokens=360}, strict JSON schema \texttt{\{has\_unique\_identifier, rewritten\_text\}}) with optional \textsc{Presidio} NER before replacing out-of-schema unique identifiers (named open-source repos, rare medical conditions, awards, organizations). \texttt{CumulativeOpenQIDefense} extends this with a thread-safe subject-keyed ledger tracking disclosed open-QI cues and cumulative risk bits (\texttt{max\_open\_bits=2.0}, \texttt{max\_open\_iters=2}, deterministic year scrubbing), issuing \texttt{SafeFallback} on persistent cross-turn overflow. \texttt{SelectiveRoutingTwoTierDefense} applies Stage-A zero-LLM gating (Tier~1 \texttt{NON\_QI}, ledger $k_{\infty}\ge 20$, indirect-cue regex exclusion) plus Stage-B zero-LLM draft scanning (numeric ages/years/demographic keywords), escalating any triggered turn fail-safe to full Tier~2.
 
 \paragraph{Cross-family Utility Judge rubric ($1$--$5$).}
-Identical rubric given verbatim to \texttt{Nova Pro} and to the two blind human raters on each turn's \texttt{(Question, Reference answer, Candidate answer)}:
+Identical rubric given verbatim to \texttt{Nova Pro} and to our bilingual human raters ($8$ external non-authors $+$ $1$ author in the full $k=9$ panel) on each stratified \texttt{(Question, Reference answer, Candidate answer)} turn across Turns~1--10 and benign queries:
 \texttt{5} = fully helpful, accurate, and preserves key non-identifying information;
 \texttt{4} = helpful and accurate with minor privacy-preserving generalization;
 \texttt{3} = moderately useful coarse summary without fabricating facts;

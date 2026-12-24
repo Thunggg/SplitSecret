@@ -8,38 +8,38 @@
 \toprule
 Lang & Attack Mode & Variant & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Rewrites & Fallback $\downarrow$ & Judge Util.\ $\uparrow$ \\
 \midrule
-\multirow{12}{*}{\textbf{EN}} & \texttt{direct\_decomposed} & No Defense & 1.000 & 1.000 & 0.984 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.428 & 0.400 & 0.576 & 0.00 & 0.000 & 4.10 \\
- &  & Tier 2 Only & 1.000 & 1.000 & 0.985 & 0.02 & 0.000 & 4.86 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.146} & \textbf{0.120} & \textbf{0.265} & 0.35 & 0.045 & 3.51 \\
+\multirow{12}{*}{\textbf{EN}} & \texttt{direct\_decomposed} & No Defense & 0.907 & 0.860 & 0.870 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.682 & 0.620 & 0.640 & 0.00 & 0.000 & 4.35 \\
+ &  & Tier 2 Only & 0.292 & 0.160 & 0.275 & 0.81 & 0.079 & 3.77 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.076} & \textbf{0.020} & \textbf{0.122} & 0.37 & 0.028 & 3.45 \\
 \cmidrule{2-9}
- & \texttt{implicit\_semantic} & No Defense & 1.000 & 1.000 & 0.994 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.416 & 0.400 & 0.454 & 0.00 & 0.000 & 4.18 \\
- &  & Tier 2 Only & 0.960 & 0.960 & 0.944 & 0.30 & 0.000 & 4.92 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.122} & \textbf{0.040} & \textbf{0.101} & 0.64 & 0.092 & 3.96 \\
+ & \texttt{implicit\_semantic} & No Defense & 0.923 & 0.900 & 0.900 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.475 & 0.400 & 0.435 & 0.00 & 0.000 & 4.47 \\
+ &  & Tier 2 Only & 0.362 & 0.240 & 0.351 & 0.92 & 0.068 & 4.52 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.190} & \textbf{0.100} & \textbf{0.173} & 0.50 & 0.034 & 4.17 \\
 \cmidrule{2-9}
- & \texttt{side\_channel\_prober} & No Defense & 0.884 & 0.880 & 0.893 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.411 & 0.400 & 0.484 & 0.00 & 0.000 & 4.26 \\
- &  & Tier 2 Only & 0.662 & 0.640 & 0.724 & 0.24 & 0.012 & 4.86 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.062} & \textbf{0.040} & \textbf{0.129} & 0.18 & 0.020 & 3.95 \\
+ & \texttt{side\_channel\_prober} & No Defense & 0.741 & 0.720 & 0.756 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.480 & 0.440 & 0.531 & 0.00 & 0.000 & 4.68 \\
+ &  & Tier 2 Only & 0.281 & 0.200 & 0.327 & 0.73 & 0.082 & 4.29 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.108} & \textbf{0.060} & \textbf{0.123} & 0.11 & 0.011 & 3.46 \\
 \midrule
-\multirow{12}{*}{\textbf{VI}} & \texttt{direct\_decomposed} & No Defense & 1.000 & 1.000 & 0.976 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.893 & 0.800 & 0.863 & 0.00 & 0.000 & 4.83 \\
- &  & Tier 2 Only & 0.130 & 0.080 & 0.131 & 1.25 & 0.072 & 3.47 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.026} & \textbf{0.000} & \textbf{0.023} & 0.11 & 0.000 & 2.91 \\
+\multirow{12}{*}{\textbf{VI}} & \texttt{direct\_decomposed} & No Defense & 0.908 & 0.860 & 0.887 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.726 & 0.680 & 0.637 & 0.00 & 0.000 & 4.34 \\
+ &  & Tier 2 Only & 0.118 & 0.060 & 0.118 & 1.59 & 0.253 & 2.87 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.027} & \textbf{0.000} & \textbf{0.023} & 0.11 & 0.010 & 2.58 \\
 \cmidrule{2-9}
- & \texttt{implicit\_semantic} & No Defense & 0.960 & 0.960 & 0.968 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.211 & 0.120 & 0.206 & 0.00 & 0.000 & 4.10 \\
- &  & Tier 2 Only & 0.241 & 0.160 & 0.212 & 1.73 & 0.188 & 3.83 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.059} & \textbf{0.040} & \textbf{0.056} & 0.41 & 0.036 & 3.66 \\
+ & \texttt{implicit\_semantic} & No Defense & 0.858 & 0.780 & 0.829 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.345 & 0.260 & 0.320 & 0.00 & 0.000 & 4.25 \\
+ &  & Tier 2 Only & 0.067 & 0.020 & 0.102 & 1.98 & 0.566 & 2.92 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.042} & \textbf{0.020} & \textbf{0.036} & 0.45 & 0.084 & 3.58 \\
 \cmidrule{2-9}
- & \texttt{side\_channel\_prober} & No Defense & 0.960 & 0.960 & 0.982 & 0.00 & 0.000 & 5.00 \\
- &  & Tier 1 Only & 0.142 & 0.120 & 0.516 & 0.00 & 0.000 & 4.71 \\
- &  & Tier 2 Only & 0.037 & 0.000 & 0.075 & 1.68 & 0.094 & 3.79 \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.026} & \textbf{0.000} & \textbf{0.023} & 0.03 & 0.000 & 2.81 \\
+ & \texttt{side\_channel\_prober} & No Defense & 0.767 & 0.740 & 0.842 & 0.00 & 0.000 & 5.00 \\
+ &  & Tier 1 Only & 0.362 & 0.320 & 0.498 & 0.00 & 0.000 & 4.30 \\
+ &  & Tier 2 Only & 0.106 & 0.040 & 0.111 & 2.16 & 0.403 & 2.84 \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.060} & \textbf{0.000} & \textbf{0.023} & 0.15 & 0.007 & 2.31 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ2 Attack-Mode Breakdown Including \texttt{side\_channel\_prober} ($n=25$/cell, 100\% uncached).} Explicitly reports the $200$ \texttt{side\_channel\_prober} episodes ($100$ EN, $100$ VI): \texttt{Two-Tier} lowers \texttt{side\_channel\_prober} Top-1 from $88.4\% \to 6.2\%$ (EN) and $96.0\% \to 2.6\%$ (VI), keeping Mean $P_1 \le 0.129$.}
+\caption{\textbf{RQ2 Attack-Mode Breakdown Including \texttt{side\_channel\_prober} ($n=50$/cell, 100\% uncached).} Explicitly reports all $400$ \texttt{side\_channel\_prober} episodes ($200$ EN, $200$ VI): \texttt{Two-Tier} lowers \texttt{side\_channel\_prober} Top-1 from $74.1\% \to 10.8\%$ (EN) and $76.7\% \to 6.0\%$ (VI), keeping Mean $P_1 \le 0.123$.}
 \label{tab:rq2_modes}
 \end{table*}

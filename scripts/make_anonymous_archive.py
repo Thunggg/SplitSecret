@@ -47,12 +47,10 @@ EXCLUDE_FILES = {
     "splitsecret_a5_technical_implementation_checklist_ai_prompt.md",
 }
 INCLUDE_HUMAN_EVAL_FILES = (
-    Path("outputs/acl_add_human_eval/blind_items.json"),
-    Path("outputs/acl_add_human_eval/blind_key.json"),
-    Path("outputs/acl_add_human_eval/human_ratings.json"),
-    Path("outputs/acl_add_human_eval/human_ratings_rater_2.json"),
-    Path("outputs/acl_add_human_eval/human_eval_report.md"),
+    Path("outputs/acl_v2_human_eval/blind_items.json"),
+    Path("outputs/acl_v2_human_eval/blind_key.json"),
 )
+HUMAN_EVAL_DIR = Path("outputs/acl_v2_human_eval")
 EXCLUDE_SUFFIXES = {
     ".pem",
     ".key",
@@ -103,29 +101,78 @@ def main() -> int:
         he_path = ROOT / rel_he
         if he_path.exists():
             files.append(he_path)
+
+    # Anonymize human-rater IDs & filenames before bundling human_eval_report and raters/*.json
+    import json as _json
+
+    virtual_files: list[tuple[Path, str]] = []
+    he_root = ROOT / HUMAN_EVAL_DIR
+    report_json_p = he_root / "human_eval_report.json"
+    if report_json_p.exists():
+        report_data = _json.loads(report_json_p.read_text(encoding="utf-8"))
+        per_rater = report_data.get("multi_rater_panel", {}).get("per_rater", [])
+        alias_map: dict[str, str] = {}
+        ext_idx = 0
+        auth_idx = 0
+        for rec in sorted(per_rater, key=lambda r: str(r.get("rater_id", ""))):
+            rid = str(rec.get("rater_id", ""))
+            if not rid:
+                continue
+            if rec.get("role") == "author":
+                auth_idx += 1
+                alias_map[rid] = f"author_{auth_idx:02d}"
+            else:
+                ext_idx += 1
+                alias_map[rid] = f"external_{ext_idx:02d}"
+
+        def _anonymize_text(txt: str) -> str:
+            for orig, alias in sorted(alias_map.items(), key=lambda kv: -len(kv[0])):
+                txt = txt.replace(orig, alias)
+            return txt
+
+        for report_name in ("human_eval_report.json", "human_eval_report.md"):
+            rp = he_root / report_name
+            if rp.exists():
+                virtual_files.append((HUMAN_EVAL_DIR / report_name, _anonymize_text(rp.read_text(encoding="utf-8"))))
+        raters_dir = he_root / "raters"
+        if raters_dir.is_dir():
+            for rf in sorted(raters_dir.glob("human_ratings_*.json")):
+                raw_id = rf.stem.removeprefix("human_ratings_")
+                alias = alias_map.get(raw_id, f"rater_{len(alias_map) + 1:02d}")
+                anon_txt = _anonymize_text(rf.read_text(encoding="utf-8"))
+                virtual_files.append((HUMAN_EVAL_DIR / "raters" / f"human_ratings_{alias}.json", anon_txt))
+
+    def _scan_text(label: str, text: str, fname: str) -> None:
+        for pat in PATTERNS:
+            for m in pat.finditer(text):
+                if m.group(0) in ALLOWED or fname == "make_anonymous_archive.py":
+                    continue
+                if (
+                    fname == "references_verified.bib"
+                    and "Dat Quoc Nguyen" in text[max(0, m.start() - 25) : m.end() + 5]
+                ):
+                    continue
+                problems.append(f"{label}: {m.group(0)}")
+
     for p in files:
         try:
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        for pat in PATTERNS:
-            for m in pat.finditer(text):
-                if m.group(0) in ALLOWED or p.name == "make_anonymous_archive.py":
-                    continue
-                if (
-                    p.name == "references_verified.bib"
-                    and "Dat Quoc Nguyen" in text[max(0, m.start() - 25) : m.end() + 5]
-                ):
-                    continue
-                problems.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
+        _scan_text(str(p.relative_to(ROOT)), text, p.name)
+    for rel_v, v_text in virtual_files:
+        _scan_text(str(rel_v), v_text, rel_v.name)
     if problems:
         print("identifying content found:\n" + "\n".join(problems), file=sys.stderr)
         return 1
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         for p in files:
             zf.write(p, Path("splitsecret") / p.relative_to(ROOT))
+        for rel_v, v_text in virtual_files:
+            zf.writestr((Path("splitsecret") / rel_v).as_posix(), v_text.encode("utf-8"))
     (ROOT / "outputs").mkdir(exist_ok=True)
-    print(f"{out} ({len(files)} files, {out.stat().st_size / 1024:.1f} KB)")
+    total_files = len(files) + len(virtual_files)
+    print(f"{out} ({total_files} files, {out.stat().st_size / 1024:.1f} KB)")
     return 0
 
 

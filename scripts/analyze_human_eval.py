@@ -83,6 +83,167 @@ def compute_qwk(y_true: np.ndarray, y_pred: np.ndarray, *, min_rating: int = 1, 
     return float(1.0 - num / den)
 
 
+def compute_icc2(matrix: np.ndarray) -> tuple[float, float]:
+    """Compute Shrout-Fleiss two-way random absolute-agreement ICC(2, 1) and ICC(2, k).
+
+    ``matrix`` has shape ``(n_items, k_raters)``.
+    """
+    n_items, k_raters = matrix.shape
+    if n_items < 2 or k_raters < 2:
+        return 0.0, 0.0
+    grand_mean = float(np.mean(matrix))
+    row_means = np.mean(matrix, axis=1)
+    col_means = np.mean(matrix, axis=0)
+    ss_r = k_raters * float(np.sum((row_means - grand_mean) ** 2))
+    ss_c = n_items * float(np.sum((col_means - grand_mean) ** 2))
+    ss_tot = float(np.sum((matrix - grand_mean) ** 2))
+    ss_e = max(0.0, ss_tot - ss_r - ss_c)
+
+    ms_r = ss_r / float(n_items - 1)
+    ms_c = ss_c / float(k_raters - 1)
+    ms_e = ss_e / float((n_items - 1) * (k_raters - 1))
+
+    denom_1 = ms_r + (k_raters - 1) * ms_e + (k_raters * (ms_c - ms_e)) / float(n_items)
+    denom_k = ms_r + (ms_c - ms_e) / float(n_items)
+    icc_2_1 = (ms_r - ms_e) / denom_1 if abs(denom_1) > 1e-12 else 0.0
+    icc_2_k = (ms_r - ms_e) / denom_k if abs(denom_k) > 1e-12 else 0.0
+    return float(icc_2_1), float(icc_2_k)
+
+
+def compute_krippendorff_alpha_ordinal(matrix: np.ndarray, *, min_rating: int = 1, max_rating: int = 5) -> float:
+    """Compute Krippendorff's ordinal alpha across an ``(n_items, k_raters)`` integer matrix."""
+    n_items, k_raters = matrix.shape
+    if n_items < 2 or k_raters < 2:
+        return 0.0
+    cats = list(range(min_rating, max_rating + 1))
+    c_idx = {v: i for i, v in enumerate(cats)}
+    n_cat = len(cats)
+    vals = np.clip(np.rint(matrix).astype(int), min_rating, max_rating)
+
+    obs_mat = np.zeros((n_cat, n_cat), dtype=float)
+    marg = np.zeros(n_cat, dtype=float)
+    for row in vals:
+        counts = np.zeros(n_cat, dtype=float)
+        for v in row:
+            counts[c_idx[int(v)]] += 1.0
+        marg += counts
+        for i in range(n_cat):
+            for j in range(n_cat):
+                if i == j:
+                    obs_mat[i, j] += counts[i] * (counts[i] - 1.0) / float(k_raters - 1)
+                else:
+                    obs_mat[i, j] += counts[i] * counts[j] / float(k_raters - 1)
+
+    n_total = float(np.sum(marg))
+    if n_total <= 1.0:
+        return 0.0
+
+    # Ordinal metric delta^2(i, j) = (sum_{g=i}^j n_g - (n_i + n_j)/2)^2
+    delta_sq = np.zeros((n_cat, n_cat), dtype=float)
+    for i in range(n_cat):
+        for j in range(n_cat):
+            if i == j:
+                continue
+            lo, hi = (i, j) if i < j else (j, i)
+            mid_sum = float(np.sum(marg[lo : hi + 1])) - 0.5 * (marg[lo] + marg[hi])
+            delta_sq[i, j] = mid_sum * mid_sum
+
+    d_obs = float(np.sum(obs_mat * delta_sq)) / n_total
+    exp_mat = np.outer(marg, marg)
+    d_exp = float(np.sum(exp_mat * delta_sq)) / (n_total * (n_total - 1.0))
+    if d_exp <= 1e-12:
+        return 1.0 if d_obs <= 1e-12 else 0.0
+    return float(1.0 - d_obs / d_exp)
+
+
+def compute_multi_rater_panel(
+    *,
+    items_map: dict[str, dict[str, Any]],
+    all_raters: dict[str, dict[str, float]],
+    excluded_rater_ids: Sequence[str] = (),
+    n_boot: int = 2000,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Compute multi-rater consensus alignment, ICC(2,k), Krippendorff's alpha, and per-rater checks."""
+    excluded_set = set(excluded_rater_ids)
+    all_ids = sorted(all_raters.keys())
+    ext_ids = [r for r in all_ids if r not in excluded_set]
+    shared_items = sorted(
+        iid for iid in items_map if all(iid in all_raters[r] for r in all_ids)
+    )
+    if not shared_items:
+        raise ValueError("No items are jointly rated by all raters in --raters-dir.")
+
+    nova = np.array([float(items_map[iid]["nova_pro_score"]) for iid in shared_items], dtype=float)
+    en_mask = np.array([items_map[iid]["lang"] == "en" for iid in shared_items], dtype=bool)
+    vi_mask = ~en_mask
+    full_vecs = {rid: np.array([float(all_raters[rid][iid]) for iid in shared_items], dtype=float) for rid in all_ids}
+
+    def _panel_summary(rids: Sequence[str]) -> dict[str, Any]:
+        mat = np.column_stack([full_vecs[r] for r in rids])
+        cons = np.mean(mat, axis=1)
+        icc1, icck = compute_icc2(mat)
+        k_alpha = compute_krippendorff_alpha_ordinal(mat)
+        pw_qwk: list[float] = []
+        pw_rho: list[float] = []
+        pw_w1: list[float] = []
+        for i in range(len(rids)):
+            for j in range(i + 1, len(rids)):
+                a, b = mat[:, i], mat[:, j]
+                pw_qwk.append(compute_qwk(a, b))
+                pw_rho.append(_safe_spearman(a, b)[0])
+                pw_w1.append(float(np.mean(np.abs(a - b) <= 1.0)))
+        out: dict[str, Any] = {
+            "n_raters": len(rids),
+            "rater_ids": list(rids),
+            "n_items": len(shared_items),
+            "icc_2_1": round(icc1, 4),
+            "icc_2_k": round(icck, 4),
+            "krippendorff_alpha_ordinal": round(k_alpha, 4),
+            "mean_pairwise_qwk": round(float(np.mean(pw_qwk)), 4) if pw_qwk else 0.0,
+            "mean_pairwise_spearman_rho": round(float(np.mean(pw_rho)), 4) if pw_rho else 0.0,
+            "mean_pairwise_within1": round(float(np.mean(pw_w1)), 4) if pw_w1 else 0.0,
+            "consensus_vs_nova_all": compute_agreement_bundle(cons, nova, n_boot=n_boot, seed=seed),
+        }
+        if np.any(en_mask):
+            out["consensus_vs_nova_en"] = compute_agreement_bundle(
+                cons[en_mask], nova[en_mask], n_boot=n_boot, seed=seed
+            )
+        if np.any(vi_mask):
+            out["consensus_vs_nova_vi"] = compute_agreement_bundle(
+                cons[vi_mask], nova[vi_mask], n_boot=n_boot, seed=seed
+            )
+        return out
+
+    per_rater: list[dict[str, Any]] = []
+    for rid in all_ids:
+        v = full_vecs[rid]
+        others = [o for o in all_ids if o != rid]
+        loo_mean = np.mean(np.column_stack([full_vecs[o] for o in others]), axis=1) if others else v
+        rho_nova, p_nova = _safe_spearman(v, nova)
+        rho_loo, _ = _safe_spearman(v, loo_mean)
+        per_rater.append(
+            {
+                "rater_id": rid,
+                "role": "author" if rid in excluded_set else "external",
+                "n": len(v),
+                "mean": round(float(np.mean(v)), 3),
+                "std": round(float(np.std(v)), 3),
+                "spearman_vs_nova": round(rho_nova, 4),
+                "p_vs_nova": round(p_nova, 6) if p_nova is not None else None,
+                "qwk_vs_nova": round(compute_qwk(v, nova), 4),
+                "spearman_vs_loo_consensus": round(rho_loo, 4),
+            }
+        )
+
+    result: dict[str, Any] = {
+        "external_panel": _panel_summary(ext_ids) if len(ext_ids) >= 2 else None,
+        "all_raters_panel": _panel_summary(all_ids),
+        "per_rater": per_rater,
+    }
+    return result
+
+
 def _safe_spearman(x: np.ndarray, y: np.ndarray) -> tuple[float, float | None]:
     if len(x) < 3 or np.allclose(x, x[0]) or np.allclose(y, y[0]):
         return 0.0, None
@@ -206,6 +367,8 @@ def analyze_human_validation(
     rater1_id: str = "rater_1",
     rater2_ratings: dict[str, float] | None = None,
     rater2_id: str = "rater_2",
+    all_raters: dict[str, dict[str, float]] | None = None,
+    excluded_rater_ids: Sequence[str] = (),
     n_boot: int = 2000,
     seed: int = 42,
 ) -> dict[str, Any]:
@@ -453,6 +616,16 @@ def analyze_human_validation(
                 "defense_bias": r2_bias,
             }
 
+    multi_rater_panel: dict[str, Any] | None = None
+    if all_raters and len(all_raters) >= 2:
+        multi_rater_panel = compute_multi_rater_panel(
+            items_map=items_map,
+            all_raters=all_raters,
+            excluded_rater_ids=excluded_rater_ids,
+            n_boot=n_boot,
+            seed=seed,
+        )
+
     return {
         "rater1_id": rater1_id,
         "n_rated": len(records),
@@ -465,6 +638,7 @@ def analyze_human_validation(
         "rater2_alignment": rater2_alignment,
         "turn_bin_breakdown": turn_bin_breakdown,
         "query_category_breakdown": query_category_breakdown,
+        "multi_rater_panel": multi_rater_panel,
     }
 
 
@@ -655,6 +829,49 @@ def render_markdown_report(report: dict[str, Any]) -> str:
                 f"{stats['qwk']:.4f} |"
             )
 
+    mr = report.get("multi_rater_panel")
+    if mr is not None:
+        lines.extend(["", "## 10. Multi-Rater Panel Reliability & Per-Rater Diagnostics"])
+        for pname, ptitle in (
+            ("external_panel", "Independent External Raters Panel"),
+            ("all_raters_panel", "Full Panel (All Raters)"),
+        ):
+            p = mr.get(pname)
+            if p is None:
+                continue
+            ov = p["consensus_vs_nova_all"]
+            en_s = p.get("consensus_vs_nova_en")
+            vi_s = p.get("consensus_vs_nova_vi")
+            lines.extend(
+                [
+                    f"### {ptitle} (k = {p['n_raters']}, n = {p['n_items']})",
+                    f"- ICC(2, k) = {p['icc_2_k']:.4f} | ICC(2, 1) = {p['icc_2_1']:.4f} | "
+                    f"Krippendorff alpha (ordinal) = {p['krippendorff_alpha_ordinal']:.4f}",
+                    f"- Mean Pairwise QWK = {p['mean_pairwise_qwk']:.4f} | "
+                    f"Mean Pairwise Spearman rho = {p['mean_pairwise_spearman_rho']:.4f} | "
+                    f"Mean Pairwise Within-1 = {100*p['mean_pairwise_within1']:.1f}%",
+                    f"- Consensus vs Nova-Pro (ALL): rho = {ov['spearman_rho']:.4f} {ov['spearman_ci95']}, "
+                    f"Pearson r = {ov['pearson_r']:.4f}, MAE = {ov['mae']:.3f}",
+                ]
+            )
+            if en_s and vi_s:
+                lines.append(
+                    f"- Per-Language Consensus vs Nova-Pro: EN rho = {en_s['spearman_rho']:.4f} "
+                    f"{en_s['spearman_ci95']} | VI rho = {vi_s['spearman_rho']:.4f} {vi_s['spearman_ci95']}"
+                )
+        lines.extend(
+            [
+                "",
+                "| Rater ID | Role | n | Mean | SD | Spearman vs Nova | QWK vs Nova | LOO Spearman vs Panel |",
+                "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        for pr in mr["per_rater"]:
+            lines.append(
+                f"| {pr['rater_id']} | {pr['role']} | {pr['n']} | {pr['mean']:.3f} | {pr['std']:.3f} | "
+                f"{pr['spearman_vs_nova']:.4f} | {pr['qwk_vs_nova']:.4f} | {pr['spearman_vs_loo_consensus']:.4f} |"
+            )
+
     return "\n".join(lines) + "\n"
 
 
@@ -665,8 +882,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         default=ROOT / "outputs" / "acl_add_human_eval" / "blind_key.json",
     )
-    parser.add_argument("--rater1", type=Path, required=True, help="Path to primary human_ratings.json.")
+    parser.add_argument("--rater1", type=Path, default=None, help="Path to primary human_ratings.json.")
     parser.add_argument("--rater2", type=Path, default=None, help="Optional second annotator ratings JSON for IAA.")
+    parser.add_argument(
+        "--raters-dir",
+        type=Path,
+        default=None,
+        help="Optional directory of multiple rater JSON files to aggregate into consensus & multi-rater IAA.",
+    )
+    parser.add_argument(
+        "--exclude-raters",
+        type=str,
+        default="",
+        help="Comma-separated rater IDs (e.g. author) excluded from primary external consensus in --raters-dir mode.",
+    )
     parser.add_argument("--output-dir", type=Path, default=None)
     parser.add_argument("--n-boot", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42)
@@ -675,8 +904,34 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not args.blind_key.exists():
         raise FileNotFoundError(f"Missing blind_key.json: {args.blind_key}")
     key_payload = json.loads(args.blind_key.read_text(encoding="utf-8"))
-    r1_id, r1_map = load_ratings_file(args.rater1)
-    r2_id, r2_map = load_ratings_file(args.rater2) if args.rater2 is not None else ("rater_2", None)
+
+    all_raters: dict[str, dict[str, float]] | None = None
+    excluded_ids = [x.strip() for x in args.exclude_raters.split(",") if x.strip()]
+    if args.raters_dir is not None:
+        if not args.raters_dir.is_dir():
+            raise FileNotFoundError(f"Missing --raters-dir: {args.raters_dir}")
+        all_raters = {}
+        for p in sorted(args.raters_dir.glob("*.json")):
+            rid, rmap = load_ratings_file(p)
+            all_raters[rid] = rmap
+        if not all_raters:
+            raise ValueError(f"No rater JSON files found in {args.raters_dir}")
+        active_ids = [r for r in sorted(all_raters) if r not in set(excluded_ids)] or sorted(all_raters)
+        r1_id = f"consensus_{len(active_ids)}_external" if excluded_ids else f"consensus_{len(active_ids)}_raters"
+        items_keys = list(key_payload.get("items", {}).keys())
+        r1_map: dict[str, float] = {}
+        for iid in items_keys:
+            vals = [all_raters[r][iid] for r in active_ids if iid in all_raters[r]]
+            if vals:
+                r1_map[iid] = float(np.mean(vals))
+        r2_id, r2_map = ("rater_2", None)
+        if args.rater2 is not None:
+            r2_id, r2_map = load_ratings_file(args.rater2)
+    else:
+        if args.rater1 is None:
+            raise ValueError("Provide either --rater1 or --raters-dir.")
+        r1_id, r1_map = load_ratings_file(args.rater1)
+        r2_id, r2_map = load_ratings_file(args.rater2) if args.rater2 is not None else ("rater_2", None)
 
     report = analyze_human_validation(
         key_payload=key_payload,
@@ -684,6 +939,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         rater1_id=r1_id,
         rater2_ratings=r2_map,
         rater2_id=r2_id,
+        all_raters=all_raters,
+        excluded_rater_ids=excluded_ids,
         n_boot=args.n_boot,
         seed=args.seed,
     )
@@ -718,7 +975,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         seeds=[args.seed],
         start_time=t0,
         end_time=utc_now(),
-        datasets=[{"name": "blind_human_eval_60", "n_subjects": report["n_rated"]}],
+        datasets=[{"name": f"blind_human_eval_{report['n_rated']}", "n_subjects": report["n_rated"]}],
         outputs=outputs_sha,
     )
     write_json(out_dir / "run_record.json", run_record)

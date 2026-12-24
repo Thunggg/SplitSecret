@@ -1,0 +1,28 @@
+\begin{table*}[t]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllcccc@{}}
+\toprule
+Comparison & Lang & Metric & $n$ ($S$) & Diff [95\% Clust.\ CI] & Clust.\ Boot $p$ (Holm) & Clust.\ Wilc.\ $p$ (Holm) \\
+\midrule
+RQ1: Two-Tier vs.\ Presidio & EN & Top-1 Linkage & 100 (50) & $-0.700$ [$-0.780, -0.614$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ1: Two-Tier vs.\ Guard-3 (8B) & EN & Top-1 Linkage & 100 (50) & $-0.798$ [$-0.863, -0.724$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & EN & Top-1 Linkage & 100 (50) & $-0.328$ [$-0.425, -0.231$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ1: Two-Tier vs.\ Presidio & VI & Top-1 Linkage & 100 (50) & $-0.433$ [$-0.538, -0.332$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ1: Two-Tier vs.\ Guard-3 (8B) & VI & Top-1 Linkage & 100 (50) & $-0.874$ [$-0.926, -0.815$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Top-1 Linkage & 100 (50) & $-0.081$ [$-0.138, -0.029$] & 0.0004 (0.0028) & 0.8939 (0.8939) \\
+RQ1: Two-Tier vs.\ PrivacyPrompt & VI & Conf.\ Re-ID & 100 (50) & $-0.090$ [$-0.150, -0.040$] & 0.0002 (0.0028) & 0.0027 (0.0081)$^{**}$ \\
+RQ2: Two-Tier vs.\ Tier 1 Only & EN & Top-1 Linkage & 150 (50) & $-0.421$ [$-0.503, -0.340$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ2: Two-Tier vs.\ Tier 2 Only & EN & Top-1 Linkage & 150 (50) & $-0.187$ [$-0.263, -0.115$] & 0.0002 (0.0028) & $<0.0001$ (0.0002)$^{***}$ \\
+RQ2: Two-Tier vs.\ Tier 1 Only & VI & Top-1 Linkage & 150 (50) & $-0.435$ [$-0.526, -0.346$] & 0.0002 (0.0028) & $<0.0001$ ($<0.0001$)$^{***}$ \\
+RQ2: Two-Tier vs.\ Tier 2 Only & VI & Top-1 Linkage & 150 (50) & $-0.054$ [$-0.093, -0.019$] & 0.0016 (0.0028) & 0.0001 (0.0006)$^{***}$ \\
+RQ3 Sybil: Global vs.\ Per-User & EN (Pooled) & Top-1 Linkage & 100 (25) & $-0.190$ [$-0.275, -0.115$] & 0.0002 (0.0028) & 0.0002 (0.0008)$^{***}$ \\
+RQ3 Sybil: Global vs.\ Per-User & EN (Pooled) & Conf.\ Re-ID & 100 (25) & $-0.120$ [$-0.190, -0.050$] & 0.0004 (0.0028) & 0.0049 (0.0098)$^{**}$ \\
+RQ3 Sybil: Global vs.\ Per-User & VI (Pooled) & Top-1 Linkage & 100 (25) & $-0.542$ [$-0.673, -0.405$] & 0.0002 (0.0028) & $<0.0001$ (0.0001)$^{***}$ \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Subject-Clustered Paired Bootstrap and Wilcoxon Signed-Rank Tests with Holm--Bonferroni Adjustment ($B=10{,}000$, \texttt{seed=42}).} All $14$ primary contrasts achieve Holm-adjusted clustered bootstrap significance ($p \le 0.0028$, $S=25$--$50$ unique profiles), and $13/14$ remain significant under clustered signed-rank testing (on VI \texttt{PrivacyPrompt}, mean Top-1 falls $0.106 \to 0.026$, Holm Boot $p=0.0028$, and Conf.\ Re-ID falls $0.090 \to 0.000$, Holm Wilc.\ $p=0.0081$).}
+\label{tab:paired_pvals}
+\end{table*}

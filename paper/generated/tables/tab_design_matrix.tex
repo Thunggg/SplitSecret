@@ -5,27 +5,27 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccc@{}}
 \toprule
-Experiment Split & $S$ & Modes & Eval.\ Eps & Fresh API ($>\$0$) / GPU & Cache / Condition Reuse Note \\
+Experiment Split & $S$ & Modes & Eval.\ Eps & Fresh API ($>\$0$) / GPU & Execution / Source Note \\
 \midrule
-RQ1 + Prompt + PassiveRef & 25 & 2 (dir, imp) & 600 & 306 & 100 GPU Guard + 206 API (incl.\ PassiveRef); 294 RQ2 hits \\
-RQ2 Component Ablation & 25 & 3 (+side\_chan) & 600 & 600 & 100\% fresh uncached API (incl.\ 200 side\_channel\_prober) \\
-RQ3 Per-User vs.\ Global & 20 & 2 (syb, imp) & 1280 & 789 & 640 fresh Per-User + 149 Global; 320 No-Def reuse + 171 hits \\
-RQ3 Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached (Llama 3.3 + Nova Pro + Sonnet auditor) \\
-RQ4 Trade-off + Guard GPU & 20 & 1+1 (dir, ben) & 560 & 333 & 80 GPU Guard ($k{=}3,5,10$) + 253 API; 160 Presidio $k{=}5,10$ reuse $k{=}3$ \\
-Prior-Mismatch ($\mathcal{P}_{\mathrm{aux}}$) & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached (Dirichlet Drift + Domain Skew) \\
-Adaptive + Unstruct.\ Stress & 10--25 & 2 (evd, unst) & 140 & 75 & 35 fresh + 65 cache hits (S=25 evading) + 40 fresh out-of-6-QI \\
-Benign \& DoS Extensions & 20--25 & non-QI/6-QI/DoS & 154 & 97 & 40 PP + 40 PR + 24 single-QI + 50 S=25 4t/DoS subj. \\
-Minimal Static $k$ (P1.7a) & 10--20 & atk+sq+4t ben & 124 & 124 & 100\% uncached Minimal Static-$k$ (80 atk + 24 single-QI + 20 4t subj) \\
-LLM Adversary (DeepSeek) & 25 & 2 (dir, imp) & 300 & 300 & 300 fresh DeepSeek V3.2 calibrated adversary evals (RQ1 replay) \\
-Multi-Subject FAISS RAG & 15 pairs & top-k=4 open & 90 & 90 & 100\% uncached open-corpus FAISS top-$k{=}4$ (30 pairs $\times$ 3 regimes) \\
-Hybrid Open-QI (P2.1) & 25 & unst+non-QI & 250 & 250 & 100\% uncached (200 unst atk + 50 non-QI probes) \\
-Selective-Routing Gate (M4) & 15 & 80/20 + imp & 150 & 150 & 100\% uncached (90 mixed 80/20 + 60 implicit\_only) \\
-Cumulative Open-QI (M2) & 25 & unst+non-QI & 150 & 100 & 50 atk + 50 non-QI fresh; 50 No-Def reuse from P2.1 \\
+RQ1 Main Comparison & 50 & 2 (dir, imp) & 1,400 & 1,400 & 1,200 fresh Bedrock API (--no-cache) + 200 GPU Guard (7 defenses) \\
+RQ2 Component Ablation & 50 & 3 (+side\_chan) & 1,200 & 1,200 & 100\% uncached Bedrock (--no-cache; incl.\ 400 side\_channel\_prober) \\
+RQ3 Per-User vs.\ Global & 25 & 2 (syb, imp) & 1,200 & 1,200 & 800 Global + 400 Per-User (--no-cache, 4 models) \\
+RQ4 Trade-off + Guard GPU & 50 & 1+1 (dir, ben) & 1,800 & 1,800 & 1,200 API + 600 GPU Guard ($k{=}3,5,10$; attack+non-QI benign) \\
+LLM Adversary (DeepSeek) & 50 & 2 (dir, imp) & 1,000 & 1,000 & 1,000 fresh DeepSeek V3.2 calibrated adversary evals (5 RQ1 defenses) \\
+Minimal Static $k$ & 12--25 & atk+sq+4t ben & 174 & 174 & 100\% uncached Minimal Static-$k$ (100 atk + 24 single-QI + 50 4t subj) \\
+Multi-Subject FAISS RAG & 25 pairs & top-k=4 open & 150 & 150 & 100\% uncached open-corpus FAISS top-$k{=}4$ (50 pairs $\times$ 3 regimes) \\
+Open-QI Gates (Hyb/Cum) & 25 & unst+non-QI & 400 & 400 & 100\% uncached (250 unst atk across 5 defenses + 150 non-QI probes) \\
+Selective-Routing Gate & 25 & 80/20+50/50+imp & 400 & 400 & 100\% uncached (150 mixed 80/20 + 150 mixed 50/50 + 100 implicit\_only) \\
+Threshold Sensitivity Sweep & 10 & 5 configs & 200 & 200 & 100\% uncached threshold sweep ($\tau_{\mathrm{cov}}$ + Tier-2 triggers + benign) \\
+Auditor-Evading Stress & 25 & evading & 140 & 137 & 97 fresh S=25 evading + 40 suppl.\ S=10 out-of-schema \\
+Suppl.\ PassiveRefusal + Ben. & 12--25 & atk+6-QI+DoS & 254 & 197 & 100 PR atk + 40 PR ben + 40 PP ben + 24 6-QI + 50 DoS \\
+Suppl.\ Prior-Mismatch & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached suppl.\ matched S=20 cohort (Dirichlet + Domain Skew) \\
+Suppl.\ Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached suppl.\ S=20 EN (Llama 3.3 + Nova Pro + Sonnet aud.) \\
 \midrule
-\textbf{Total Active Suite} & 10--25 & -- & \textbf{4,638} & \textbf{3,454} & All primary, stress, ablation \& RAG splits (excl.\ superseded $S{=}10$/diag.) \\
+\textbf{Total Active Suite} & 10--50 & -- & \textbf{8,558} & \textbf{8,498} & Full V2 + supplementary benchmark suite \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Uncached Execution Matrix (3,454 unique uncached runs across $25$ EN / $25$ VI subjects; 4,638 evaluations incl.\ 1,184 cache/invariant reuses).} Unique runs comprise 3,274 fresh Bedrock API executions ($>\$0$) plus $180$ real GPU \texttt{Llama-Guard-3-8B} runs (excluding superseded initial $S=10$/Sonnet-adv pilots and $240$ mock Guard rows). Zero mocks.}
+\caption{\textbf{Experimental Design \& Execution Matrix (8,498 unique fresh runs across up to $50$ EN / $50$ VI subjects; 8,558 evaluations incl.\ 60 cache/replay hits).} Unique runs comprise 7,698 fresh Bedrock API executions ($>\$0$) plus 800 real GPU \texttt{Llama-Guard-3-8B} runs (0\% mock).}
 \label{tab:design_matrix}
 \end{table*}

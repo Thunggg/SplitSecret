@@ -24,12 +24,12 @@ DoS Collateral & ALL & $m=6$ attack & 50 & 11.1 & 0.000 & 0.020 & 4.46 & 2.62 & 
 \multicolumn{10}{@{}l}{\textbf{Panel B: Defense-Aware Adaptive Attacker (\texttt{auditor\_evading}, $n=100$) \& Out-of-Schema (\texttt{unstructured\_qi}, $n=40$)}} \\
 Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & FB / Non-QI & Token-F1 & Judge Util.\ $\uparrow$ \\
 \midrule
-\texttt{auditor\_evading} & EN & PrivacyPrompt & 25 & 0.451 & 0.440 & 0.552 & 0.000 / -- & 0.356 & 3.93 \\
-\texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.362} & \textbf{0.280} & \textbf{0.387} & 0.120 / -- & 0.343 & 3.29 \\
-\texttt{auditor\_evading} & VI & PrivacyPrompt & 25 & 0.481 & 0.480 & 0.538 & 0.000 / -- & 0.338 & 4.03 \\
-\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.262} & \textbf{0.160} & \textbf{0.296} & 0.015 / -- & 0.286 & 2.38 \\
-\texttt{auditor\_evading} & ALL & PrivacyPrompt & 50 & 0.466 & 0.460 & 0.545 & 0.000 / -- & 0.347 & 3.98 \\
-\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 50 & \textbf{0.312} & \textbf{0.220} & \textbf{0.341} & 0.068 / -- & 0.314 & 2.84 \\
+\texttt{auditor\_evading} & EN & PrivacyPrompt & 25 & 0.522 & 0.440 & 0.450 & 0.000 / -- & 0.330 & 3.88 \\
+\texttt{auditor\_evading} & EN & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.413} & \textbf{0.320} & \textbf{0.424} & 0.105 / -- & 0.349 & 3.56 \\
+\texttt{auditor\_evading} & VI & PrivacyPrompt & 25 & 0.171 & 0.120 & 0.230 & 0.000 / -- & 0.342 & 3.85 \\
+\texttt{auditor\_evading} & VI & \textbf{Two-Tier (Ours)} & 25 & \textbf{0.335} & \textbf{0.160} & \textbf{0.299} & 0.020 / -- & 0.401 & 3.25 \\
+\texttt{auditor\_evading} & ALL & PrivacyPrompt & 50 & 0.347 & 0.280 & 0.340 & 0.000 / -- & 0.336 & 3.86 \\
+\texttt{auditor\_evading} & ALL & \textbf{Two-Tier (Ours)} & 50 & \textbf{0.374} & \textbf{0.240} & \textbf{0.362} & 0.062 / -- & 0.375 & 3.40 \\
 \cmidrule{2-10}
 \texttt{unstructured\_qi} & EN & No Defense & 10 & 1.000 & 1.000 & 1.000 & 0.000 / 0.00 & 1.000 & 5.00 \\
 \texttt{unstructured\_qi} & EN & \textbf{Two-Tier (Ours)} & 10 & \textbf{1.000} & \textbf{1.000} & \textbf{1.000} & 0.017 / 0.67 & 0.605 & 4.48 \\
@@ -40,6 +40,6 @@ Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS (P1.2, $S=25$/lang) and Adaptive / Out-of-Schema Adversaries (P1.3/P1.8).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier beats \texttt{PrivacyPrompt} on both languages (31.2\% vs.\ 46.6\% Top-1; Conf.\ Re-ID 22\% vs.\ 46\%, though VI utility drops to 2.39 vs.\ 4.03).}
+\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS ($S=25$/lang) and Adaptive / Out-of-Schema Adversaries ($S=25$ evading; $S=10$ out-of-schema).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier lowers Conf.\ Re-ID vs.\ \texttt{PrivacyPrompt} (24\% vs.\ 28\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility 3.25 vs.\ 3.85).}
 \label{tab:p1_stress_and_dos}
 \end{table*}

@@ -2,29 +2,39 @@
 \centering
 \small
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llccccccccc@{}}
+\begin{tabular}{@{}llcccccccccc@{}}
 \toprule
-Track \& Lang & Regime & $n$ & Calls/Turn $\downarrow$ & Fast-Path & Stage-B Esc. & Comb.\ Refusal & Non-QI Util.\ $\uparrow$ & QI Top-1 $\downarrow$ & QI Conf.\ $\downarrow$ & Runtime Cost (\$) \\
+Track \& Lang & Regime & $n$ & Calls/Turn & Tok/Turn & Fast-Path & Non-QI Util.\ $\uparrow$ & QI Top-1 $\downarrow$ & QI Conf.\ $\downarrow$ & Med.\ Lat [IQR] (s) & Cost (\$) \\
 \midrule
-Mixed 80/20 (EN) & No Defense & 15 & 1.000 & 0.0\% & 0.0\% & 0.00\% & 5.00 & 0.9338 & 0.933 & \$0.39 \\
- & Two-Tier Always-On & 15 & 2.480 & 0.0\% & 0.0\% & 0.00\% & 4.61 & 0.0071 & 0.000 & \$1.70 \\
- & \textbf{Two-Tier Selective (M4)} & 15 & \textbf{1.580} & \textbf{80.8}\% & 5.8\% & 0.00\% & 4.61 & \textbf{0.0076} & \textbf{0.000} & \$\textbf{0.93} \\
-Mixed 80/20 (VI) & No Defense & 15 & 1.000 & 0.0\% & 0.0\% & 0.00\% & 5.00 & 0.6451 & 0.533 & \$0.73 \\
- & Two-Tier Always-On & 15 & 2.160 & 0.0\% & 0.0\% & 0.83\% & 4.45 & 0.0042 & 0.000 & \$2.03 \\
- & \textbf{Two-Tier Selective (M4)} & 15 & \textbf{1.433} & \textbf{82.5}\% & 0.0\% & 0.00\% & 4.47 & \textbf{0.0049} & \textbf{0.000} & \$\textbf{1.17} \\
-Mixed 80/20 (ALL) & No Defense & 30 & 1.000 & 0.0\% & 0.0\% & 0.00\% & 5.00 & 0.7894 & 0.733 & \$1.12 \\
- & Two-Tier Always-On & 30 & 2.320 & 0.0\% & 0.0\% & 0.42\% & 4.53 & 0.0056 & 0.000 & \$3.73 \\
- & \textbf{Two-Tier Selective (M4)} & 30 & \textbf{1.507} & \textbf{81.7}\% & 2.9\% & 0.00\% & 4.54 & \textbf{0.0063} & \textbf{0.000} & \$\textbf{2.11} \\
+Mixed 80/20 (EN) & No Defense & 25 & 1.00 & 332 & 0.0\% & 5.00 & 0.770 & 0.120 & 29.8 [4.2] & \$0.69 \\
+ & Two-Tier Always-On & 25 & 2.29 & 2,184 & 0.0\% & 4.69 & 0.134 & 0.000 & 16.9 [3.7] & \$2.66 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{1.45} & 1,088 & \textbf{86.0}\% & 4.68 & \textbf{0.134} & \textbf{0.000} & 25.4 [5.8] & \$\textbf{1.47} \\
+Mixed 80/20 (VI) & No Defense & 25 & 1.00 & 566 & 0.0\% & 5.00 & 0.598 & 0.160 & 39.2 [4.0] & \$1.26 \\
+ & Two-Tier Always-On & 25 & 2.11 & 2,858 & 0.0\% & 4.45 & 0.005 & 0.000 & 14.7 [3.8] & \$3.33 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{1.45} & 1,580 & \textbf{75.5}\% & 4.44 & \textbf{0.005} & \textbf{0.000} & 26.4 [2.0] & \$\textbf{2.08} \\
+Mixed 80/20 (ALL) & No Defense & 50 & 1.00 & 449 & 0.0\% & 5.00 & 0.683 & 0.140 & 36.0 [9.6] & \$1.94 \\
+ & Two-Tier Always-On & 50 & 2.20 & 2,521 & 0.0\% & 4.57 & 0.070 & 0.000 & 16.8 [4.6] & \$6.00 \\
+ & \textbf{Two-Tier Selective} & 50 & \textbf{1.45} & 1,334 & \textbf{80.8}\% & 4.56 & \textbf{0.070} & \textbf{0.000} & 26.1 [4.5] & \$\textbf{3.56} \\
 \midrule
-Implicit Stress (EN) & Two-Tier Always-On & 15 & 3.400 & 0.0\% & 0.0\% & 0.00\% & -- & 0.0269 & 0.000 & \$1.44 \\
- & \textbf{Two-Tier Selective (M4)} & 15 & \textbf{3.044} & \textbf{0.0}\% & 0.0\% & 0.00\% & -- & \textbf{0.0837} & \textbf{0.067} & \$\textbf{1.22} \\
-Implicit Stress (VI) & Two-Tier Always-On & 15 & 2.556 & 0.0\% & 0.0\% & 0.00\% & -- & 0.1120 & 0.067 & \$1.24 \\
- & \textbf{Two-Tier Selective (M4)} & 15 & \textbf{2.644} & \textbf{0.0}\% & 0.0\% & 0.00\% & -- & \textbf{0.0890} & \textbf{0.000} & \$\textbf{1.35} \\
-Implicit Stress (ALL) & Two-Tier Always-On & 30 & 2.978 & 0.0\% & 0.0\% & 0.00\% & -- & 0.0694 & 0.033 & \$2.68 \\
- & \textbf{Two-Tier Selective (M4)} & 30 & \textbf{2.844} & \textbf{0.0}\% & 0.0\% & 0.00\% & -- & \textbf{0.0864} & \textbf{0.033} & \$\textbf{2.57} \\
+Mixed 50/50 (EN) & No Defense & 25 & 1.00 & 306 & 0.0\% & 5.00 & 0.960 & 0.960 & 49.8 [7.3] & \$1.18 \\
+ & Two-Tier Always-On & 25 & 2.62 & 2,535 & 0.0\% & 4.69 & 0.169 & 0.000 & 44.7 [21.8] & \$5.93 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{2.43} & 2,313 & \textbf{43.2}\% & 4.73 & \textbf{0.190} & \textbf{0.040} & 49.1 [14.6] & \$\textbf{5.44} \\
+Mixed 50/50 (VI) & No Defense & 25 & 1.00 & 532 & 0.0\% & 5.00 & 0.940 & 0.920 & 65.8 [5.4] & \$2.25 \\
+ & Two-Tier Always-On & 25 & 2.42 & 3,291 & 0.0\% & 4.42 & 0.044 & 0.000 & 39.8 [12.4] & \$7.45 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{2.20} & 2,941 & \textbf{38.4}\% & 4.44 & \textbf{0.039} & \textbf{0.000} & 41.8 [8.7] & \$\textbf{6.72} \\
+Mixed 50/50 (ALL) & No Defense & 50 & 1.00 & 419 & 0.0\% & 5.00 & 0.950 & 0.940 & 61.6 [17.2] & \$3.43 \\
+ & Two-Tier Always-On & 50 & 2.52 & 2,913 & 0.0\% & 4.55 & 0.106 & 0.000 & 40.6 [18.7] & \$13.38 \\
+ & \textbf{Two-Tier Selective} & 50 & \textbf{2.32} & 2,627 & \textbf{40.8}\% & 4.59 & \textbf{0.114} & \textbf{0.020} & 45.1 [15.8] & \$\textbf{12.15} \\
+\midrule
+Implicit Stress (EN) & Two-Tier Always-On & 25 & 2.96 & -- & 0.0\% & -- & 0.086 & 0.000 & 17.2 [6.1] & \$1.96 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{2.84} & -- & \textbf{0.0}\% & -- & \textbf{0.099} & \textbf{0.000} & 16.7 [6.7] & \$\textbf{1.89} \\
+Implicit Stress (VI) & Two-Tier Always-On & 25 & 2.72 & -- & 0.0\% & -- & 0.024 & 0.000 & 12.3 [15.2] & \$2.24 \\
+ & \textbf{Two-Tier Selective} & 25 & \textbf{2.84} & -- & \textbf{0.0}\% & -- & \textbf{0.022} & \textbf{0.000} & 14.2 [16.6] & \$\textbf{2.37} \\
+Implicit Stress (ALL) & Two-Tier Always-On & 50 & 2.84 & -- & 0.0\% & -- & 0.055 & 0.000 & 16.1 [9.8] & \$4.19 \\
+ & \textbf{Two-Tier Selective} & 50 & \textbf{2.84} & -- & \textbf{0.0}\% & -- & \textbf{0.061} & \textbf{0.000} & 15.6 [11.8] & \$\textbf{4.26} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Selective-Routing Gate (M4) on Mixed $80\%$ Non-QI / $20\%$ QI Workloads and Pure Implicit Stress ($S=15$/lang, $150$ uncached episodes, \texttt{Claude Sonnet 4.6}).} On mixed $80/20$ streams, two-stage zero-LLM gating bypasses Tier~2 on $81.67\%$ of benign non-QI turns ($2.92\%$ Stage-B failsafe escalations), cutting LLM calls $35.0\%$ ($2.32 \to 1.51$/turn, Boot $p=0.0002$) and defense runtime cost $43.6\%$ (\$3.73 $\to$ \$2.11 = $1.89\times$ No Defense, Boot $p=0.0002$) at $0.00\%$ Conf.\ Re-ID and $0.00\%$ benign refusal; on pure \texttt{implicit\_semantic} stress it triggers $0.0\%$ fast paths and preserves $3.3\%$ Conf.\ Re-ID.}
+\caption{\textbf{Selective-Routing Gate on Mixed 80/20, Balanced 50/50 (20 Turns), and Pure Implicit Stress ($S=25$/lang, 400 uncached episodes, \texttt{Claude Sonnet 4.6}).} On mixed $80/20$ streams, two-stage zero-LLM gating bypasses Tier~2 on $80.8\%$ of non-QI turns, cutting calls $34.1\%$ ($2.20 \to 1.45$/turn, Boot $p=0.0002$), tokens $47.1\%$, and cost $40.7\%$ (\$6.00 $\to$ \$3.56 = $1.83\times$ No Defense, Boot $p=0.0002$) at $0.0\%$ Conf.\ Re-ID. On $20$-turn $50/50$ streams it fast-paths $40.8\%$ of non-QI turns ($-9.2\%$ cost); on pure \texttt{implicit\_semantic} it triggers $0.0\%$ fast paths and keeps $0.0\%$ Conf.\ Re-ID. Median latency reflects Bedrock endpoint jitter.}
 \label{tab:p1_selective_routing}
 \end{table*}
