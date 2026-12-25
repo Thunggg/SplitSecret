@@ -1253,6 +1253,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     pp_en_conf_pct = float(pp_en_row["confident_reid_rate"]) * 100.0
     tt_en_util_v = float(tt_en_row["llm_judge_utility"])
     pp_en_util_v = float(pp_en_row["llm_judge_utility"])
+    tt_f1_en = float(tt_en_row["token_f1"])
+    pp_f1_en = float(pp_en_row["token_f1"])
     p_pp_vi_c = paired_lookup[("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt|confident_reid")]
     vi_raw_boot_s = _fmt_p(p_pp_vi["clust_boot_p"])
     vi_c_holm_s = _fmt_p(p_pp_vi_c["holm_clust_boot_p"])
@@ -1274,9 +1276,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"${pp_vi_top1_pct:.1f}\%$; {vi_sig_clause}) with Mean $P_1 \le {max(tt_en_p1_val, tt_vi_p1_val):.3f}$. "
             rf"After patching \texttt{{<thinking>}} CoT tag leaks in \texttt{{PrivacyPrompt}} ($4.45\%$ of unpatched turns, "
             rf"shifting EN Top-1 $45.0\% \to {pp_en_top1_pct:.1f}\%$, ${pp_en_conf_pct:.1f}\%$ Conf.), uncalibrated prompting "
-            rf"matches utility on EN (${pp_en_util_v:.2f}$ vs.\ ${tt_en_util_v:.2f}$) yet still under-bounds dense VI "
-            rf"districts ($P_1={pp_vi_p1_val:.3f}$ vs.\ ${tt_vi_p1_val:.3f}$) and lacks Sybil ledgers "
-            rf"(EN Boot $p={en_boot_s}$, Wilc.\ ${'p' + en_wilc_s if en_wilc_s.startswith('<') else 'p=' + en_wilc_s}$). "
+            rf"matches EN utility (${pp_en_util_v:.2f}$ vs.\ ${tt_en_util_v:.2f}$) with lower single-account EN Top-1 "
+            rf"(Holm Boot $p={en_boot_s}$, Wilc.\ ${'p' + en_wilc_s if en_wilc_s.startswith('<') else 'p=' + en_wilc_s}$; "
+            rf"\texttt{{Two-Tier}} spends budget up to $k_{{\min}}=5$ at higher Token-F1, ${tt_f1_en:.3f}$ vs.\ ${pp_f1_en:.3f}$), "
+            rf"yet still under-bounds dense VI districts ($P_1={pp_vi_p1_val:.3f}$ vs.\ ${tt_vi_p1_val:.3f}$) "
+            rf"and lacks cross-account Sybil ledgers. "
             r"\texttt{DP-PromptPerturb} uses turn-indexed randomized prompt coarsening "
             r"(exponential mechanism over abstraction levels $\{1,2,3\}$) without a cumulative $k_{\min}$ ledger, "
             r"while \texttt{PrivacyPrompt+Rw} ($16.6\%$ EN / $13.8\%$ VI) retains $15.0\%$ / $13.0\%$ Conf.\ Re-ID.}",
@@ -1698,7 +1702,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"{float(tt4_en['top1_linkage_rate'].iloc[2]) * 100:.1f}\%$) and $P_1$ "
             rf"(${float(tt4_en['mean_top1_prob'].iloc[0]):.3f} \to {float(tt4_en['mean_top1_prob'].iloc[2]):.3f}$), "
             rf"while keeping VI Top-1 at ${float(tt4_vi['top1_linkage_rate'].min()) * 100:.1f}$--"
-            rf"${float(tt4_vi['top1_linkage_rate'].max()) * 100:.1f}\%$ and $0.00$ Conf.\ Re-ID. Calls/ep list attack / pooled.}}",
+            rf"${float(tt4_vi['top1_linkage_rate'].max()) * 100:.1f}\%$ and $0.00$ Conf.\ Re-ID.}}",
             r"\label{tab:rq4_tradeoff}",
             r"\end{table*}",
         ]
@@ -3764,37 +3768,37 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\begin{table*}[t]",
             r"\centering",
             r"\small",
-            r"\setlength{\tabcolsep}{4pt}",
+            r"\setlength{\tabcolsep}{3.5pt}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}lllll@{}}",
             r"\toprule",
-            r"Validation Study & Scope & Reference / Baseline & \textbf{SplitSecret (Ours)} & Key Finding \\",
+            r"Study & Scope & Baseline Ref. & \textbf{SplitSecret (Ours)} & Key Finding \\",
             r"\midrule",
-            f"Minimal Static $k$ (Tab.~\\ref{{tab:p0_static_k}}) & "
-            f"{sk_tot_n} units ($S{{=}}12$--$25$) & "
-            f"Static $k$ ({sk_sq_mean:.2f} 1-QI, {sk_mt_mean:.2f} 4t) & "
-            f"{tt_en_u:.2f}/{tt_vi_u:.2f} atk, 4.25/4.17 1-QI & "
+            f"Static $k$ (Tab.~\\ref{{tab:p0_static_k}}) & "
+            f"{sk_tot_n} ($S{{=}}12$--$25$) & "
+            f"Static ({sk_sq_mean:.2f} 1-QI, {sk_mt_mean:.2f} 4t) & "
+            f"{tt_en_u:.2f}/{tt_vi_u:.2f} atk; 4.25/4.17 1-QI & "
             f"$+{tt_en_u - sk_en_u:.2f}$ EN (${'p' + p_sk_en if p_sk_en.startswith('<') else 'p=' + p_sk_en}$) \\\\",
-            f"DeepSeek Adv.\\ (Tab.~\\ref{{tab:p0_llm_adversary}}) & "
-            f"{n_adv_eps:,} eps ($S{{=}}50$) & "
-            f"No-Def {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\% Conf., DP VI $P_1{{=}}{llm_dp_vi_p1:.3f}$ & "
-            f"\\textbf{{{llm_tt_en_c:.0f}\\%/{llm_tt_vi_c:.0f}\\%}} Conf., $P_1{{=}}{llm_tt_en_p1:.3f}/{llm_tt_vi_p1:.3f}$ & "
-            f"VI $P_1$ ${llm_pp_vi_p1 / max(1e-6, llm_tt_vi_p1):.1f}\\times$ below PP \\\\",
-            "Routing \\& Sweep (Tabs.~\\ref{tab:p1_selective_routing},\\ref{tab:m6_sensitivity}) & "
-            f"{n_sel_tot} + {n_m6_ep} eps & "
+            f"DeepSeek (Tab.~\\ref{{tab:p0_llm_adversary}}) & "
+            f"{n_adv_eps:,} ($S{{=}}50$) & "
+            f"ND {llm_nd_en_c:.0f}/{llm_nd_vi_c:.0f}\\%, DP VI $P_1{{=}}{llm_dp_vi_p1:.3f}$ & "
+            f"\\textbf{{{llm_tt_en_c:.0f}/{llm_tt_vi_c:.0f}\\%}} Conf., $P_1{{=}}{llm_tt_en_p1:.3f}/{llm_tt_vi_p1:.3f}$ & "
+            f"VI $P_1$ ${llm_pp_vi_p1 / max(1e-6, llm_tt_vi_p1):.1f}\\times$ $<$ PP \\\\",
+            "Routing/Sweep (Tabs.~\\ref{tab:p1_selective_routing},\\ref{tab:m6_sensitivity}) & "
+            f"{n_sel_tot}+{n_m6_ep} eps & "
             f"Always-On \\${float(mx_alw['defense_runtime_cost_usd']):.2f} & "
-            f"{sel_fp:.1f}\\% fast-path, $-{sel_cost_red:.1f}\\%$ cost & "
+            f"{sel_fp:.1f}\\% fast, $-{sel_cost_red:.1f}\\%$ cost & "
             f"0\\% Conf.; sweep {m6_min_t1:.1f}--{m6_max_t1:.1f}\\% \\\\",
-            "Open-QI \\& FAISS (Tabs.~\\ref{tab:p1_multisubject_rag},\\ref{tab:p2_hybrid_open_qi}) & "
-            f"{len(df_ms)} + {len(df_p2_all) + len(df_p2_ben)} ({len(df_p2_all)} atk) eps & "
-            f"Single-ID {ms_s1:.1f}\\%, Canon.\\ 98\\% & "
-            f"FAISS \\textbf{{{ms_p1:.1f}\\%}}; Hyb/Cum \\textbf{{{hy_conf_pct:.0f}\\%/{cu_conf_pct:.0f}\\%}} & "
-            f"FAISS $4.1\\times$ lower; Cum $P_1{{=}}{cu_p1:.3f}$ \\\\",
+            "Open-QI/FAISS (Tabs.~\\ref{tab:p2_hybrid_open_qi},\\ref{tab:p1_multisubject_rag}) & "
+            f"{len(df_p2_all) + len(df_p2_ben)}+{len(df_ms)} eps & "
+            f"1-ID {ms_s1:.1f}\\%, Canon.\\ 98\\% & "
+            f"Hyb/Cum \\textbf{{{hy_conf_pct:.0f}/{cu_conf_pct:.0f}\\%}}; FAISS \\textbf{{{ms_p1:.1f}\\%}} & "
+            f"FAISS $4.1\\times$ $<$; $P_1{{=}}{cu_p1:.3f}$ \\\\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
             r"\caption{\textbf{Summary of Key Auxiliary Validations (Appendix Tables~\ref{tab:p0_static_k}--\ref{tab:p1_multisubject_rag}).} "
-            r"Prior-mismatch robustness and $k=8$ external human evaluation ($n=120$) appear in Appendix Tables~\ref{tab:paux_shift} and~\ref{tab:human_eval}.}",
+            r"Open-QI includes $250$ attack + $150$ benign episodes; prior-mismatch and $k=8$ human eval ($n=120$) appear in Tables~\ref{tab:paux_shift} and~\ref{tab:human_eval}.}",
             r"\label{tab:main_validations_summary}",
             r"\end{table*}",
         ]

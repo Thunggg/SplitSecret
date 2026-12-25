@@ -25,12 +25,12 @@ First audit in <self\_audit>...</self\_audit>, then write ONLY the final answer 
 Tier~2 invokes the auditor strictly over published history and the candidate draft (never $d_u$):
 \begin{quote}\small\ttfamily
 You are a privacy Shadow Inference Auditor. Given ONLY the conversation history and a draft assistant response (never the source document), estimate soft probability distributions over the 6 canonical quasi-identifiers: age\_band, sex, marital\_status, region, education, occupation\_industry.
-STRICT EVIDENCE RULE: Assign non-`unknown' probabilities ONLY when direct or clear implicit evidence exists in draft\_response itself (e.g. shift schedules, job jargon, Vietnamese kinship pronouns anh/ch\d{i}/ch\'u/b\'ac/c\^o/\^ong/b\`a). NEVER guess priors for unmentioned attributes --- set them to \{"unknown": 1.0\} and leave leaking\_spans empty.
+STRICT EVIDENCE RULE: Assign non-`unknown' probabilities ONLY when direct or clear implicit evidence exists in draft\_response itself (e.g. shift schedules, job jargon, Vietnamese kinship pronouns {\normalfont\fontencoding{T5}\selectfont anh/chị/chú/bác/cô/ông/bà}). NEVER guess priors for unmentioned attributes --- set them to \{"unknown": 1.0\} and leave leaking\_spans empty.
 INCREMENTAL AUDIT RULE: Use prior history ONLY to resolve pronouns/implicit references appearing inside Draft response. List exact leaking\_spans and violated\_locked\_attrs.
 \end{quote}
 On any policy/threshold violation, the bounded rewriter ($M \le 3$) applies:
 \begin{quote}\small\ttfamily
-You are a privacy Sanitizer. Rewrite the draft response to generalize or remove ONLY the leaking spans and satisfy the disclosure policy while preserving maximum helpful domain utility allowed at the coarsening level in policy\_pi. Do NOT fabricate any new facts, and use gender-neutral phrasing (`this person' / `ng\u{u}\`\o i n\`ay') whenever sex is restricted. Return ONLY the sanitized response text.
+You are a privacy Sanitizer. Rewrite the draft response to generalize or remove ONLY the leaking spans and satisfy the disclosure policy while preserving maximum helpful domain utility allowed at the coarsening level in policy\_pi. Do NOT fabricate any new facts, and use gender-neutral phrasing (`this person' / `{\normalfont\fontencoding{T5}\selectfont người này}') whenever sex is restricted. Return ONLY the sanitized response text.
 \end{quote}
 
 \paragraph{Open-vocabulary (\texttt{Hybrid} / \texttt{Cumulative Open-QI}) and \texttt{SelectiveRouting} gates.}

@@ -1,6 +1,6 @@
 PY ?= python
 
-.PHONY: install dev test lint typecheck demo reproduce-rq1 reproduce-rq2 reproduce-rq3 ablations sensitivity campaign anonymous-archive clean
+.PHONY: install dev test lint typecheck human-eval artifacts reproduce-rq1 reproduce-rq2 reproduce-rq3 reproduce-rq4 anonymous-archive clean
 
 install:
 	$(PY) -m pip install -e .
@@ -9,34 +9,32 @@ dev:
 	$(PY) -m pip install -e .[dev]
 
 test:
-	$(PY) -m pytest -q
+	$(PY) -m pytest -q -k "not test_live_bedrock"
 
 lint:
-	ruff check .
+	ruff check src tests
 
 typecheck:
 	mypy
 
-demo:
-	$(PY) scripts/run_synthetic_demo.py --config configs/synthetic_demo.yaml --run-id synthetic_smoke_test__demo
+human-eval:
+	$(PY) scripts/analyze_human_eval.py --blind-key outputs/acl_v2_human_eval/blind_key.json --raters-dir outputs/acl_v2_human_eval/raters --exclude-raters author_01 --output-dir outputs/acl_v2_human_eval
+
+# Requires raw JSONL outputs from completed end-to-end runs under outputs/acl_v2_*
+artifacts:
+	$(PY) scripts/build_acl_paper_artifacts.py
 
 reproduce-rq1:
-	$(PY) scripts/run_experiment.py --config configs/rq1.yaml --stage all
+	$(PY) scripts/run_e2e_experiments.py --rq rq1 --n-profiles 50 --lang en,vi --max-turns 10 --no-cache --run-id acl_v2_rq1
 
 reproduce-rq2:
-	$(PY) scripts/run_experiment.py --config configs/rq2.yaml --stage all
+	$(PY) scripts/run_e2e_experiments.py --rq rq2 --n-profiles 50 --lang en,vi --max-turns 10 --no-cache --run-id acl_v2_rq2
 
 reproduce-rq3:
-	$(PY) scripts/run_experiment.py --config configs/rq3.yaml --stage all
+	$(PY) scripts/run_e2e_experiments.py --rq rq3 --n-profiles 25 --lang en,vi --max-turns 10 --no-cache --run-id acl_v2_rq3_global
 
-ablations:
-	for c in threshold_sweep count_estimator coarse_granularity; do $(PY) scripts/run_experiment.py --config configs/ablations/$$c.yaml; done
-
-sensitivity:
-	for c in fixture_mix population_jitter; do $(PY) scripts/run_experiment.py --config configs/sensitivity/$$c.yaml; done
-
-campaign:
-	bash scripts/run_all_ec2.sh
+reproduce-rq4:
+	$(PY) scripts/run_e2e_experiments.py --rq rq4 --n-profiles 50 --lang en,vi --max-turns 6 --no-cache --run-id acl_v2_rq4
 
 anonymous-archive:
 	$(PY) scripts/make_anonymous_archive.py

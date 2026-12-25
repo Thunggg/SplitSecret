@@ -1,15 +1,17 @@
 # Compute & Environment Guide
 
-## 1. Offline Verification & Paper Artifacts (CPU Only)
+## 1. Offline Verification & Human-Eval Reports Directly on Unpacked Zip (CPU Only)
 
-All unit tests, code-quality checks, statistical bootstrap/Wilcoxon analyses, human-evaluation reports, and LaTeX paper tables/figures run offline on CPU (`0` API calls):
+Unit tests, linting, and anonymized human-evaluation report generation run directly offline on CPU immediately after unpacking the archive (`0` API calls):
 
 ```bash
 python -m pip install -e .[dev]
 ruff check src tests
 pytest -q -k "not test_live_bedrock"
-python scripts/build_acl_paper_artifacts.py
+python scripts/analyze_human_eval.py --blind-key outputs/acl_v2_human_eval/blind_key.json --raters-dir outputs/acl_v2_human_eval/raters --exclude-raters author_01 --output-dir outputs/acl_v2_human_eval
 ```
+
+Regenerating `paper/generated/{tables,figures}` with `python scripts/build_acl_paper_artifacts.py` runs offline on CPU once the raw JSONL logs under `outputs/acl_v2_*` have been produced or mounted.
 
 ## 2. Full End-to-End LLM & GPU Runs
 
