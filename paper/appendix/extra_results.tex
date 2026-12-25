@@ -46,7 +46,7 @@ Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paire
 \end{figure*}
 
 \subsection{Subject-Clustered Paired Tests and Holm--Bonferroni Summary}
-Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=50$ unique subjects, $n=100$ episodes/lang), RQ2 ($S=50$, $n=150$/lang), and RQ3 Sybil Ablation ($S=25$, $n=100$/lang), alongside Holm--Bonferroni adjusted $p$-values across all $22$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates, \texttt{seed=42}).
+Table~\ref{tab:paired_pvals} consolidates subject-clustered two-sided significance tests across RQ1 ($S=50$ unique subjects, $n=100$ episodes/lang), RQ2 ($S=50$, $n=150$/lang), and RQ3 Sybil Ablation ($S=25$, $n=100$/lang), alongside Holm--Bonferroni adjusted $p$-values \citep{holm1979simple} across all $22$ primary comparisons ($B=10{,}000$ cluster bootstrap replicates \citealp{efron1993introduction}, \texttt{seed=42}, and clustered Wilcoxon signed-rank tests \citealp{wilcoxon1945individual}).
 
 \input{generated/tables/tab_paired_pvals}
 
