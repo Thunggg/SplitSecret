@@ -131,4 +131,6 @@ Table~\ref{tab:p1_selective_routing} evaluates two-stage zero-LLM selective rout
 \subsection{Multi-Subject Open-Corpus FAISS Retrieval Intersection}
 Table~\ref{tab:p1_multisubject_rag} benchmarks open-corpus FAISS retrieval without \texttt{subject\_filter} ($\mathrm{top}\text{-}k=4$, $25$ pairs/lang, $|S_{\mathrm{ret}}|=4.0$ distinct subjects per query). Whereas open retrieval leaks $69.0\%$ pooled Any Top-1 ($50.0\%$ Conf.\ Re-ID) under \texttt{No Defense} and protecting only the primary hit $S_{\mathrm{ret}}[0]$ still leaks $14.4\%$ Any Top-1 ($0.0\%$ Conf.\ Re-ID, Max $P_1=0.108$), SplitSecret's multi-subject intersection ($\max_{s\in S_{\mathrm{ret}}}\ell_{\pi_s}(a)$ + joint ledger commits) cuts pooled Any Top-1 $4.1\times$ to $3.5\%$ ($6.2\%$ EN / $0.8\%$ VI; Boot $p=0.0004$) and $19.6\times$ vs.\ \texttt{No Defense} ($p=0.0002$) with $0.0\%$ Any Conf.\ Re-ID.
 
+\FloatBarrier
+\makeatletter\setlength{\@dblfptop}{0pt}\makeatother
 \input{generated/tables/tab_p1_multisubject_rag}
