@@ -1,12 +1,13 @@
 # Fdb version 4
-["bibtex main"] 1798175564.86564 "main.aux" "main.bbl" "main" 1798175565.21202 0
+["bibtex main"] 1798176514.82149 "main.aux" "main.bbl" "main" 1798176518.34098 0
   "./acl_natbib.bst" 1795433348 47393 bb9ea745fc0a84096e0948d1c1b99bbe ""
-  "main.aux" 1798175564 66640 96f7d5f6629bed539ba7fe83a389825a "pdflatex"
+  "./references_verified.bib" 1798169022 22425 3fd6c13cc761198b5fa0ca0df5cbfaf8 ""
+  "main.aux" 1798176517 77406 13363eae9a999d4ea721813c7c717ce8 "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1798175558.82233 "e:/NCKH/SplitSecret/implementation/paper/main.tex" "main.pdf" "main" 1798175565.21227 0
+["pdflatex"] 1798176515.17618 "e:/NCKH/SplitSecret/implementation/paper/main.tex" "main.pdf" "main" 1798176518.34175 0
   "C:/Program Files/MiKTeX/tex/latex/algorithmicx/algorithmicx.sty" 1114610400 26750 ce139c05a983e19ddca355b43e29c395 ""
   "C:/Program Files/MiKTeX/tex/latex/algorithmicx/algpseudocode.sty" 1114610520 3457 d9077efe6b74c5a094199256af8d7d9a ""
   "C:/Program Files/MiKTeX/tex/latex/algorithms/algorithm.sty" 1251549064 3349 15763257e50278eef5db1952ccde229c ""
@@ -301,11 +302,11 @@
   "C:/Users/ASUS/AppData/Local/Programs/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
   "C:/Users/ASUS/AppData/Local/Programs/MiKTeX/tex/latex/xkeyval/xkeyval.sty" 1656236919 4937 4ce600ce9bd4ec84d0250eb6892fcf4f ""
   "acl.sty" 1795433348 11927 e2c027f483aa40e577ed34264c8b0655 ""
-  "appendix/extra_results.tex" 1798170198 19227 a24e8f25626700e2b50c5534c582f60d ""
+  "appendix/extra_results.tex" 1798176502 19456 4be5059fcb22170c8d86b8c493bb5fbe ""
   "appendix/implementation_details.tex" 1798167148 9471 06a52c1906540f6905a46b353bf4eef1 ""
   "e:/NCKH/SplitSecret/implementation/paper/main.tex" 1798175438 1306 a93632cbc35e2c3a2d82e643b4bdb190 ""
   "figures/fig_overview.tex" 1798141827 2191 db44f949787c6abc702a569324ee1cdb ""
-  "figures/fig_pipeline.tex" 1798175550 1404 4b0f89d181065900d93f3f20df9e7bb0 ""
+  "figures/fig_pipeline.tex" 1798175714 1410 cc3949699a10380dde80ae3b10f103a6 ""
   "figures/tikz_styles.tex" 1795438584 1603 57f24303f097dbec3e65b776d3e8848a ""
   "generated/figures/fig_rq1_main_comparison.pdf" 1798167184 27639 08d50952905fbd85f67978d38d46ad39 ""
   "generated/figures/fig_rq2_ablation_cost.pdf" 1798167185 27644 9860f0e95179822e80bfd960dd96c13e ""
@@ -334,9 +335,9 @@
   "generated/tables/tab_rq3_cross_model.tex" 1798167181 2165 15e5ed5080a8c096d5b9eb23e8126d0a ""
   "generated/tables/tab_rq3_sybil_ablation.tex" 1798167181 4213 349a32587be2002568c2e5bb64992666 ""
   "generated/tables/tab_rq4_tradeoff.tex" 1798167181 1891 18357652f96539daac766f089410defe ""
-  "main.aux" 1798175564 66640 96f7d5f6629bed539ba7fe83a389825a "pdflatex"
-  "main.bbl" 1798175565 22526 5663438c2feba3947c1c58c12c864731 "bibtex main"
-  "main.out" 1798175564 8324 fb71a989d8766c63eb0b757bb83806be "pdflatex"
+  "main.aux" 1798176517 77406 13363eae9a999d4ea721813c7c717ce8 "pdflatex"
+  "main.bbl" 1798176515 22526 5663438c2feba3947c1c58c12c864731 "bibtex main"
+  "main.out" 1798176517 8324 fb71a989d8766c63eb0b757bb83806be "pdflatex"
   "main.tex" 1798175438 1306 a93632cbc35e2c3a2d82e643b4bdb190 ""
   "sections/abstract.tex" 1798163569 1555 d213d306221cf938c4d35c9a7ccb03e9 ""
   "sections/conclusion.tex" 1798168229 1246 2030092bac00273497442f1701804d04 ""
@@ -354,5 +355,3 @@
   "main.out"
   "main.pdf"
   (rewritten before read)
-  "main.aux"
-  "main.out"
