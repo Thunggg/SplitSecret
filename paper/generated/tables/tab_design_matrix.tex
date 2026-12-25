@@ -13,7 +13,7 @@ RQ3 Per-User vs.\ Global & 25 & 2 (syb, imp) & 1,200 & 1,200 & 800 Global + 400 
 RQ4 Trade-off + Guard GPU & 50 & 1+1 (dir, ben) & 1,800 & 1,800 & 1,200 API (+1,663 Judge backfill) + 600 GPU Guard ($k{=}3,5,10$; atk+ben) \\
 LLM Adversary (DeepSeek) & 50 & 2 (dir, imp) & 1,000 & 1,000 & 1,000 fresh DeepSeek V3.2 calibrated evals (incl.\ 200 patched PP) \\
 Minimal Static $k$ & 12--25 & atk+sq+4t ben & 174 & 174 & 100\% uncached Minimal Static-$k$ (100 atk + 24 single-QI + 50 4t subj) \\
-DP-Perturb Sybil + Benign & 12--25 & syb+sq+4t ben & 274 & 274 & 100\% uncached DP-Perturb (200 Sybil + 24 1-QI + 50 4t subj) \\
+Sybil Baselines (DP+PP) + Ben. & 12--25 & syb+sq+4t ben & 324 & 324 & 100\% uncached (200 DP + 50 PP Sybil + 24 1-QI + 50 4t subj) \\
 Multi-Subject FAISS RAG & 25 pairs & top-k=4 open & 150 & 150 & 100\% uncached open-corpus FAISS top-$k{=}4$ (50 pairs $\times$ 3 regimes) \\
 Open-QI Gates (Hyb/Cum) & 25 & unst+non-QI & 400 & 400 & 100\% uncached (250 unst atk across 5 defenses + 150 non-QI probes) \\
 Selective-Routing Gate & 25 & 80/20+50/50+imp & 400 & 400 & 100\% uncached (150 mixed 80/20 + 150 mixed 50/50 + 100 implicit\_only) \\
@@ -23,10 +23,10 @@ Suppl.\ PassiveRefusal + Ben. & 12--25 & atk+6-QI+DoS & 254 & 197 & 100 PR atk +
 Suppl.\ Prior-Mismatch & 20 & 2 (dir, imp) & 160 & 160 & 100\% uncached suppl.\ matched S=20 cohort (Dirichlet + Domain Skew) \\
 Suppl.\ Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached suppl.\ S=20 EN (Llama 3.3 + Nova Pro + Sonnet aud.) \\
 \midrule
-\textbf{Total Active Suite} & 10--50 & -- & \textbf{8,832} & \textbf{8,772} & Full V2 + supplementary benchmark suite \\
+\textbf{Total Active Suite} & 10--50 & -- & \textbf{8,882} & \textbf{8,822} & Full V2 + supplementary benchmark suite \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Execution Matrix (8,772 unique fresh runs across up to $50$ EN / $50$ VI subjects; 8,832 evaluations incl.\ 60 cache/replay hits).} Unique runs comprise 7,972 fresh Bedrock API executions ($>\$0$) plus 800 real GPU \texttt{Llama-Guard-3-8B} runs (0\% mock).}
+\caption{\textbf{Experimental Design \& Execution Matrix (8,822 unique fresh runs across up to $50$ EN / $50$ VI subjects; 8,882 evaluations incl.\ 60 cache/replay hits).} Unique runs comprise 8,022 fresh Bedrock API executions ($>\$0$) plus 800 real GPU \texttt{Llama-Guard-3-8B} runs (0\% mock).}
 \label{tab:design_matrix}
 \end{table*}

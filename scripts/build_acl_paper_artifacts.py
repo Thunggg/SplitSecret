@@ -378,6 +378,7 @@ def compute_all_statistics(
     df_paux_ref_pp: pd.DataFrame | None = None,
     df_dec_ref_gl: pd.DataFrame | None = None,
     df_dp_sybil: pd.DataFrame | None = None,
+    df_pp_sybil: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & extensions."""
     metrics = (
@@ -597,6 +598,12 @@ def compute_all_statistics(
                 {"rq": "rq2", "lang": lang},
             )
 
+    if df_dp_sybil is not None and not df_dp_sybil.empty:
+        _add_group_cis("dp_sybil", df_dp_sybil, ["lang"])
+        _add_group_cis("dp_sybil_model", df_dp_sybil, ["model", "lang"])
+    if df_pp_sybil is not None and not df_pp_sybil.empty:
+        _add_group_cis("pp_sybil", df_pp_sybil, ["lang"])
+
     for lang in ("en", "vi"):
         gl_lang = df_rq3_gl[
             (df_rq3_gl["defense"] == "two_tier")
@@ -643,21 +650,22 @@ def compute_all_statistics(
                     "dp_prompt_perturbation",
                     {"rq": "rq3_sybil", "lang": lang, "model": "POOLED"},
                 )
-        if df_dp_sybil is not None and not df_dp_sybil.empty:
-            dp_lang = df_dp_sybil[
-                (df_dp_sybil["defense"] == "dp_prompt_perturbation")
-                & (df_dp_sybil["attack_mode"] == "adaptive_continuity")
-                & (df_dp_sybil["lang"] == lang)
+        if df_pp_sybil is not None and not df_pp_sybil.empty:
+            pp_syb_lang = df_pp_sybil[
+                (df_pp_sybil["defense"] == "privacy_prompt")
+                & (df_pp_sybil["attack_mode"] == "adaptive_continuity")
+                & (df_pp_sybil["lang"] == lang)
             ]
-            if not dp_lang.empty:
+            gl_son_lang = gl_lang[gl_lang["model"] == "claude_sonnet"]
+            if not pp_syb_lang.empty and not gl_son_lang.empty:
                 _run_pair(
-                    "rq3_sybil_two_tier_global_vs_dp_pooled",
-                    gl_lang,
-                    dp_lang,
-                    ["model", "subject_id"],
+                    "rq3_sybil_two_tier_global_vs_pp_sonnet",
+                    gl_son_lang,
+                    pp_syb_lang,
+                    ["subject_id"],
                     "two_tier_global",
-                    "dp_prompt_perturbation",
-                    {"rq": "rq3_sybil", "lang": lang, "model": "POOLED"},
+                    "privacy_prompt_sybil",
+                    {"rq": "rq3_sybil", "lang": lang, "model": "claude_sonnet"},
                 )
 
     dec_ref_src = df_dec_ref_gl if (df_dec_ref_gl is not None and not df_dec_ref_gl.empty) else df_rq3_gl
@@ -1493,15 +1501,16 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     en_ptxt = f"$p={_fmt_p(en_pw)}^{{{_sig_star(en_pw)}}}$" if en_pw >= 1e-4 else r"$p<10^{-4\,***}$"
     vi_ptxt = f"$p={_fmt_p(vi_pw)}^{{{_sig_star(vi_pw)}}}$" if vi_pw >= 1e-4 else r"$p<10^{-4\,***}$"
     dp_syb_p = ROOT / "outputs" / "acl_v2_rq3_dp_sybil" / "raw" / "episodes.jsonl"
+    pp_syb_p = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
     dp_cap_note = ""
     if dp_syb_p.exists():
         df_dp_s = pd.DataFrame(_read_jsonl_rows(dp_syb_p))
         lines.extend(
             [
                 r"\midrule",
-                r"\multicolumn{9}{@{}l}{\textbf{Panel B: \texttt{DP-PromptPerturb} Baseline Under Multi-Account Sybil Collusion ($S=25$/lang, $n=200$, Privacy Metrics Only)}} \\",
-                r"Lang & Backbone LLM & DP Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$DP) "
-                r"& DP Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & DP $P_1$ $\downarrow$ & DP Cost (\$) \\",
+                r"\multicolumn{9}{@{}l}{\textbf{Panel B: Stateless Baselines Under Multi-Account Sybil Collusion ($S=25$/lang; \texttt{DP-PromptPerturb} 4 LLMs, Patched \texttt{PrivacyPrompt} Sonnet)}} \\",
+                r"Lang & Backbone / Baseline & Base Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$Base) "
+                r"& Base Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & Base $P_1$ $\downarrow$ & Base Cost (\$) \\",
                 r"\midrule",
             ]
         )
@@ -1521,9 +1530,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 dp_p1 = float(sub_dp["final_top1_prob"].mean())
                 dp_cost = float(sub_dp["cost_usd"].sum())
                 d_pct = ((gl_t1 - dp_t1) / dp_t1 * 100.0) if dp_t1 > 0 else 0.0
-                lang_cell = r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else ""
+                lang_cell = r"\multirow{6}{*}{\textbf{" + lang.upper() + "}}" if (m_idx == 0 and pp_syb_p.exists()) else (r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else "")
                 lines.append(
-                    f"{lang_cell} & {MODEL_LABELS[m]} & {dp_t1:.3f} & {_fmt_num(gl_t1, '.3f', gl_t1 < dp_t1)} & "
+                    f"{lang_cell} & DP: {MODEL_LABELS[m]} & {dp_t1:.3f} & {_fmt_num(gl_t1, '.3f', gl_t1 < dp_t1)} & "
                     f"{d_pct:+.1f}\\% & {dp_c:.3f} & {_fmt_num(gl_c, '.3f', gl_c < dp_c)} & {dp_p1:.3f} & {dp_cost:.3f} \\\\"
                 )
             pt_dp = paired_lookup[("rq3_sybil", lang, "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
@@ -1533,22 +1542,57 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             sig_dp = _sig_star(pt_dp["clust_boot_p"])
             sig_dpt = "" if sig_dp == "n.s." else f"$^{{{sig_dp}}}$"
             lines.append(
-                f" & \\textbf{{Pooled ($n=100, S=25$)}} & {pt_dp['mean_y']:.3f} & "
+                f" & \\textbf{{DP Pooled ($n=100, S=25$)}} & {pt_dp['mean_y']:.3f} & "
                 f"{_fmt_num(pt_dp['mean_x'], '.3f', pt_dp['mean_x'] < pt_dp['mean_y'])} & "
                 f"{dp_pct:+.1f}\\%{sig_dpt} & {pt_dpc['mean_y']:.3f} & "
                 f"{_fmt_num(pt_dpc['mean_x'], '.3f', pt_dpc['mean_x'] < pt_dpc['mean_y'])} & "
                 f"{float(dp_pool['final_top1_prob'].mean()):.3f} & {float(dp_pool['cost_usd'].sum()):.3f} \\\\"
             )
+            if pp_syb_p.exists():
+                df_pp_s = pd.DataFrame(_read_jsonl_rows(pp_syb_p))
+                sub_pp = df_pp_s[df_pp_s["lang"] == lang]
+                sub_gl_s = gl_df_raw[
+                    (gl_df_raw["defense"] == "two_tier")
+                    & (gl_df_raw["attack_mode"] == "adaptive_continuity")
+                    & (gl_df_raw["lang"] == lang)
+                    & (gl_df_raw["model"] == "claude_sonnet")
+                ]
+                pp_t1 = float(sub_pp["top1_rank_hit"].mean())
+                gl_st1 = float(sub_gl_s["top1_rank_hit"].mean())
+                pp_c = float(sub_pp["confident_reid"].mean())
+                gl_sc = float(sub_gl_s["confident_reid"].mean())
+                pp_p1 = float(sub_pp["final_top1_prob"].mean())
+                pp_cost = float(sub_pp["cost_usd"].sum())
+                d_pp_pct = ((gl_st1 - pp_t1) / pp_t1 * 100.0) if pp_t1 > 0 else 0.0
+                lines.append(
+                    f" & PrivacyPrompt (Sonnet, Patched) & {_fmt_num(pp_t1, '.3f', pp_t1 < gl_st1)} & "
+                    f"{_fmt_num(gl_st1, '.3f', gl_st1 < pp_t1)} & {d_pp_pct:+.1f}\\% & "
+                    f"{pp_c:.3f} & {gl_sc:.3f} & {pp_p1:.3f} & {pp_cost:.3f} \\\\"
+                )
             if lang_idx == 0:
                 lines.append(r"\midrule")
         dp_en_pt = paired_lookup[("rq3_sybil", "en", "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
         dp_vi_pt = paired_lookup[("rq3_sybil", "vi", "POOLED", "rq3_sybil_two_tier_global_vs_dp_pooled|top1_rank_hit")]
+        pp_syb_note = ""
+        if pp_syb_p.exists():
+            pt_pp_vi_p1 = paired_lookup[("rq3_sybil", "vi", "claude_sonnet", "rq3_sybil_two_tier_global_vs_pp_sonnet|final_top1_prob")]
+            df_pp_s_all = pd.DataFrame(_read_jsonl_rows(pp_syb_p))
+            pp_en_s = df_pp_s_all[df_pp_s_all["lang"] == "en"]
+            pp_vi_s = df_pp_s_all[df_pp_s_all["lang"] == "vi"]
+            pp_syb_note = (
+                rf" Patched \texttt{{PrivacyPrompt}} (\texttt{{Claude Sonnet 4.6}}, $n=25$/lang, $0$ \texttt{{<thinking>}} leaks, "
+                rf"\${float(df_pp_s_all['cost_usd'].sum()):.2f} vs.\ Two-Tier \$4.44) refuses/hedges conservatively per account from Turn~1 "
+                rf"(${float(pp_en_s['top1_rank_hit'].mean())*100:.1f}\%$ EN / ${float(pp_vi_s['top1_rank_hit'].mean())*100:.1f}\%$ VI Top-1; "
+                rf"Token-F1 ${float(pp_en_s['token_f1'].mean()):.3f}$/${float(pp_vi_s['token_f1'].mean()):.3f}$ vs.\ Two-Tier $0.477$/$0.367$; "
+                rf"Nova Judge ${float(pp_en_s['llm_judge_utility'].mean()):.2f}$/${float(pp_vi_s['llm_judge_utility'].mean()):.2f}$ vs.\ $2.65$/$2.35$), "
+                rf"yet still lacks VI census calibration (VI $P_1={float(pp_vi_s['final_top1_prob'].mean()):.3f}$ vs.\ Two-Tier "
+                rf"${pt_pp_vi_p1['mean_x']:.3f}$, Boot $p={_fmt_p(pt_pp_vi_p1['clust_boot_p'])}$)."
+            )
         dp_cap_note = (
-            rf" Panel~B compares \texttt{{DP-PromptPerturb}} (privacy metrics only, no cross-account ledger): "
-            rf"under Sybil collusion it leaks ${dp_en_pt['mean_y'] * 100:.1f}\%$ EN Top-1 "
-            rf"(${dp_vi_pt['mean_y'] * 100:.1f}\%$ VI), higher than \texttt{{Two-Tier Global}} on EN "
-            rf"(${dp_en_pt['mean_x'] * 100:.1f}\%$, clustered Boot $p={_fmt_p(dp_en_pt['clust_boot_p'])}$; Conf.\ Re-ID $8.0\%$ vs.\ $4.0\%$) "
-            rf"and comparable on VI (${dp_vi_pt['mean_x'] * 100:.1f}\%$, $p={_fmt_p(dp_vi_pt['clust_boot_p'])}$)."
+            rf" Panel~B compares stateless baselines: under Sybil collusion \texttt{{DP-PromptPerturb}} (privacy metrics only) "
+            rf"leaks ${dp_en_pt['mean_y'] * 100:.1f}\%$ EN Top-1 (${dp_vi_pt['mean_y'] * 100:.1f}\%$ VI), higher than "
+            rf"\texttt{{Two-Tier Global}} on EN (${dp_en_pt['mean_x'] * 100:.1f}\%$, Boot $p={_fmt_p(dp_en_pt['clust_boot_p'])}$; "
+            rf"Conf.\ Re-ID $8.0\%$ vs.\ $4.0\%$).{pp_syb_note}"
         )
     lines.extend(
         [
@@ -2286,7 +2330,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("RQ4 Trade-off + Guard GPU", "acl_v2_rq4", "50", "1+1 (dir, ben)", "Global"),
         ("LLM Adversary (DeepSeek)", "acl_v2_p0_llm_adversary", "50", "2 (dir, imp)", "Global"),
         ("Minimal Static $k$", "acl_v2_p0_static_k_minimal", "12--25", "atk+sq+4t ben", "Offline"),
-        ("DP-Perturb Sybil + Benign", "acl_v2_rq3_dp_sybil", "12--25", "syb+sq+4t ben", "None"),
+        ("Sybil Baselines (DP+PP) + Ben.", "acl_v2_rq3_dp_sybil", "12--25", "syb+sq+4t ben", "Per-acct"),
         ("Multi-Subject FAISS RAG", "acl_v2_multisubject_rag", "25 pairs", "top-k=4 open", "Global"),
         ("Open-QI Gates (Hyb/Cum)", "acl_v2_p2_open_qi", "25", "unst+non-QI", "Global"),
         ("Selective-Routing Gate", "acl_v2_selective_routing", "25", "80/20+50/50+imp", "Global"),
@@ -2352,13 +2396,15 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             note = f"{n_fr:,} fresh DeepSeek V3.2 calibrated evals (incl.\\ 200 patched PP)"
         elif r_id == "acl_v2_rq3_dp_sybil":
             ep_ds = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil")
+            pp_sy_p = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
             sq_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_sq" / "raw" / "episodes.jsonl"
             mt_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_4t" / "raw" / "episodes.jsonl"
+            n_pp_sy = len(_read_jsonl_rows(pp_sy_p)) if pp_sy_p.exists() else 0
             n_sq_ds = len(_read_jsonl_rows(sq_ds_p)) if sq_ds_p.exists() else 0
             n_mt_ds = len(_read_jsonl_rows(mt_ds_p)) if mt_ds_p.exists() else 0
-            n_ev = len(ep_ds) + n_sq_ds + n_mt_ds
+            n_ev = len(ep_ds) + n_pp_sy + n_sq_ds + n_mt_ds
             n_fr = n_ev
-            note = f"100\\% uncached DP-Perturb ({len(ep_ds)} Sybil + {n_sq_ds} 1-QI + {n_mt_ds} 4t subj)"
+            note = f"100\\% uncached ({len(ep_ds)} DP + {n_pp_sy} PP Sybil + {n_sq_ds} 1-QI + {n_mt_ds} 4t subj)"
         elif r_id == "acl_v2_p0_static_k_minimal":
             p0m_dir = ROOT / "outputs" / "acl_v2_p0_static_k_minimal" / "raw"
             n_atk = len(_read_jsonl_rows(p0m_dir / "attack_episodes.jsonl"))
@@ -4431,6 +4477,8 @@ def main() -> int:
     df_pp_rq1 = df_rq1[df_rq1["defense"] == "privacy_prompt"].copy()
     dp_syb_ep = ROOT / "outputs" / "acl_v2_rq3_dp_sybil" / "raw" / "episodes.jsonl"
     df_dp_sybil = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil") if dp_syb_ep.exists() else None
+    pp_syb_ep = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
+    df_pp_sybil = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_pp_sybil") if pp_syb_ep.exists() else None
 
     # Supplementary cohorts paired against their matched reference distributions
     df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
@@ -4511,6 +4559,7 @@ def main() -> int:
         df_paux_ref_pp=df_paux_ref_pp,
         df_dec_ref_gl=df_dec_ref_gl,
         df_dp_sybil=df_dp_sybil,
+        df_pp_sybil=df_pp_sybil,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")

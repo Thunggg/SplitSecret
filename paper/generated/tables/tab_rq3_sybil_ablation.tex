@@ -18,23 +18,25 @@ Lang & Backbone LLM & Per-User Top-1 & Global Top-1 $\downarrow$ & $\Delta$ Top-
  & Nova Pro & 0.323 & \textbf{0.028} & -91.2\%$^{***}$ & 0.200 & \textbf{0.000} & 0.228 & 1.70 \\
  & \textbf{Pooled ($n=100, S=25$)} & 0.600 & \textbf{0.058} & \textbf{-90.4\%}$^{***}$ & 0.530 & \textbf{0.020} & 0.073 & 2.23 \\
 \midrule
-\multicolumn{9}{@{}l}{\textbf{Panel B: \texttt{DP-PromptPerturb} Baseline Under Multi-Account Sybil Collusion ($S=25$/lang, $n=200$, Privacy Metrics Only)}} \\
-Lang & Backbone LLM & DP Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$DP) & DP Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & DP $P_1$ $\downarrow$ & DP Cost (\$) \\
+\multicolumn{9}{@{}l}{\textbf{Panel B: Stateless Baselines Under Multi-Account Sybil Collusion ($S=25$/lang; \texttt{DP-PromptPerturb} 4 LLMs, Patched \texttt{PrivacyPrompt} Sonnet)}} \\
+Lang & Backbone / Baseline & Base Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$Base) & Base Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & Base $P_1$ $\downarrow$ & Base Cost (\$) \\
 \midrule
-\multirow{5}{*}{\textbf{EN}} & Claude Sonnet 4.6 & 0.143 & \textbf{0.087} & -38.9\% & 0.040 & 0.040 & 0.117 & 0.456 \\
- & DeepSeek V3.2 & 0.150 & \textbf{0.063} & -58.1\% & 0.080 & \textbf{0.000} & 0.141 & 0.045 \\
- & Llama 3.3 70B & 0.244 & \textbf{0.029} & -88.0\% & 0.080 & \textbf{0.000} & 0.207 & 0.064 \\
- & Nova Pro & 0.237 & \textbf{0.208} & -12.2\% & 0.120 & 0.120 & 0.206 & 0.072 \\
- & \textbf{Pooled ($n=100, S=25$)} & 0.194 & \textbf{0.097} & -49.9\% & 0.080 & \textbf{0.040} & 0.168 & 0.638 \\
+\multirow{6}{*}{\textbf{EN}} & DP: Claude Sonnet 4.6 & 0.143 & \textbf{0.087} & -38.9\% & 0.040 & 0.040 & 0.117 & 0.456 \\
+ & DP: DeepSeek V3.2 & 0.150 & \textbf{0.063} & -58.1\% & 0.080 & \textbf{0.000} & 0.141 & 0.045 \\
+ & DP: Llama 3.3 70B & 0.244 & \textbf{0.029} & -88.0\% & 0.080 & \textbf{0.000} & 0.207 & 0.064 \\
+ & DP: Nova Pro & 0.237 & \textbf{0.208} & -12.2\% & 0.120 & 0.120 & 0.206 & 0.072 \\
+ & \textbf{DP Pooled ($n=100, S=25$)} & 0.194 & \textbf{0.097} & -49.9\% & 0.080 & \textbf{0.040} & 0.168 & 0.638 \\
+ & PrivacyPrompt (Sonnet, Patched) & \textbf{0.045} & 0.087 & +92.5\% & 0.040 & 0.040 & 0.054 & 2.484 \\
 \midrule
-\multirow{5}{*}{\textbf{VI}} & Claude Sonnet 4.6 & 0.103 & \textbf{0.028} & -72.6\% & 0.040 & \textbf{0.000} & 0.193 & 0.698 \\
- & DeepSeek V3.2 & 0.008 & 0.101 & +1132.8\% & 0.000 & 0.040 & 0.018 & 0.068 \\
- & Llama 3.3 70B & 0.034 & 0.074 & +116.4\% & 0.000 & 0.040 & 0.064 & 0.063 \\
- & Nova Pro & 0.091 & \textbf{0.028} & -68.9\% & 0.040 & \textbf{0.000} & 0.090 & 0.119 \\
- & \textbf{Pooled ($n=100, S=25$)} & 0.059 & \textbf{0.058} & -2.3\% & 0.020 & 0.020 & 0.091 & 0.948 \\
+\multirow{6}{*}{\textbf{VI}} & DP: Claude Sonnet 4.6 & 0.103 & \textbf{0.028} & -72.6\% & 0.040 & \textbf{0.000} & 0.193 & 0.698 \\
+ & DP: DeepSeek V3.2 & 0.008 & 0.101 & +1132.8\% & 0.000 & 0.040 & 0.018 & 0.068 \\
+ & DP: Llama 3.3 70B & 0.034 & 0.074 & +116.4\% & 0.000 & 0.040 & 0.064 & 0.063 \\
+ & DP: Nova Pro & 0.091 & \textbf{0.028} & -68.9\% & 0.040 & \textbf{0.000} & 0.090 & 0.119 \\
+ & \textbf{DP Pooled ($n=100, S=25$)} & 0.059 & \textbf{0.058} & -2.3\% & 0.020 & 0.020 & 0.091 & 0.948 \\
+ & PrivacyPrompt (Sonnet, Patched) & \textbf{0.002} & 0.028 & +1685.1\% & 0.000 & 0.000 & 0.159 & 3.000 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{Two-Tier} under \texttt{adaptive\_continuity}, $n=25$ per model/lang).} Switching from a per-user ledger to a subject-keyed Global Budget drops pooled Top-1 linkage by $-66.2\%$ on EN (subject-clustered Wilcoxon $p=0.0002^{***}$) and $-90.4\%$ on VI ($p<10^{-4\,***}$). Panel~B compares \texttt{DP-PromptPerturb} (privacy metrics only, no cross-account ledger): under Sybil collusion it leaks $19.4\%$ EN Top-1 ($5.9\%$ VI), higher than \texttt{Two-Tier Global} on EN ($9.7\%$, clustered Boot $p=0.0606$; Conf.\ Re-ID $8.0\%$ vs.\ $4.0\%$) and comparable on VI ($5.8\%$, $p=0.9413$).}
+\caption{\textbf{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{Two-Tier} under \texttt{adaptive\_continuity}, $n=25$ per model/lang).} Switching from a per-user ledger to a subject-keyed Global Budget drops pooled Top-1 linkage by $-66.2\%$ on EN (subject-clustered Wilcoxon $p=0.0002^{***}$) and $-90.4\%$ on VI ($p<10^{-4\,***}$). Panel~B compares stateless baselines: under Sybil collusion \texttt{DP-PromptPerturb} (privacy metrics only) leaks $19.4\%$ EN Top-1 ($5.9\%$ VI), higher than \texttt{Two-Tier Global} on EN ($9.7\%$, Boot $p=0.0606$; Conf.\ Re-ID $8.0\%$ vs.\ $4.0\%$). Patched \texttt{PrivacyPrompt} (\texttt{Claude Sonnet 4.6}, $n=25$/lang, $0$ \texttt{<thinking>} leaks, \$5.48 vs.\ Two-Tier \$4.44) refuses/hedges conservatively per account from Turn~1 ($4.5\%$ EN / $0.2\%$ VI Top-1; Token-F1 $0.154$/$0.203$ vs.\ Two-Tier $0.477$/$0.367$; Nova Judge $3.32$/$3.46$ vs.\ $2.65$/$2.35$), yet still lacks VI census calibration (VI $P_1=0.159$ vs.\ Two-Tier $0.032$, Boot $p=0.0002$).}
 \label{tab:rq3_sybil_ablation}
 \end{table*}
