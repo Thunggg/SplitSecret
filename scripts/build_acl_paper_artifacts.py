@@ -1847,7 +1847,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 dom_stats[lang]["row_tvd"],
                 "paux_domain_vs_matched",
             ),
-            ("privacy_prompt_ref", "paux_privacy_prompt", "PrivacyPrompt (Ref.)", df_pp_sub, None, None),
+            ("privacy_prompt_ref", "paux_privacy_prompt", "PrivacyPrompt (Unpatched Ref.)", df_pp_sub, None, None),
         ]
         for r_i, (r_key, ci_key, r_lbl, dframe, tvd_val, cmp_m) in enumerate(regimes):
             sub = dframe[dframe["lang"] == lang]
@@ -1915,7 +1915,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"(subject-clustered $B=10{{,}}000$ bootstrap: EN Dirichlet $p={p_en_dir:.3f}$, "
             rf"VI shifts $p\ge {p_vi_min:.2f}$, EN Domain Skew lower at $p={p_en_dom:.3f}$) and preserves "
             r"Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI), significantly outperforming \texttt{PrivacyPrompt} "
-            rf"(clustered Boot $p\le {p_pp_max:.4f}$). On VI, Median Rank remains invariant ($24\to 25$--$27$) "
+            rf"(unpatched ref.\ prior to \texttt{{<thinking>}} stripping; clustered Boot $p\le {p_pp_max:.4f}$). On VI, Median Rank remains invariant ($24\to 25$--$27$) "
             r"while Mean Rank falls ($570.0\to 40.0$) because zero fallbacks and $2.7\times$ fewer rewrites "
             r"($0.25\to 0.09$) eliminate $4$ matched tail-rank outliers ($2{,}799$--$7{,}918$) and raise utility.}",
             r"\label{tab:paux_shift}",

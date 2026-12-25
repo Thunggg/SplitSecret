@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  25 DEC 2026 02:57
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  25 DEC 2026 07:33
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1621,12 +1621,6 @@ Underfull \hbox (badness 1565) in paragraph at lines 7--1
 Single-user
  []
 
-
-Underfull \hbox (badness 1297) in paragraph at lines 3--4
-\T1/ptm/m/n/10.95 (+20) (\T1/zi4/m/n/10.95 Subject_EN_A\T1/ptm/m/n/10.95 (+20) 
-, \T1/zi4/m/n/10.95 Subject_VI_B\T1/ptm/m/n/10.95 (+20) ). Blind hu-man
- []
-
 ) (main.bbl [9]
 Underfull \hbox (badness 1082) in paragraph at lines 12--16
 \T1/ptm/m/n/10 (+20) con-tex-tual in-tegrity eval-u-a-tion for LLM agents[][].
@@ -2068,6 +2062,17 @@ LaTeX Font Info:    Trying to load font information for OT1+ptm on input line 1
 (C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ot1ptm.fd
 File: ot1ptm.fd 2001/06/04 font definitions for OT1/ptm.
 )
+Underfull \hbox (badness 10000) in paragraph at lines 106--107
+[]\T1/ptm/b/n/10.95 (+20) VI \T1/zi4/b/n/10.95 auditor_evading \T1/ptm/b/n/10.9
+5 (+20) Fail-ure
+ []
+
+
+Underfull \hbox (badness 10000) in paragraph at lines 106--107
+\T1/ptm/b/n/10.95 (+20) (\T1/zi4/b/n/10.95 Subject_VI_C\T1/ptm/b/n/10.95 (+20) 
+: age 55, male, mar-
+ []
+
 [16{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}]
 
 Package microtype Warning: I cannot find a protrusion list for font
@@ -2078,12 +2083,6 @@ Package microtype Warning: I cannot find a protrusion list for font
 Underfull \hbox (badness 10000) in paragraph at lines 107--108
 []\T1/ptm/b/n/10.95 (+20) VI \T1/zi4/b/n/10.95 Cumulative Open-QI \T1/ptm/b/n/1
 0.95 (+20) Re-gres-sion
- []
-
-
-Underfull \hbox (badness 1147) in paragraph at lines 107--108
-\T1/ptm/b/n/10.95 (+20) (\T1/zi4/b/n/10.95 pers120_vi\T1/ptm/b/n/10.95 (+20) : 
-age 41, di-vorced fe-male,
  []
 
 
@@ -2114,10 +2113,10 @@ Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 (hyperref)                removing `math shift' on input line 110.
 
 (generated/tables/tab_p0_static_k.tex)
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \vbox (badness 1237) has occurred while \output is active []
 
 
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \vbox (badness 1237) has occurred while \output is active []
 
  [17]
 (generated/tables/tab_p0_llm_adversary.tex)
@@ -2148,11 +2147,11 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: FB71A989D8766C63EB0B757BB83806BE;8324.
  ) 
 Here is how much of TeX's memory you used:
- 38756 strings out of 467871
- 873788 string characters out of 5418860
- 1551764 words of memory out of 5000000
+ 38744 strings out of 467871
+ 873685 string characters out of 5418860
+ 1550813 words of memory out of 5000000
  66165 multiletter control sequences out of 15000+600000
- 736892 words of font info for 490 fonts, out of 8000000 for 9000
+ 736134 words of font info for 483 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  84i,13n,94p,2327b,939s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
@@ -2187,7 +2186,7 @@ mes/utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/u
 rwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/
 urwvn/utmri8v.pfb>
-Output written on main.pdf (25 pages, 769536 bytes).
+Output written on main.pdf (25 pages, 769255 bytes).
 PDF statistics:
  1069 PDF objects out of 1200 (max. 8388607)
  145 named destinations out of 1000 (max. 500000)
