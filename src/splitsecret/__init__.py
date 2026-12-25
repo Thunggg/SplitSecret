@@ -6,4 +6,4 @@ the cumulative release decision (Algorithm 1), the five controls, the synthetic
 benchmark and the evaluator that writes the CSVs the paper reads.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

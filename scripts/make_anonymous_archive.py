@@ -5,6 +5,7 @@ metadata, and fails if any included file contains an identifying pattern
 (author names, local user paths, EC2 hosts/IPs, keys, or e-mail addresses).
 """
 
+import os
 import re
 import sys
 import zipfile
@@ -43,6 +44,7 @@ EXCLUDE_FILES = {
     "nul",
     "_compile.txt",
     "NEON_REPORT.md",
+    ".anon_blocklist.txt",
     "master_research_specification_splitsecret_topic_a5.md",
     "splitsecret_a5_technical_implementation_checklist_ai_prompt.md",
 }
@@ -68,12 +70,20 @@ EXCLUDE_SUFFIXES = {
 }
 PATTERNS = [
     re.compile(r"[A-Za-z]:[/\\]Users[/\\]", re.IGNORECASE),
-    re.compile(r"[A-Za-z]:[/\\]NCKH", re.IGNORECASE),
     re.compile(r"/home/[a-z]"),
     re.compile(r"/Users/[A-Za-z]"),
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),
-    re.compile(r"thunggg|secrethandle|184\.193\.31\.151|ec2-184-193-31-151|thuan\b|nguyen\b", re.IGNORECASE),
+    re.compile(r"ec2-\d+-\d+-\d+-\d+", re.IGNORECASE),
 ]
+_extra_blocklist = ROOT / ".anon_blocklist.txt"
+if _extra_blocklist.exists():
+    for _raw_pat in _extra_blocklist.read_text(encoding="utf-8").splitlines():
+        _pat = _raw_pat.strip()
+        if _pat and not _pat.startswith("#"):
+            PATTERNS.append(re.compile(_pat, re.IGNORECASE))
+for _env_pat in os.environ.get("SPLITSECRET_ANON_PATTERNS", "").split("||"):
+    if _env_pat.strip():
+        PATTERNS.append(re.compile(_env_pat.strip(), re.IGNORECASE))
 ALLOWED = {"noreply@anthropic.com"}
 
 
@@ -149,6 +159,9 @@ def main() -> int:
         rr_p = he_root / "run_record.json"
         if rr_p.exists():
             rr_data = _json.loads(rr_p.read_text(encoding="utf-8"))
+            rr_data.pop("git_commit", None)
+            if isinstance(rr_data.get("package_versions"), dict):
+                rr_data["package_versions"]["splitsecret"] = "0.2.0"
             rr_data["output_sha256"] = sha_updates
             virtual_files.append((HUMAN_EVAL_DIR / "run_record.json", _json.dumps(rr_data, indent=2) + "\n"))
         raters_dir = he_root / "raters"
@@ -162,11 +175,11 @@ def main() -> int:
     def _scan_text(label: str, text: str, fname: str) -> None:
         for pat in PATTERNS:
             for m in pat.finditer(text):
-                if m.group(0) in ALLOWED or fname == "make_anonymous_archive.py":
+                if m.group(0) in ALLOWED:
                     continue
                 if (
                     fname == "references_verified.bib"
-                    and "Dat Quoc Nguyen" in text[max(0, m.start() - 25) : m.end() + 5]
+                    and text[max(0, m.start() - 12) : m.start()].endswith("Dat Quoc ")
                 ):
                     continue
                 problems.append(f"{label}: {m.group(0)}")

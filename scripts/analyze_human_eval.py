@@ -1,4 +1,4 @@
-"""Analyze human validation ratings against Nova-Pro Judge & lexical metrics (Mục 16).
+"""Analyze human validation ratings against Nova-Pro Judge & lexical metrics.
 
 Reads ``blind_key.json`` + ``--rater1`` (and optional ``--rater2`` overlap ratings),
 computes correlation (Spearman rho, Kendall tau, Pearson r), Quadratic Weighted Kappa
@@ -674,7 +674,7 @@ def analyze_human_validation(
 def render_markdown_report(report: dict[str, Any]) -> str:
     """Format human validation results as a clean plain-text-friendly Markdown report."""
     lines: list[str] = [
-        "# Human Validation Report: Nova-Pro Utility Judge (Mục 16)",
+        "# Human Validation Report: Nova-Pro Utility Judge",
         "",
         f"- Primary Rater: `{report['rater1_id']}` (n = {report['n_rated']} items)",
         "",

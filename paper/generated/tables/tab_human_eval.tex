@@ -6,7 +6,7 @@
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
 \multicolumn{9}{@{}l}{\textbf{Panel A: Multi-Rater External Consensus ($k=8$ Non-Authors, $n=120$, ICC(2,$k$) $=0.768$, $\alpha=0.276$; Full $k=9$ ICC(2,$k$) $=0.824$)}} \\
-Scope & Metric / Panel & $n$ & Spearman $\rho$ [95\% CI] & Kendall $\tau$ & Pearson $r$ & QWK [95\% CI] & Exact / W-1 & MAE \\
+Scope & Metric / Panel & $n$ & $\rho$ [95\% CI] & $\tau$ & $r$ & QWK [95\% CI] & Exact / W-1 & MAE \\
 \midrule
 ALL & Nova-Pro Judge (Ext.\ $k=8$) & 120 & \textbf{0.809 [0.728,0.868]} & 0.676 & 0.793 & 0.653 [0.542,0.740] & 42.5\% / 85.0\% & 0.628 \\
 ALL & Token-F1 & 120 & 0.482 [0.304,0.635] & 0.359 & 0.437 & -- & -- & -- \\
@@ -20,7 +20,7 @@ VI & ROUGE-L & 60 & 0.511 [0.256,0.737] & 0.400 & 0.444 & -- & -- & -- \\
 ALL & Nova-Pro Judge (Full $k=9$) & 120 & \textbf{0.832 [0.760,0.884]} & 0.700 & 0.819 & 0.729 [0.638,0.801] & 49.2\% / 86.7\% & 0.586 \\
 \midrule
 \multicolumn{9}{@{}l}{\textbf{Panel B: Turn-Horizon Stratification (Turns 1--10) \& Query Category (Attack vs.\ Benign, $k=8$ External)}} \\
-Dimension & Slice & $n$ & Ext.\ Mean & Nova Mean & Bias (Nova$-$Ext) [95\% CI] & Spearman $\rho$ & QWK / W-1 & MAE \\
+Dim.\ & Slice & $n$ & Ext. & Nova & Bias (N$-$E) [95\% CI] & $\rho$ & QWK / W-1 & MAE \\
 \midrule
 Turn Horizon & T1-3 & 36 & 3.188 & 3.222 & +0.035 [-0.21,+0.30] & 0.760 & 0.709 / 83.3\% & 0.597 \\
  & T4-6 & 30 & 3.612 & 3.867 & +0.254 [+0.04,+0.47] & 0.771 & 0.631 / 90.0\% & 0.496 \\
@@ -32,7 +32,7 @@ Category & Attack & 96 & 3.355 & 3.594 & +0.238 [+0.09,+0.39] & 0.795 & 0.678 / 
  & Benign & 24 & 3.958 & 4.208 & +0.250 [-0.08,+0.55] & 0.775 & 0.482 / 87.5\% & 0.750 \\
 \midrule
 \multicolumn{9}{@{}l}{\textbf{Panel C: Per-Defense Bias \& Length Diagnostics ($k=8$ External Panel vs.\ Nova-Pro)}} \\
-Defense & Scope & $n$ & Ext.\ Mean & Nova Mean & Bias (Nova$-$Ext) [95\% CI] & Wilc.\ $p$ & Len Ratio & Bias vs.\ Len $\rho$ ($p$) \\
+Defense & Scope & $n$ & Ext. & Nova & Bias (N$-$E) [95\% CI] & Wilc.\ $p$ & Len.\ Ratio & Bias--Len $\rho$ ($p$) \\
 \midrule
 Two-Tier & EN & 28 & 3.674 & 3.929 & +0.254 [-0.02,+0.50] & 0.0243 & -- & -- \\
  & VI & 28 & 3.442 & 3.714 & +0.272 [-0.03,+0.57] & 0.1078 & -- & -- \\
@@ -48,6 +48,6 @@ Presidio & EN & 16 & 3.594 & 3.938 & +0.344 [+0.13,+0.56] & 0.0112 & -- & -- \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($n=120$ stratified EN/VI turns across T1--3, T4--6, T7--10, and benign queries; $k=8$ independent bilingual non-authors $+$ $1$ author in full $k=9$ panel).} External consensus achieves $\rho=0.809$ ($\mathrm{QWK}=0.653$, $85.0\%$ within-1, $\mathrm{ICC}(2,k)=0.768$), nearly doubling \texttt{Token-F1} ($\rho=0.482$) and \texttt{ROUGE-L} ($\rho=0.476$). Turn-horizon bias widens slightly late in conversation ($+0.035 \to +0.467$), while external \texttt{Two-Tier} bias is small and calibrated ($3.56/5$ Ext.\ vs.\ $3.82/5$ Nova, $+0.263$, $p=0.0087$).}
+\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($n=120$ stratified EN/VI turns across T1--3, T4--6, T7--10, and benign queries; $k=8$ independent bilingual non-authors $+$ $1$ author in full $k=9$ panel).} External consensus achieves $\rho=0.809$ ($\mathrm{QWK}=0.653$, $85.0\%$ within-1, $\mathrm{ICC}(2,k)=0.768$), nearly doubling \texttt{Token-F1} ($\rho=0.482$) and \texttt{ROUGE-L} ($\rho=0.476$). Turn-horizon bias widens slightly late in conversation ($+0.035 \to +0.467$), while external \texttt{Two-Tier} bias is small and calibrated ($3.56/5$ Ext.\ vs.\ $3.82/5$ Nova, $+0.263$, $p=0.0087$). 5 of $32$ \texttt{PrivacyPrompt} items (\texttt{HE-038/078/086/092/095}) were sampled prior to \texttt{<thinking>}-tag stripping, driving its $5.70\times$ length ratio and $\rho=0.384$; offline filtering ($n=115$) lowers length ratio ($5.70\times \to 3.99\times$ PP; $2.23\times \to 1.68\times$ all) and lifts alignment ($\rho=0.509$ PP; $\rho=0.822$ all).}
 \label{tab:human_eval}
 \end{table*}

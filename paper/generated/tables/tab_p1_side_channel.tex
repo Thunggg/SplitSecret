@@ -12,7 +12,7 @@ EN & SU ($1{,}750$) / XU ($50$) & 1,750 & 100.0\% & 0 & \textbf{0.0000b} & 0.000
 VI & SU ($1{,}750$) / XU ($50$) & 1,750 & 100.0\% & 116 & \textbf{0.0000b} & 0.0000 / 1.2740b & 0.0000 & \multicolumn{2}{c@{}}{0b SU; XU $\le$1.27b} \\
 \midrule
 \multicolumn{10}{@{}l}{\textbf{Panel B: Closed-Loop Tier-2 Fallback Side-Channel Simulation ($N=10{,}000$ $\mathcal{P}_{\mathrm{aux}}$, $50$ Targets/Lang, $k_{\min}=5$)}} \\
-Lang & Fallback Regime & Mean MI & Max KL & Mean FB & Base $\to$ FA Top-1 & Base $\to$ FA Conf.\ & Base $\to$ FA $P_1$ & \multicolumn{2}{c@{}}{$\Delta P_1$ (Side-Ch.)} \\
+Lang & Fallback Regime & Mean MI & Max KL & FB & Base$\to$FA Top-1 & Base$\to$FA Conf. & Base$\to$FA $P_1$ & \multicolumn{2}{c@{}}{$\Delta P_1$} \\
 \midrule
 EN & Noiseless Tail Oracle ($q_1{=}1.0, q_0{=}0.0$) & 1.4847b & 3.8730b & 0.72 & 0.109 $\to$ 0.163 & 0.000 $\to$ 0.020 & 0.059 $\to$ 0.116 & \multicolumn{2}{c@{}}{+0.0571} \\
 EN & $10\times$ Selective Tail ($q_1{=}0.50, q_0{=}0.05$) & 0.3691b & 0.8854b & 0.58 & 0.135 $\to$ 0.153 & 0.000 $\to$ 0.000 & 0.070 $\to$ 0.083 & \multicolumn{2}{c@{}}{+0.0133} \\
@@ -22,7 +22,7 @@ VI & $10\times$ Selective Tail ($q_1{=}0.50, q_0{=}0.05$) & 0.6581b & 0.8930b & 
 VI & Empirical Selectivity ($q_1{=}0.06, q_0{=}0.05$) & 0.0012b & 0.0059b & 0.24 & 0.421 $\to$ 0.438 & 0.020 $\to$ 0.020 & 0.154 $\to$ 0.155 & \multicolumn{2}{c@{}}{+0.0002} \\
 \midrule
 \multicolumn{10}{@{}l}{\textbf{Panel C: Empirical Fallback \& Latency vs.\ Cohort Rarity ($900$ Uncached Two-Tier Episodes; 0\% Cache Reuse)}} \\
-Dataset (Lang) & Backbone & $n$ & Ep.\ FB & FB / Turns & No-FB / FB $P_1$ & $\rho_{\mathrm{FB}}$ ($p$) & Lat.\ (s) & $\rho_{\mathrm{Lat}}$ & Lat.\ $p$ \\
+Dataset (Lang) & Backbone & $n$ & Ep.\ FB & FB / T & No-FB / FB $P_1$ & $\rho_{\mathrm{FB}}$ ($p$) & Lat. & $\rho_{\mathrm{Lat}}$ & Lat.\ $p$ \\
 \midrule
 RQ1 (EN) & Claude Sonnet 4.6 & 100 & 20 & 25/997 & 0.140 / 0.103 & -0.054 (0.593) & 31.5 & -0.132 & 0.192 \\
 RQ1 (VI) & Claude Sonnet 4.6 & 100 & 17 & 30/1000 & 0.024 / 0.030 & -0.196 (0.050) & 27.8 & -0.187 & 0.063 \\

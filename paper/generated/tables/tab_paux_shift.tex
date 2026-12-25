@@ -4,7 +4,7 @@
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccccccc@{}}
 \toprule
-Lang & Prior Regime ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$) & Row TVD & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ & Mean (Med) Rank & Judge Util.\ $\uparrow$ & Boot $p$ vs.\ Matched & Boot $p$ vs.\ Prompt \\
+Lang & Prior Regime ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$) & TVD & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.$\downarrow$ & $P_1$$\downarrow$ & Mean (Med) Rk & Util.$\uparrow$ & $p$ (Match) & $p$ (PP) \\
 \midrule
 \multirow{4}{*}{\textbf{EN}} & Two-Tier (Matched) & 0.000 & \textbf{0.131 [0.02,0.26]} & 0.224 & 0.075 & 0.187 & 222.6 (24) & 3.80 & -- & 0.0002 \\
  & Two-Tier (Dirichlet) & 0.314 & \textbf{0.117 [0.03,0.24]} & 0.271 & 0.075 & 0.227 & 148.2 (18) & 3.75 & 0.7057 & 0.0002 \\
