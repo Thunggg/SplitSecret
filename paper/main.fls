@@ -591,7 +591,11 @@ INPUT .\appendix\implementation_details.tex
 INPUT .\appendix\implementation_details.tex
 INPUT appendix\implementation_details.tex
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\public\inconsolata\t1-zi4r-0.tfm
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\vnr\vnr9.tfm
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmr8v.tfm
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\enc\dvips\vntex\t5.enc
 INPUT .\appendix\extra_results.tex
 INPUT .\appendix\extra_results.tex
 INPUT .\appendix\extra_results.tex
@@ -679,11 +683,7 @@ INPUT .\generated\tables\tab_p1_side_channel.tex
 INPUT .\generated\tables\tab_p1_side_channel.tex
 INPUT .\generated\tables\tab_p1_side_channel.tex
 INPUT generated\tables\tab_p1_side_channel.tex
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\tex\latex\vntex\t5ptm.fd
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmr8v.tfm
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\enc\dvips\vntex\t5.enc
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmri8v.tfm
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmb8v.tfm
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmbi8v.tfm
@@ -780,5 +780,3 @@ INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\urw\times\utmri8a.
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\urw\times\utmri8a.pfb
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\vntex\urwvn\utmri8v.pfb
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\vntex\urwvn\utmri8v.pfb
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\vntex\vnr\vnr9.pfb
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\type1\vntex\vnr\vnr9.pfb

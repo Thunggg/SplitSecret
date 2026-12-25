@@ -22,3 +22,5 @@ pytest -q -k "not test_live_bedrock"
 ```bash
 python scripts/analyze_human_eval.py --blind-key outputs/acl_v2_human_eval/blind_key.json --raters-dir outputs/acl_v2_human_eval/raters --exclude-raters author_01 --output-dir outputs/acl_v2_human_eval
 ```
+
+**AI Assistance Disclosure.** Generative AI coding assistants were used to support implementation scaffolding, refactoring, offline test authoring, and documentation editing. All code paths, statistical checks, and experimental outputs were independently reviewed, executed, and verified by the authors.
