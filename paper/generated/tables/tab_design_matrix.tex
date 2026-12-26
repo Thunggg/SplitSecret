@@ -27,6 +27,6 @@ Suppl.\ Auditor Decoupling & 20 (EN) & 2 (syb, imp) & 80 & 80 & 100\% uncached s
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Experimental Design \& Execution Matrix (8,822 unique fresh runs across up to $50$ EN / $50$ VI subjects; 8,882 evaluations incl.\ 60 cache/replay hits).} Unique runs comprise 8,022 fresh Bedrock API executions ($>\$0$) plus 800 real GPU \texttt{Llama-Guard-3-8B} runs (0\% mock).}
+\caption{\textbf{Experimental Design \& Execution Matrix (8,822 unique fresh runs across up to $50$ EN / $50$ VI subjects; 8,882 evaluations incl.\ 60 cache/replay hits).} Unique runs comprise 8,022 fresh Bedrock API executions ($>\$0$, incl.\ $1{,}000$ post-hoc \texttt{DeepSeek V3.2} transcript evaluations on RQ1) plus 800 real GPU \texttt{Llama-Guard-3-8B} runs (0\% mock); the 60 reused evaluations are $3$ cached \texttt{PrivacyPrompt} episodes (\texttt{acl\_v2\_stress\_s25}), $17$ single-QI baseline replays (\texttt{acl\_add\_benign\_qi\_probe}), and $40$ 4-turn reference replays (\texttt{acl\_add\_p1\_benign\_dos\_s25}).}
 \label{tab:design_matrix}
 \end{table*}

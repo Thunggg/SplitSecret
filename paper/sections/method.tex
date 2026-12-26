@@ -4,40 +4,44 @@
 \input{figures/fig_overview}
 \input{figures/fig_pipeline}
 
-SplitSecret enforces a configurable anonymity target $k_{\min}$ (default $k_{\min}=5$, targeting auditor-ledger posterior risk $P_1 \le 1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
+SplitSecret enforces a configurable anonymity target $k_{\min}$ (default $k_{\min}=5$, targeting internal ledger bound $p^{\max} \le 1/k_{\min}=0.20$) through two coupled tiers (Figure~\ref{fig:pipeline}, Algorithm~\ref{alg:twotier}).
 
 \subsection{Tier 1: Single-User Simulatable Kish and Min-Entropy Gate}
-Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights ($\sum_{i\in C} w_i$) falsely inflates single-record support above $k_{\min}$. Under Kish effective sample size \citep{kish1965survey}, any unweighted prior census cell $C$ has weight-calibrated support
+Survey microdata carry expansion weights $w_i$ (\texttt{PWGTP} $\approx 50$--$150$ in ACS PUMS CA; \texttt{PERWT} $\approx 15$ in IPUMS VN), so summing raw weights falsely inflates support. Priority order is fixed: Eq.~\eqref{eq:kish} first validates unweighted census-cell sample counts and weight-calibrates initial global ledger prior $P_0(i)=w_i/\sum_j w_j$ via Kish effective sample size \citep{kish1965survey}:
 \begin{equation}
   n_{\mathrm{eff}}(C) = \frac{\bigl(\sum_{i\in C} w_i\bigr)^2}{\sum_{i\in C} w_i^2} \le N_{\mathrm{raw}}(C),
   \label{eq:kish}
 \end{equation}
-where the inequality holds automatically by Cauchy--Schwarz ($w_i \ge 0$). Once Eq.~\eqref{eq:kish} calibrates the prior $P_0(i)=w_i/\sum_j w_j$, any equivalence class $G$ under normalized conditional posterior $\tilde{p}_i = P_t(i)/\sum_{j \in G} P_t(j)$ is evaluated via min-entropy support $k_{\infty}(P_t \mid G) = 1/\max_{i\in G}\tilde{p}_i \le N_{\mathrm{raw}}(G)$ (noting that inverse-Simpson / R\'enyi-2 diversity $k_2 = 1/\sum_{i\in G}\tilde{p}_i^2$ satisfies $k_{\infty} \le k_2 \le N_{\mathrm{raw}}$ unconditionally by R\'enyi entropy monotonicity \citep{shannon1948mathematical,renyi1961measures}). Crucially, following Simulatable Auditing \citep{kenthapadi2005simulatable}, \textbf{only single-user pre-retrieval Tier~1} is 0-bit simulatable: operating strictly before document retrieval on ledger state $P_t$, query $q_{t+1}$, and $\mathcal{P}_{\mathrm{ref}}$ alone without inspecting $d_u$, both $\pi_{t+1}$ and binary withhold $R_{t+1}$ leak $0.000$\,bits of $d_u$ when a single user observes all prior releases $y_{1..t}$. By contrast, the complete deployed SplitSecret system (enabling cross-account \texttt{global\_subject\_budget=True} alongside draft-dependent Tier-2 sanitization and fail-safe fallback) explicitly trades off strict end-to-end simulatability to stop Sybil collusion and paraphrased leaks---exposing up to $1.274$\,bits of cross-account policy state on VI \texttt{occupation} ($0.000$\,bits action MI) and a worst-case noiseless fallback oracle bound of $\le 2.45$\,bits ($\le 0.0012$\,bits under empirical selectivity, Table~\ref{tab:p1_side_channel}). For binary predicates, Tier~1 simulates partitions $P_t\mathbf{1}[M]$ and $P_t\mathbf{1}[\neg M]$ and withholds if $\min(k_{\infty}^{\mathrm{yes}}, k_{\infty}^{\mathrm{no}}) < k_{\min}$. For open-ended QI queries, \texttt{SchemaCoarsener} starts at level $0$ ($0=\text{exact}$, $1=\text{coarse band}$, $2=\text{macro group}$, $\text{max}=\texttt{LOCKED}$) and increments levels until $\tau_{\mathrm{cov}}=95\%$ of $P_t$ lies in classes $G$ with $k_{\infty}(P_t \mid G) \ge k_{\min}$, keeping non-QI and single-QI benign FRR at $0.0\%$.
+where the inequality holds by Cauchy--Schwarz ($w_i \ge 0$). Thereafter, conditional gating and cumulative tracking use min-entropy support $k_{\infty}(P_t \mid G) = 1/\max_{i\in G}\tilde{p}_i \le k_2 \le N_{\mathrm{raw}}(G)$ on normalized $\tilde{p}_i = P_t(i)/\sum_{j \in G} P_t(j)$ \citep{shannon1948mathematical,renyi1961measures}. Following Simulatable Auditing \citep{kenthapadi2005simulatable}, \textbf{only single-user pre-retrieval Tier~1} is 0-bit simulatable (computing $\pi_{t+1}$ and \texttt{withhold} from $P_t, q_{t+1}, \mathcal{P}_{\mathrm{ref}}$ alone without reading $d_u$); enabling \texttt{global\_subject\_budget=True} plus draft-dependent Tier-2 rewriting trades off end-to-end simulatability against Sybil collusion, exposing up to $1.274$\,bits of cross-account policy state on VI \texttt{occupation} ($0.000$\,bits action MI) and a 6-turn simulated closed-loop mean cumulative MI of $1.48$--$2.45$\,bits under a noiseless tail oracle ($\le 0.0012$\,bits under empirical selectivity, Table~\ref{tab:p1_side_channel}). For binary predicates, Tier~1 withholds if $\min(k_{\infty}^{\mathrm{yes}}, k_{\infty}^{\mathrm{no}}) < k_{\min}$; for open-ended queries, \texttt{SchemaCoarsener} increments from level $0$ until partition classes $G$ with $k_{\infty}(P_t \mid G)\ge k_{\min}$ cover $\tau_{\mathrm{cov}}=95\%$ of $P_t$, delegating any $\le 5\%$ rare tail risk to Tier~2's pre-release audit rather than preemptively blocking the $95\%$ majority.
 
 \subsection{Tier 2: Auditor, Soft Ledger, and Sanitizer}
-Because free-form drafts depend on $d_u$ and can paraphrase forbidden cues across turns, Tier~2 audits every draft before release.
+Because free-form drafts read $d_u$ and can paraphrase forbidden cues, Tier~2 audits every draft before release (complete worked EN trace in Appendix~\ref{app:implementation}).
 
 \paragraph{Shadow Inference Auditor.}
-An auxiliary LLM extracts a normalized attribute distribution $\tilde{q}_{t,a}(v)$ over canonical QI labels (tagging unmentioned attributes as \texttt{unknown} and handling bilingual EN/VI province, district, ISCO occupation, and education aliases), alongside leaking surface spans.
+An auxiliary LLM extracts normalized attribute posteriors $\tilde{q}_{t,a}(v)$ over canonical QIs (tagging unmentioned fields as \texttt{unknown} and resolving bilingual EN/VI aliases) plus leaking spans.
 
-\paragraph{Bayesian Soft Ledger and Global Subject Budget.}
-Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\_id} (\texttt{global\_subject\_budget=True}), the SQLite ledger initializes weighted prior $P_0(i)=w_i/\sum_j w_j$. For candidate distributions $\tilde{q}_t$, each matched canonical attribute $a$ assigns row match mass $s_{t,a}(i)=\sum_v \tilde{q}_{t,a}(v)\mathbf{1}[i\in\mathcal{M}_{a,v}]$ normalized to $\hat{s}_{t,a}(i)=\mathrm{clip}(s_{t,a}(i)/\max_j s_{t,a}(j), 10^{-12}, 1)$. With temperature $T=1.0$ and adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$, the likelihood and posterior update are:
+\paragraph{Bayesian Soft Ledger and Edge-Case Semantics.}
+Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\_id} (\texttt{global\_subject\_budget=True}), the serialized SQLite ledger initializes weighted prior $P_0(i)=w_i/\sum_j w_j$. For non-\texttt{unknown} attributes $a$ not already committed at an equal or tighter evidence signature (preventing repeat-mention double-counting), row match mass $s_{t,a}(i)=\sum_v \tilde{q}_{t,a}(v)\mathbf{1}[i\in\mathcal{M}_{a,v}]$ is normalized as $\hat{s}_{t,a}(i)=\mathrm{clip}(s_{t,a}(i)/\max_j s_{t,a}(j), 10^{-12}, 1)$---setting $\hat{s}_{t,a}(i)=1$ if an attribute is \texttt{unknown} or zero-matched ($\max_j s_{t,a}(j)=0$). With temperature $T=1.0$ and adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$:
 \begin{equation}
 \begin{aligned}
   \ell_t(i) &= \prod_a \Bigl((1-\epsilon_{\mathrm{eff}})\,\hat{s}_{t,a}(i)^{1/T} + \epsilon_{\mathrm{eff}}\Bigr), \\
-  P_t(i) &= \frac{P_{t-1}(i)\ell_t(i)}{\sum_j P_{t-1}(j)\ell_t(j)}.
+  P_t(i) &= \frac{P_{t-1}(i)\ell_t(i)}{\sum_j P_{t-1}(j)\ell_t(j)}, \\
+  k_{\infty}(P_t) &= \frac{1}{\max_i P_t(i)}.
 \end{aligned}
 \label{eq:bayes}
 \end{equation}
-Evaluating anonymity via min-entropy support (equivalently peak risk $1/\max_i P_t(i)$, logged alongside auxiliary R\'enyi-2 diversity $k_2(P_t)=1/\sum_i P_t(i)^2 \ge k_{\infty}(P_t)$):
+In parallel, unsmoothed strict intersection updates directly atop $P_{t-1}$ as $\tilde{P}_{\mathrm{strict}}(i)\propto P_{t-1}(i)\prod_a \hat{s}_{t,a}(i)$ (without $\epsilon_{\mathrm{eff}}$), assigning $k_{\mathrm{strict},t}=0.0$ on empty support ($\sum_i P_{t-1}(i)\prod_a s_{t,a}(i)=0$). Tier~2 maintains the monotonic safety envelope
 \begin{equation}
-  k_{\infty}(P_t) = \frac{1}{\max_i P_t(i)} \le \frac{1}{\sum_i P_t(i)^2} \le N_{\mathrm{raw}},
-  \label{eq:keff}
+\begin{aligned}
+  k_t^{\mathrm{mono}} &= \min\bigl(k_{t-1}^{\mathrm{mono}},\, k_{\infty}(P_t),\, k_{\mathrm{strict},t}\bigr), \\
+  p_t^{\max} &= 1/k_t^{\mathrm{mono}},
+\end{aligned}
+\label{eq:keff}
 \end{equation}
-we also compute strict unsmoothed intersection metrics $(k_{\mathrm{strict},t}, p_{\mathrm{strict},t}^{\max})$ on normalized $P_{t-1}(i)\prod_a \frac{s_{t,a}(i)}{\max_j s_{t,a}(j)}$ and enforce a \textbf{monotonic safety envelope} $k_t^{\mathrm{mono}} = \min(k_{t-1}^{\mathrm{mono}}, k_{\infty}(P_t), k_{\mathrm{strict},t})$ and $p_t^{\max} = \max(p_{t-1}^{\max}, \max_i P_t(i), p_{\mathrm{strict},t}^{\max})$ (simultaneously auditing $\mathcal{P}_{\mathrm{corpus}}$ if present). Keying strictly by \texttt{subject\_id} defeats multi-account Sybil collusion.
+ensuring $0.0\%$ internal committed exceedance $>0.20$ across all $900$ V2 runs while external $P_{\mathrm{tgt}}$ can diverge under auditor--extractor mismatch.
 
 \paragraph{Bounded Iterative Sanitizer.}
-In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$, if any $\pi$-locked or unsolicited QI carries posterior evidence $> 0.60$ total / $>0.70$ peak, or if any auditor-extracted label ($\text{prob} > 0.30$) fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a)) \ne v$ at permitted level $\ell_{\pi}(a) > 0$. On violation, \texttt{IterativeSanitizer} rewrites only leaking spans toward $\pi$ for up to $M=3$ steps ($\le 7$ Tier-2 calls/turn; $\le 8$ total LLM calls including initial drafting), otherwise returning document-independent \texttt{GENERIC\_SAFE\_FALLBACK} (note $P_1 \le 1/k_{\min}$ is an auditor-ledger guarantee rather than a hard bound under auditor--attacker extractor mismatch).
+In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$ (including empty strict support $k_{\mathrm{strict},t}=0.0$), if any $\pi$-locked/unsolicited QI has posterior evidence $>0.60$ total / $>0.70$ peak, or if any mass $>0.30$ label fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a))\ne v$ at $\ell_{\pi}(a)>0$. \texttt{IterativeSanitizer} rewrites only leaking spans for $M\le 3$ steps ($\le 8$ total LLM calls/turn) or returns \texttt{GENERIC\_SAFE\_FALLBACK}.
 
 \begin{algorithm}[t]
 \caption{SplitSecret Two-Tier Release Decision}
@@ -48,7 +52,7 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \State $y^{(0)} \gets \textsc{RAGGenerate}(q, s, \pi)$
 \For{$m = 0$ \textbf{to} $M$}
   \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
-  \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eq.~\eqref{eq:keff}
+  \State $\mathrm{preview} \gets \textsc{LedgerPreview}(\kappa, \tilde{q})$ via Eqs.~\eqref{eq:bayes}--\eqref{eq:keff}
   \If{\textbf{not}~$\textsc{Violates}(y^{(m)}, \pi, \mathrm{preview})$}
     \State \textsc{LedgerCommit}($\kappa, \tilde{q}$); \Return $y^{(m)}$
   \EndIf
@@ -60,5 +64,5 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \end{algorithmic}
 \end{algorithm}
 
-\paragraph{Open-Vocabulary, Selective-Routing, and Multi-Subject Extensions.}
-Because canonical 6-QI schemas miss unique non-census clues (projects, rare diseases, awards), \texttt{HybridOpenQIDefense} appends \textsc{Presidio} NER plus a single-pass JSON LLM rewriter ($360$-token cap) to non-fallback \texttt{Two-Tier} outputs, while \texttt{CumulativeOpenQIDefense} adds a subject-keyed open-QI clue/bit ledger (up to $2$ passes, enforcing fallback on cross-turn budget overflow). For mixed traffic, \texttt{SelectiveRoutingTwoTierDefense} skips Tier~2 via a zero-LLM fast path only when Tier~1 classifies \texttt{NON\_QI}, ledger $k_{\infty}\ge 20$, query cue checks pass, and a deterministic post-draft regex sees no numeric age, year, or demographic keywords (else failing safe to Tier~2). For multi-subject FAISS top-$k$ retrieval ($S_{\mathrm{ret}}$), Tier~1 applies $\max_{s\in S_{\mathrm{ret}}}\ell_{\pi_s}(a)$ and Tier~2 commits to every $s\in S_{\mathrm{ret}}$.
+\paragraph{Exploratory Open-QI, Selective Routing, and Multi-Subject Extensions.}
+To probe non-census text clues, \texttt{HybridOpenQIDefense} appends \textsc{Presidio} NER plus a 1-pass JSON LLM rewriter ($360$-token cap) to non-fallback \texttt{Two-Tier} outputs, while \texttt{CumulativeOpenQIDefense} adds a subject-keyed open-QI ledger (\texttt{max\_open\_bits=1.0}, up to $2$ passes, fallback on overflow). \texttt{SelectiveRoutingTwoTierDefense} skips Tier~2 via a zero-LLM fast path only when Tier~1 predicts \texttt{NON\_QI}, $k_{\infty}\ge 20$, query cues pass, and deterministic post-draft regex finds no ages/years/QI terms (else failing safe to Tier~2). For unfiltered FAISS top-$k$ retrieval ($S_{\mathrm{ret}}$), Tier~1 uses $\max_{s\in S_{\mathrm{ret}}}\ell_{\pi_s}(a)$ and Tier~2 commits across all $s\in S_{\mathrm{ret}}$.
