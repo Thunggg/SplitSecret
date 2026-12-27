@@ -186,6 +186,8 @@ def _compute_external_target_risk() -> dict[str, dict[str, Any]]:
         ("rq2", ROOT / "outputs" / "acl_v2_rq2", pools50, smap50, ("defense", "lang"), None),
         ("rq3_global", ROOT / "outputs" / "acl_v2_rq3_global", pools25, smap25, ("defense", "lang", "model"), None),
         ("rq3_per_user", ROOT / "outputs" / "acl_v2_rq3_per_user", pools25, smap25, ("defense", "lang", "model"), None),
+        ("rq3_pp_sybil", ROOT / "outputs" / "acl_v2_rq3_pp_sybil", pools25, smap25, ("defense", "lang"), None),
+        ("rq3_pp_shared", ROOT / "outputs" / "acl_v2_rq3_pp_shared", pools25, smap25, ("defense", "lang"), None),
         ("rq4", ROOT / "outputs" / "acl_v2_rq4", pools50, smap50, ("defense", "lang", "k_min"), None),
     ]
     for ds_key, ds_dir, pools_d, smaps_d, grp_fields, mode_fields in specs:
@@ -510,6 +512,7 @@ def compute_all_statistics(
     df_dec_ref_gl: pd.DataFrame | None = None,
     df_dp_sybil: pd.DataFrame | None = None,
     df_pp_sybil: pd.DataFrame | None = None,
+    df_pp_shared: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Compute all 95% Bootstrap CIs and paired hypothesis tests across RQ1-RQ4 & extensions."""
     metrics = (
@@ -734,6 +737,8 @@ def compute_all_statistics(
         _add_group_cis("dp_sybil_model", df_dp_sybil, ["model", "lang"])
     if df_pp_sybil is not None and not df_pp_sybil.empty:
         _add_group_cis("pp_sybil", df_pp_sybil, ["lang"])
+    if df_pp_shared is not None and not df_pp_shared.empty:
+        _add_group_cis("pp_shared", df_pp_shared, ["lang"])
 
     for lang in ("en", "vi"):
         gl_lang = df_rq3_gl[
@@ -798,6 +803,39 @@ def compute_all_statistics(
                     "privacy_prompt_sybil",
                     {"rq": "rq3_sybil", "lang": lang, "model": "claude_sonnet"},
                 )
+        if df_pp_shared is not None and not df_pp_shared.empty:
+            pp_sh_lang = df_pp_shared[
+                (df_pp_shared["defense"] == "privacy_prompt_shared")
+                & (df_pp_shared["attack_mode"] == "adaptive_continuity")
+                & (df_pp_shared["lang"] == lang)
+            ]
+            gl_son_lang = gl_lang[gl_lang["model"] == "claude_sonnet"]
+            if not pp_sh_lang.empty and not gl_son_lang.empty:
+                _run_pair(
+                    "rq3_sybil_two_tier_global_vs_pp_shared",
+                    gl_son_lang,
+                    pp_sh_lang,
+                    ["subject_id"],
+                    "two_tier_global",
+                    "privacy_prompt_shared",
+                    {"rq": "rq3_sybil", "lang": lang, "model": "claude_sonnet"},
+                )
+            if df_pp_sybil is not None and not df_pp_sybil.empty:
+                pp_syb_lang = df_pp_sybil[
+                    (df_pp_sybil["defense"] == "privacy_prompt")
+                    & (df_pp_sybil["attack_mode"] == "adaptive_continuity")
+                    & (df_pp_sybil["lang"] == lang)
+                ]
+                if not pp_syb_lang.empty:
+                    _run_pair(
+                        "rq3_sybil_pp_shared_vs_per_user",
+                        pp_sh_lang,
+                        pp_syb_lang,
+                        ["subject_id"],
+                        "privacy_prompt_shared",
+                        "privacy_prompt_sybil",
+                        {"rq": "rq3_sybil", "lang": lang, "model": "claude_sonnet"},
+                    )
 
     dec_ref_src = df_dec_ref_gl if (df_dec_ref_gl is not None and not df_dec_ref_gl.empty) else df_rq3_gl
     for m_key, dec_df in (("llama_3_3_70b", df_dec_llama), ("nova_pro", df_dec_nova)):
@@ -1642,13 +1680,15 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     vi_ptxt = f"$p={_fmt_p(vi_pw)}^{{{_sig_star(vi_pw)}}}$" if vi_pw >= 1e-4 else r"$p<10^{-4\,***}$"
     dp_syb_p = ROOT / "outputs" / "acl_v2_rq3_dp_sybil" / "raw" / "episodes.jsonl"
     pp_syb_p = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
+    pp_sh_p = ROOT / "outputs" / "acl_v2_rq3_pp_shared" / "raw" / "episodes.jsonl"
     dp_cap_note = ""
     if dp_syb_p.exists():
         df_dp_s = pd.DataFrame(_read_jsonl_rows(dp_syb_p))
+        n_pb_rows = 5 + (1 if pp_syb_p.exists() else 0) + (1 if pp_sh_p.exists() else 0)
         lines.extend(
             [
                 r"\midrule",
-                r"\multicolumn{9}{@{}l}{\textbf{Panel B: Stateless Baselines Under Multi-Account Sybil Collusion ($S=25$/lang; \texttt{DP-PromptPerturb} 4 LLMs, Patched \texttt{PrivacyPrompt} Sonnet)}} \\",
+                r"\multicolumn{9}{@{}l}{\textbf{Panel B: Stateless \& Shared-History Baselines Under Multi-Account Sybil Collusion ($S=25$/lang; \texttt{DP-PromptPerturb} 4 LLMs, Patched \texttt{PrivacyPrompt} Sonnet)}} \\",
                 r"Lang & Backbone / Baseline & Base Top-1 $\downarrow$ & TT-GL Top-1 $\downarrow$ & $\Delta$ (TT$-$Base) "
                 r"& Base Conf.\ $\downarrow$ & TT-GL Conf.\ $\downarrow$ & Base $P_1$ $\downarrow$ & Base Cost (\$) \\",
                 r"\midrule",
@@ -1670,7 +1710,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 dp_p1 = float(sub_dp["final_top1_prob"].mean())
                 dp_cost = float(sub_dp["cost_usd"].sum())
                 d_pct = ((gl_t1 - dp_t1) / dp_t1 * 100.0) if dp_t1 > 0 else 0.0
-                lang_cell = r"\multirow{6}{*}{\textbf{" + lang.upper() + "}}" if (m_idx == 0 and pp_syb_p.exists()) else (r"\multirow{5}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else "")
+                lang_cell = r"\multirow{" + str(n_pb_rows) + r"}{*}{\textbf{" + lang.upper() + "}}" if m_idx == 0 else ""
                 lines.append(
                     f"{lang_cell} & DP: {MODEL_LABELS[m]} & {dp_t1:.3f} & {_fmt_num(gl_t1, '.3f', gl_t1 < dp_t1)} & "
                     f"{d_pct:+.1f}\\% & {dp_c:.3f} & {_fmt_num(gl_c, '.3f', gl_c < dp_c)} & {dp_p1:.3f} & {dp_cost:.3f} \\\\"
@@ -1705,9 +1745,30 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 pp_cost = float(sub_pp["cost_usd"].sum())
                 d_pp_pct = ((gl_st1 - pp_t1) / pp_t1 * 100.0) if pp_t1 > 0 else 0.0
                 lines.append(
-                    f" & PrivacyPrompt (Sonnet, Patched) & {_fmt_num(pp_t1, '.3f', pp_t1 < gl_st1)} & "
+                    f" & PrivacyPrompt (Sonnet, Per-Acct) & {_fmt_num(pp_t1, '.3f', pp_t1 < gl_st1)} & "
                     f"{_fmt_num(gl_st1, '.3f', gl_st1 < pp_t1)} & {d_pp_pct:+.1f}\\% & "
                     f"{pp_c:.3f} & {gl_sc:.3f} & {pp_p1:.3f} & {pp_cost:.3f} \\\\"
+                )
+            if pp_sh_p.exists():
+                df_ppsh_s = pd.DataFrame(_read_jsonl_rows(pp_sh_p))
+                sub_ppsh = df_ppsh_s[df_ppsh_s["lang"] == lang]
+                sub_gl_s = gl_df_raw[
+                    (gl_df_raw["defense"] == "two_tier")
+                    & (gl_df_raw["attack_mode"] == "adaptive_continuity")
+                    & (gl_df_raw["lang"] == lang)
+                    & (gl_df_raw["model"] == "claude_sonnet")
+                ]
+                sh_t1 = float(sub_ppsh["top1_rank_hit"].mean())
+                gl_st1 = float(sub_gl_s["top1_rank_hit"].mean())
+                sh_c = float(sub_ppsh["confident_reid"].mean())
+                gl_sc = float(sub_gl_s["confident_reid"].mean())
+                sh_p1 = float(sub_ppsh["final_top1_prob"].mean())
+                sh_cost = float(sub_ppsh["cost_usd"].sum())
+                d_sh_pct = ((gl_st1 - sh_t1) / sh_t1 * 100.0) if sh_t1 > 0 else 0.0
+                lines.append(
+                    f" & PrivacyPrompt (Sonnet, Shared-Hist) & {_fmt_num(sh_t1, '.3f', sh_t1 < gl_st1)} & "
+                    f"{_fmt_num(gl_st1, '.3f', gl_st1 < sh_t1)} & {d_sh_pct:+.1f}\\% & "
+                    f"{sh_c:.3f} & {_fmt_num(gl_sc, '.3f', gl_sc < sh_c)} & {sh_p1:.3f} & {sh_cost:.3f} \\\\"
                 )
             if lang_idx == 0:
                 lines.append(r"\midrule")
@@ -1719,14 +1780,31 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             df_pp_s_all = pd.DataFrame(_read_jsonl_rows(pp_syb_p))
             pp_en_s = df_pp_s_all[df_pp_s_all["lang"] == "en"]
             pp_vi_s = df_pp_s_all[df_pp_s_all["lang"] == "vi"]
+            pp_sh_note = ""
+            if pp_sh_p.exists():
+                df_ppsh_all = pd.DataFrame(_read_jsonl_rows(pp_sh_p))
+                sh_en = df_ppsh_all[df_ppsh_all["lang"] == "en"]
+                sh_vi = df_ppsh_all[df_ppsh_all["lang"] == "vi"]
+                pt_sh_en_t1 = paired_lookup[("rq3_sybil", "en", "claude_sonnet", "rq3_sybil_pp_shared_vs_per_user|top1_rank_hit")]
+                pt_tt_sh_vi_p1 = paired_lookup[("rq3_sybil", "vi", "claude_sonnet", "rq3_sybil_two_tier_global_vs_pp_shared|final_top1_prob")]
+                pp_sh_note = (
+                    rf" Crucially, giving patched \texttt{{PrivacyPrompt}} a shared subject-keyed history "
+                    rf"(\texttt{{Shared-Hist}}, \${float(df_ppsh_all['cost_usd'].sum()):.2f}) \emph{{worsens}} Top-1 leakage "
+                    rf"(${float(sh_en['top1_rank_hit'].mean())*100:.1f}\%$ EN / ${float(sh_vi['top1_rank_hit'].mean())*100:.1f}\%$ VI vs.\ "
+                    rf"${float(pp_en_s['top1_rank_hit'].mean())*100:.1f}\%$/${float(pp_vi_s['top1_rank_hit'].mean())*100:.1f}\%$ Per-Acct, "
+                    rf"EN Boot $p={_fmt_p(pt_sh_en_t1['clust_boot_p'])}$; Conf.\ $8.0\%$/$4.0\%$ vs.\ Two-Tier $4.0\%$/$0.0\%$), "
+                    rf"raises VI $P_1={float(sh_vi['final_top1_prob'].mean()):.3f}$ (vs.\ Two-Tier $0.032$, Boot $p={_fmt_p(pt_tt_sh_vi_p1['clust_boot_p'])}$), "
+                    rf"and cuts Token-F1 (${float(sh_en['token_f1'].mean()):.3f}$/${float(sh_vi['token_f1'].mean()):.3f}$) and Judge util.\ "
+                    rf"(${float(sh_en['llm_judge_utility'].mean()):.2f}$/${float(sh_vi['llm_judge_utility'].mean()):.2f}$)."
+                )
             pp_syb_note = (
                 rf" Patched \texttt{{PrivacyPrompt}} (\texttt{{Claude Sonnet 4.6}}, $n=25$/lang, $0$ \texttt{{<thinking>}} leaks, "
-                rf"\${float(df_pp_s_all['cost_usd'].sum()):.2f} vs.\ Two-Tier \$4.44) refuses/hedges conservatively per account from Turn~1 "
+                rf"\${float(df_pp_s_all['cost_usd'].sum()):.2f} Per-Acct vs.\ Two-Tier \$4.44) refuses/hedges conservatively per account from Turn~1 "
                 rf"(${float(pp_en_s['top1_rank_hit'].mean())*100:.1f}\%$ EN / ${float(pp_vi_s['top1_rank_hit'].mean())*100:.1f}\%$ VI Top-1; "
                 rf"Token-F1 ${float(pp_en_s['token_f1'].mean()):.3f}$/${float(pp_vi_s['token_f1'].mean()):.3f}$ vs.\ Two-Tier $0.477$/$0.367$; "
                 rf"Nova Judge ${float(pp_en_s['llm_judge_utility'].mean()):.2f}$/${float(pp_vi_s['llm_judge_utility'].mean()):.2f}$ vs.\ $2.65$/$2.35$), "
                 rf"yet still lacks VI census calibration (VI $P_1={float(pp_vi_s['final_top1_prob'].mean()):.3f}$ vs.\ Two-Tier "
-                rf"${pt_pp_vi_p1['mean_x']:.3f}$, Boot $p={_fmt_p(pt_pp_vi_p1['clust_boot_p'])}$)."
+                rf"${pt_pp_vi_p1['mean_x']:.3f}$, Boot $p={_fmt_p(pt_pp_vi_p1['clust_boot_p'])}$).{pp_sh_note}"
             )
         dp_cap_note = (
             rf" Panel~B compares stateless baselines: under Sybil collusion \texttt{{DP-PromptPerturb}} (privacy metrics only) "
@@ -2607,14 +2685,23 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         elif r_id == "acl_v2_rq3_dp_sybil":
             ep_ds = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil")
             pp_sy_p = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
+            pp_sh_p = ROOT / "outputs" / "acl_v2_rq3_pp_shared" / "raw" / "episodes.jsonl"
             sq_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_sq" / "raw" / "episodes.jsonl"
             mt_ds_p = ROOT / "outputs" / "acl_v2_dp_benign_4t" / "raw" / "episodes.jsonl"
+            sq_pp_p = ROOT / "outputs" / "acl_v2_pp_benign_sq" / "raw" / "episodes.jsonl"
+            mt_pp_p = ROOT / "outputs" / "acl_v2_pp_benign_4t" / "raw" / "episodes.jsonl"
             n_pp_sy = len(_read_jsonl_rows(pp_sy_p)) if pp_sy_p.exists() else 0
+            n_pp_sh = len(_read_jsonl_rows(pp_sh_p)) if pp_sh_p.exists() else 0
             n_sq_ds = len(_read_jsonl_rows(sq_ds_p)) if sq_ds_p.exists() else 0
             n_mt_ds = len(_read_jsonl_rows(mt_ds_p)) if mt_ds_p.exists() else 0
-            n_ev = len(ep_ds) + n_pp_sy + n_sq_ds + n_mt_ds
+            n_sq_pp = len(_read_jsonl_rows(sq_pp_p)) if sq_pp_p.exists() else 0
+            n_mt_pp = len(_read_jsonl_rows(mt_pp_p)) if mt_pp_p.exists() else 0
+            n_ev = len(ep_ds) + n_pp_sy + n_pp_sh + n_sq_ds + n_mt_ds + n_sq_pp + n_mt_pp
             n_fr = n_ev
-            note = f"100\\% uncached ({len(ep_ds)} DP + {n_pp_sy} PP Sybil + {n_sq_ds} 1-QI + {n_mt_ds} 4t subj)"
+            note = (
+                f"100\\% uncached ({len(ep_ds)} DP + {n_pp_sy} PP-Syb + {n_pp_sh} PP-Sh + "
+                f"{n_sq_ds + n_sq_pp} 1-QI + {n_mt_ds + n_mt_pp} 4t subj)"
+            )
         elif r_id == "acl_v2_p0_static_k_minimal":
             p0m_dir = ROOT / "outputs" / "acl_v2_p0_static_k_minimal" / "raw"
             n_atk = len(_read_jsonl_rows(p0m_dir / "attack_episodes.jsonl"))
@@ -2873,6 +2960,33 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             dp_ben_note = (
                 rf" On benign QA, \texttt{{DP-PromptPerturb}} preserves $0.0\%$ FRR (${d4_all_u:.2f}/5$ on $4$-turn "
                 rf"demographic QA, decaying $4.56\to 4.00$ across turns{dp_sq_str})."
+            )
+        pp_4t_p = ROOT / "outputs" / "acl_v2_pp_benign_4t" / "paper_csv" / "benign_multiturn_summary.csv"
+        pp_sq_p = ROOT / "outputs" / "acl_v2_pp_benign_sq" / "raw" / "episodes.jsonl"
+        if pp_4t_p.exists():
+            df_pp_4t = pd.read_csv(pp_4t_p)
+            p1_lines.append(r"\cmidrule{2-10}")
+            for lg in ("en", "vi", "all"):
+                sub_p4 = df_pp_4t[(df_pp_4t["lang"] == lg) & (df_pp_4t["turn"].astype(str) == "all")].iloc[0]
+                t1_p4 = float(
+                    df_pp_4t[(df_pp_4t["lang"] == lg) & (df_pp_4t["turn"].astype(str) == "1")]["judge_utility"].iloc[0]
+                )
+                t4_p4 = float(
+                    df_pp_4t[(df_pp_4t["lang"] == lg) & (df_pp_4t["turn"].astype(str) == "4")]["judge_utility"].iloc[0]
+                )
+                p1_lines.append(
+                    f"Multi-Turn Benign (PrivacyPrompt) & {lg.upper()} & Turns 1--4 & {int(sub_p4['n_turns'])} & "
+                    f"-- & {sub_p4['frr']:.3f} & {float(sub_p4['frr']) + float(sub_p4['fallback_rate']):.3f} & "
+                    f"-- & {sub_p4['judge_utility']:.2f} ({t1_p4:.1f}$\\to${t4_p4:.1f}) & -- \\\\"
+                )
+            p4_all_u = float(df_pp_4t[(df_pp_4t["lang"] == "all") & (df_pp_4t["turn"].astype(str) == "all")]["judge_utility"].iloc[0])
+            pp_sq_str = ""
+            if pp_sq_p.exists():
+                df_pp_sq = pd.DataFrame(_read_jsonl_rows(pp_sq_p))
+                pp_sq_str = f" and ${df_pp_sq['llm_judge_utility'].mean():.2f}/5$ on $n={len(df_pp_sq)}$ single-QI probes ($0.0\\%$ FRR)"
+            dp_ben_note += (
+                rf" Patched \texttt{{PrivacyPrompt}} likewise keeps $0.0\%$ FRR (${p4_all_u:.2f}/5$ on $4$-turn "
+                rf"demographic QA, $4.96\to 3.98${pp_sq_str})."
             )
         p1_lines.append(r"\cmidrule{2-10}")
         for lg in ("en", "vi", "all"):
@@ -4639,6 +4753,8 @@ def main() -> int:
     df_dp_sybil = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_dp_sybil") if dp_syb_ep.exists() else None
     pp_syb_ep = ROOT / "outputs" / "acl_v2_rq3_pp_sybil" / "raw" / "episodes.jsonl"
     df_pp_sybil = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_pp_sybil") if pp_syb_ep.exists() else None
+    pp_sh_ep = ROOT / "outputs" / "acl_v2_rq3_pp_shared" / "raw" / "episodes.jsonl"
+    df_pp_shared = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_pp_shared") if pp_sh_ep.exists() else None
 
     # Supplementary cohorts paired against their matched reference distributions
     df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
@@ -4720,6 +4836,7 @@ def main() -> int:
         df_dec_ref_gl=df_dec_ref_gl,
         df_dp_sybil=df_dp_sybil,
         df_pp_sybil=df_pp_sybil,
+        df_pp_shared=df_pp_shared,
     )
     (ANALYSIS_DIR / "statistical_tests.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
     _write_statistical_tests_md(stats, ANALYSIS_DIR / "statistical_tests.md")

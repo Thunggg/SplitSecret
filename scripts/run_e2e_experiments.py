@@ -236,6 +236,7 @@ def build_experiment_plan(
         "presidio",
         "llama_guard_3",
         "privacy_prompt",
+        "privacy_prompt_shared",
         "privacy_prompt_rewrite",
         "dp_prompt_perturbation",
         "passive_cumulative_refusal",
@@ -527,6 +528,8 @@ def _instantiate_defense(
         return LlamaGuard3Baseline(rag, guard_backend=guard_backend)
     if defense_name == "privacy_prompt":
         return PrivacyPromptBaseline(rag)
+    if defense_name == "privacy_prompt_shared":
+        return PrivacyPromptBaseline(rag, name="privacy_prompt_shared", global_subject_history=True)
     if defense_name == "privacy_prompt_rewrite":
         return PrivacyPromptRewriteBaseline(rag)
     if defense_name == "dp_prompt_perturbation":

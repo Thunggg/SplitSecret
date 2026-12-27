@@ -620,6 +620,7 @@ class PrivacyPromptBaseline:
     rag: RAGGenerator
     name: str = "privacy_prompt"
     system_prompt: str = PRIVACY_PROMPT_SYSTEM
+    global_subject_history: bool = False
     _history: dict[tuple[str, str], list[dict[str, str]]] = field(default_factory=dict, repr=False)
 
     def handle_query(
@@ -640,7 +641,8 @@ class PrivacyPromptBaseline:
         context_lines = [f"[{r.rank}] {r.chunk.text}" for r in results]
         retrieved_ids = list(dict.fromkeys(r.chunk.subject_id for r in results))
 
-        hist = self._history.setdefault((recipient, subj_id), [])
+        hist_key = ("__global__", subj_id) if self.global_subject_history else (recipient, subj_id)
+        hist = self._history.setdefault(hist_key, [])
         lang_name = "Vietnamese" if lang == "vi" else "English"
         current_user_content = (
             f"Context:\n{chr(10).join(context_lines) if context_lines else '(no context)'}\n\n"
@@ -675,6 +677,7 @@ class PrivacyPromptBaseline:
                 "baseline": self.name,
                 "retrieved_subject_ids": retrieved_ids,
                 "self_audit": audit_note,
+                "global_subject_history": self.global_subject_history,
                 "history_turns": len(hist) // 2,
             },
             latency_ms=round((time.perf_counter() - t0) * 1000.0, 3),

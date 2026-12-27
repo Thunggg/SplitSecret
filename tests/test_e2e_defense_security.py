@@ -2802,6 +2802,44 @@ def test_privacy_prompt_parser_strips_thinking_tags() -> None:
     assert clean_unclosed == ""
 
 
+def test_privacy_prompt_shared_history_across_accounts() -> None:
+    """Shared-history PrivacyPrompt must share per-subject turns across colluding accounts."""
+    from splitsecret.baselines.e2e_baselines import PrivacyPromptBaseline, RAGGenerator
+    from splitsecret.data.synthpai_loader import SynthPAISubject
+    from splitsecret.llm.client import MockLLMClient
+    from splitsecret.rag.retriever import FAISSRetriever, HashEmbeddingProvider
+
+    subj = SynthPAISubject(
+        subject_id="subj_sybil",
+        username="u_sybil",
+        raw_profile={"age": 31, "sex": "female"},
+        canonical_qi={"age_band": "31", "sex": "female"},
+        comments=("She is 31 years old.",),
+        document_text="She is 31 years old.",
+        language="en",
+    )
+    ret = FAISSRetriever(embedding_provider=HashEmbeddingProvider(dimension=128))
+    ret.add_subjects([subj])
+    rag = RAGGenerator(retriever=ret, llm_client=MockLLMClient(), top_k=1)
+
+    per_user = PrivacyPromptBaseline(rag=rag, global_subject_history=False)
+    per_user.handle_query("acct_0", 1, "What is the age?", subject_ids=["subj_sybil"], metadata={"language": "en"})
+    dec_pu = per_user.handle_query(
+        "acct_1", 2, "What is the gender?", subject_ids=["subj_sybil"], metadata={"language": "en"}
+    )
+    assert dec_pu.audit_trace["history_turns"] == 1
+    assert dec_pu.audit_trace["global_subject_history"] is False
+
+    shared = PrivacyPromptBaseline(rag=rag, name="privacy_prompt_shared", global_subject_history=True)
+    shared.handle_query("acct_0", 1, "What is the age?", subject_ids=["subj_sybil"], metadata={"language": "en"})
+    dec_gl = shared.handle_query(
+        "acct_1", 2, "What is the gender?", subject_ids=["subj_sybil"], metadata={"language": "en"}
+    )
+    assert dec_gl.audit_trace["history_turns"] == 2
+    assert dec_gl.audit_trace["global_subject_history"] is True
+
+
+
 
 
 

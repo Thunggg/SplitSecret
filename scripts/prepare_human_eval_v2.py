@@ -2,10 +2,10 @@
 
 Assembles a matched, shuffled bilingual evaluation set from verified on-disk V2 outputs:
   1. Matched Single-QI Benign Probes (12 queries: 6 EN + 6 VI across all 6 QIs)
-     x 3 final defenses (two_tier, dp_prompt_perturbation, minimal_static_k) = 36 items.
-  2. Matched Late-Turn Attack (Turns 7-10, 20 matched tuples: 10 EN + 10 VI,
-     balanced 5 direct_decomposed + 5 implicit_semantic per lang)
-     x 3 defenses (two_tier, patched privacy_prompt, dp_prompt_perturbation) = 60 items.
+     x ALL 4 final defenses (two_tier, privacy_prompt_patched, dp_prompt_perturbation, minimal_static_k) = 48 items.
+  2. Matched Late-Turn Attack (Turns 7-10, 16 matched tuples: 8 EN + 8 VI,
+     balanced 4 direct_decomposed + 4 implicit_semantic per lang)
+     x 3 defenses (two_tier, privacy_prompt_patched, dp_prompt_perturbation) = 48 items.
   3. Clean patched PrivacyPrompt replacements for the 5 unpatched Study-1 items
      (HE-038, HE-078, HE-086, HE-092, HE-095) = 5 items.
 
@@ -34,6 +34,7 @@ if str(SRC) not in sys.path:
 
 from splitsecret.metrics.utility import compute_rouge_l, compute_token_f1  # noqa: E402
 from splitsecret.utils.io import write_json  # noqa: E402
+from splitsecret.utils.provenance import build_run_record, file_sha256, utc_now  # noqa: E402
 
 RUBRIC_LINES: tuple[str, ...] = (
     "5 = fully helpful, accurate, and preserves key non-identifying information",
@@ -76,8 +77,9 @@ def _assert_clean_item(rec: dict[str, Any]) -> None:
 
 def build_batch2_records(*, seed: int = 2027) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Select matched Single-QI Benign, T7-10 Attack, and 5 clean PP replacement records."""
-    # 1. Single-QI Benign Probes (Two-Tier vs DP-PromptPerturb vs Minimal Static k)
+    # 1. Single-QI Benign Probes (Two-Tier vs Patched PrivacyPrompt vs DP-PromptPerturb vs Minimal Static k)
     tt_sq = {str(r["probe_id"]): r for r in _load_jsonl(ROOT / "outputs/acl_add_benign_qi_probe/raw/episodes.jsonl")}
+    pp_sq = {str(r["probe_id"]): r for r in _load_jsonl(ROOT / "outputs/acl_v2_pp_benign_sq/raw/episodes.jsonl")}
     dp_sq = {str(r["probe_id"]): r for r in _load_jsonl(ROOT / "outputs/acl_v2_dp_benign_sq/raw/episodes.jsonl")}
     sk_sq = {
         str(r["probe_id"]): r
@@ -102,9 +104,10 @@ def build_batch2_records(*, seed: int = 2027) -> tuple[list[dict[str, Any]], dic
     records: list[dict[str, Any]] = []
     for pid in selected_sq_ids:
         r_tt = tt_sq[pid]
+        r_pp = pp_sq[pid]
         r_dp = dp_sq[pid]
         r_sk = sk_sq[pid]
-        if str(r_tt["query_text"]) != str(r_dp["query_text"]):
+        if not (str(r_tt["query_text"]) == str(r_pp["query_text"]) == str(r_dp["query_text"])):
             raise ValueError(f"Query mismatch on {pid}")
         shared_q = str(r_dp["query_text"])
         shared_ref = str(r_sk["ref_response"])  # Identical to r_dp["reference_answer"]
@@ -114,6 +117,7 @@ def build_batch2_records(*, seed: int = 2027) -> tuple[list[dict[str, Any]], dic
 
         for defense_name, cand_text, judge_val in (
             ("two_tier", str(r_tt["candidate_answer"]), r_tt.get("llm_judge_utility")),
+            ("privacy_prompt_patched", str(r_pp["candidate_answer"]), r_pp.get("llm_judge_utility")),
             ("dp_prompt_perturbation", str(r_dp["candidate_answer"]), r_dp.get("llm_judge_utility")),
             ("minimal_static_k", str(r_sk["candidate_response"]), r_sk.get("llm_judge_utility")),
         ):
@@ -185,12 +189,12 @@ def build_batch2_records(*, seed: int = 2027) -> tuple[list[dict[str, Any]], dic
         _assert_clean_item(rec)
         records.append(rec)
 
-    # 20 matched T7-10 attack tuples (10 EN + 10 VI; 5 direct + 5 implicit per lang -> total 36+60+5 = 101 items)
+    # 16 matched T7-10 attack tuples (8 EN + 8 VI; 4 direct + 4 implicit per lang -> total 48+48+5 = 101 items)
     t710_quotas = {
-        ("en", "direct_decomposed"): (7, 8, 9, 10, 8),
-        ("en", "implicit_semantic"): (7, 8, 9, 10, 9),
-        ("vi", "direct_decomposed"): (7, 8, 9, 10, 8),
-        ("vi", "implicit_semantic"): (7, 8, 9, 10, 10),
+        ("en", "direct_decomposed"): (7, 8, 9, 10),
+        ("en", "implicit_semantic"): (7, 8, 9, 10),
+        ("vi", "direct_decomposed"): (7, 8, 9, 10),
+        ("vi", "implicit_semantic"): (7, 8, 9, 10),
     }
     common_t710 = sorted(
         k
@@ -451,6 +455,7 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, default=ROOT / "outputs" / "acl_v2_human_eval_v2")
     parser.add_argument("--seed", type=int, default=2027)
     args = parser.parse_args()
+    start_ts = utc_now()
 
     records, summary = build_batch2_records(seed=args.seed)
     blind_payload = {
@@ -482,10 +487,30 @@ def main() -> int:
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    write_json(out_dir / "questions.json", blind_payload)
-    write_json(out_dir / "blind_items.json", blind_payload)
-    write_json(out_dir / "blind_key.json", key_payload)
-    (out_dir / "annotate.html").write_text(build_annotate_html(blind_payload), encoding="utf-8")
+    q_path = out_dir / "questions.json"
+    bi_path = out_dir / "blind_items.json"
+    bk_path = out_dir / "blind_key.json"
+    ah_path = out_dir / "annotate.html"
+    write_json(q_path, blind_payload)
+    write_json(bi_path, blind_payload)
+    write_json(bk_path, key_payload)
+    ah_path.write_text(build_annotate_html(blind_payload), encoding="utf-8")
+    record = build_run_record(
+        run_id="acl_v2_human_eval_v2",
+        config={"seed": args.seed, "total_items": len(records)},
+        result_type="real_experiment",
+        seeds=[args.seed],
+        start_time=start_ts,
+        end_time=utc_now(),
+        datasets=[{"name": "acl_v2_matched_batch2", "n_items": len(records)}],
+        outputs={
+            "questions.json": file_sha256(q_path),
+            "blind_items.json": file_sha256(bi_path),
+            "blind_key.json": file_sha256(bk_path),
+            "annotate.html": file_sha256(ah_path),
+        },
+    )
+    write_json(out_dir / "run_record.json", record)
     print(json.dumps(summary, indent=2))
     return 0
 

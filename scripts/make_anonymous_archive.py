@@ -55,6 +55,13 @@ INCLUDE_HUMAN_EVAL_FILES = (
     Path("outputs/acl_v2_human_eval/blind_items.json"),
     Path("outputs/acl_v2_human_eval/blind_key.json"),
 )
+INCLUDE_EXTRA_ARTIFACT_FILES = (
+    Path("outputs/acl_v2_human_eval_v2/annotate.html"),
+    Path("outputs/acl_v2_human_eval_v2/blind_items.json"),
+    Path("outputs/acl_v2_human_eval_v2/blind_key.json"),
+    Path("outputs/acl_v2_human_eval_v2/questions.json"),
+    Path("outputs/acl_v2_analysis/bilingual_error_analysis.json"),
+)
 HUMAN_EVAL_DIR = Path("outputs/acl_v2_human_eval")
 EXCLUDE_SUFFIXES = {
     ".pem",
@@ -110,7 +117,7 @@ def main() -> int:
         and not p.name.endswith(".egg-info")
         and ".egg-info" not in p.as_posix()
     ]
-    for rel_he in INCLUDE_HUMAN_EVAL_FILES:
+    for rel_he in (*INCLUDE_HUMAN_EVAL_FILES, *INCLUDE_EXTRA_ARTIFACT_FILES):
         he_path = ROOT / rel_he
         if he_path.exists():
             files.append(he_path)

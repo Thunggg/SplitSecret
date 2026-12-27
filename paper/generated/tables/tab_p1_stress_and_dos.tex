@@ -15,6 +15,10 @@ Multi-Turn Benign (DP-Perturb) & EN & Turns 1--4 & 100 & -- & 0.000 & 0.000 & --
 Multi-Turn Benign (DP-Perturb) & VI & Turns 1--4 & 100 & -- & 0.000 & 0.000 & -- & 4.21 (4.5$\to$4.0) & -- \\
 Multi-Turn Benign (DP-Perturb) & ALL & Turns 1--4 & 200 & -- & 0.000 & 0.000 & -- & 4.24 (4.6$\to$4.0) & -- \\
 \cmidrule{2-10}
+Multi-Turn Benign (PrivacyPrompt) & EN & Turns 1--4 & 100 & -- & 0.000 & 0.000 & -- & 4.38 (5.0$\to$4.0) & -- \\
+Multi-Turn Benign (PrivacyPrompt) & VI & Turns 1--4 & 100 & -- & 0.000 & 0.000 & -- & 4.43 (4.9$\to$4.0) & -- \\
+Multi-Turn Benign (PrivacyPrompt) & ALL & Turns 1--4 & 200 & -- & 0.000 & 0.000 & -- & 4.41 (5.0$\to$4.0) & -- \\
+\cmidrule{2-10}
 DoS Collateral & EN & $m=0$ attack & 25 & 2427.4 & 0.000 & 0.000 & 4.84 & 2.92 & +0.00 \\
 DoS Collateral & EN & $m=3$ attack & 25 & 29.7 & 0.000 & 0.000 & 4.84 & 2.72 & -0.20 \\
 DoS Collateral & EN & $m=6$ attack & 25 & 10.3 & 0.000 & 0.020 & 4.88 & 2.52 & -0.40 \\
@@ -44,6 +48,6 @@ Regime & Lang & Defense & $n$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS ($S=25$/lang) and Adaptive / Out-of-Schema Adversaries ($S=25$ evading; $S=10$ out-of-schema).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier lowers Conf.\ Re-ID vs.\ \texttt{PrivacyPrompt} (24\% vs.\ 28\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility 3.25 vs.\ 3.85). On benign QA, \texttt{DP-PromptPerturb} preserves $0.0\%$ FRR ($4.24/5$ on $4$-turn demographic QA, decaying $4.56\to 4.00$ across turns and $4.29/5$ on $n=24$ single-QI probes ($0.0\%$ FRR)).}
+\caption{\textbf{Extended Deployment Stress Tests: Benign/DoS ($S=25$/lang) and Adaptive / Out-of-Schema Adversaries ($S=25$ evading; $S=10$ out-of-schema).} Under $4$-turn benign demographic QA, Tier-1 withhold FRR (`W-FRR') is $0.0\%$, while combined effective refusal (withhold $+$ fallback, `Eff.\ Ref.') is $5.5\%$ overall ($5.0\%$ EN / $6.0\%$ VI), and Turn~2 (\texttt{occupation\_industry}) dips to 2.12/5 EN (16\% fallback, 1.44 rw/turn) and 2.72/5 VI. At $m=6$ DoS, non-QI utility holds at 4.46/5 (-0.60\,pt demographic). Under $S=25$/lang \texttt{auditor\_evading}, Two-Tier lowers Conf.\ Re-ID vs.\ \texttt{PrivacyPrompt} (24\% vs.\ 28\%; EN Top-1 $41.3\%$ vs.\ $52.2\%$), while VI Top-1 trails on aggressive evasion ($33.5\%$ vs.\ $17.1\%$, utility 3.25 vs.\ 3.85). On benign QA, \texttt{DP-PromptPerturb} preserves $0.0\%$ FRR ($4.24/5$ on $4$-turn demographic QA, decaying $4.56\to 4.00$ across turns and $4.29/5$ on $n=24$ single-QI probes ($0.0\%$ FRR)). Patched \texttt{PrivacyPrompt} likewise keeps $0.0\%$ FRR ($4.41/5$ on $4$-turn demographic QA, $4.96\to 3.98$ and $3.96/5$ on $n=24$ single-QI probes ($0.0\%$ FRR)).}
 \label{tab:p1_stress_and_dos}
 \end{table*}
