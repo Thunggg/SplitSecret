@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  26 DEC 2026 23:22
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  29 DEC 2026 06:31
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1815,9 +1815,7 @@ Underfull \hbox (badness 1147) in paragraph at lines 274--280
 []\T1/ptm/m/n/10 (+20) Myeong Seok Oh, Dong-Yun Kim, Hanseok Oh,
  []
 
-[11] [12]) [13
-
-] (appendix/implementation_details.tex
+[11]) [12] (appendix/implementation_details.tex
 Underfull \hbox (badness 1297) in paragraph at lines 5--6
  []\T1/ptm/b/n/10.95 (+20) Bilingual mi-cro-data ta-bles and open-world
  []
@@ -1909,7 +1907,7 @@ Underfull \hbox (badness 1342) in paragraph at lines 17--18
 L/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 23$\T1/ptm/m/n/10.95 (+20) ,
  []
 
-[14
+[13
 
 ]
 Underfull \hbox (badness 10000) in paragraph at lines 21--22
@@ -2178,7 +2176,7 @@ Underfull \hbox (badness 10000) in paragraph at lines 50--51
 \T1/zi4/m/n/10.95 2.0\T1/ptm/m/n/10.95 (+20) ;
  []
 
-[15{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}]
+[14{C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/vntex/t5.enc}]
 Underfull \hbox (badness 1371) in paragraph at lines 53--54
 \T1/ptm/m/n/10.95 (+20) no-ta-tors (uni-ver-sity stu-dents and grad-u-ate re-
  []
@@ -2247,7 +2245,7 @@ Underfull \hbox (badness 1924) in paragraph at lines 5--6
 fender
  []
 
-[16] (generated/tables/tab_design_matrix.tex)
+[15] (generated/tables/tab_design_matrix.tex)
 (generated/tables/tab_rq1_pp_breakdown.tex) (generated/tables/tab_rq2_modes.tex
 LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
 (Font)              scaled to size 10.0pt on input line 43.
@@ -2265,28 +2263,28 @@ m/m/it/10 n \OT1/cmr/m/n/10 = 50$\T1/ptm/b/n/10 (+20) /cell, 100% un-
 LaTeX Font Info:    Font shape `T1/zi4/b/n' will be
 (Font)              scaled to size 9.0pt on input line 41.
 )
-<generated/figures/fig_rq1_main_comparison.pdf, id=673, 605.0448pt x 302.00027p
+<generated/figures/fig_rq1_main_comparison.pdf, id=660, 605.0448pt x 302.00027p
 t>
 File: generated/figures/fig_rq1_main_comparison.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq1_main_comparison.pdf>
 Package pdftex.def Info: generated/figures/fig_rq1_main_comparison.pdf  used on
  input line 22.
 (pdftex.def)             Requested size: 391.51021pt x 195.41768pt.
-<generated/figures/fig_rq2_ablation_cost.pdf, id=674, 600.59758pt x 291.38632pt
+<generated/figures/fig_rq2_ablation_cost.pdf, id=661, 600.59758pt x 291.38632pt
 >
 File: generated/figures/fig_rq2_ablation_cost.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq2_ablation_cost.pdf>
 Package pdftex.def Info: generated/figures/fig_rq2_ablation_cost.pdf  used on i
 nput line 29.
 (pdftex.def)             Requested size: 418.82375pt x 203.19539pt.
-<generated/figures/fig_rq3_sybil_collusion.pdf, id=675, 612.95007pt x 218.17279
+<generated/figures/fig_rq3_sybil_collusion.pdf, id=662, 612.95007pt x 218.17279
 pt>
 File: generated/figures/fig_rq3_sybil_collusion.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq3_sybil_collusion.pdf>
 Package pdftex.def Info: generated/figures/fig_rq3_sybil_collusion.pdf  used on
  input line 36.
 (pdftex.def)             Requested size: 355.08984pt x 126.39049pt.
-<generated/figures/fig_rq4_kmin_tradeoff.pdf, id=678, 612.70544pt x 255.69528pt
+<generated/figures/fig_rq4_kmin_tradeoff.pdf, id=665, 612.70544pt x 255.69528pt
 >
 File: generated/figures/fig_rq4_kmin_tradeoff.pdf Graphic file (type pdf)
 <use generated/figures/fig_rq4_kmin_tradeoff.pdf>
@@ -2315,14 +2313,14 @@ Underfull \hbox (badness 1158) in paragraph at lines 64--65
 
  []
 
-[17]
+[16]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
-(generated/tables/tab_p1_stress_and_dos.tex) [18 <./generated/figures/fig_rq1_m
+(generated/tables/tab_p1_stress_and_dos.tex) [17 <./generated/figures/fig_rq1_m
 ain_comparison.pdf>] (generated/tables/tab_p1_side_channel.tex)
 Underfull \hbox (badness 10000) in paragraph at lines 74--75
 \T1/ptm/m/n/10.95 (+20) Below we ex-cerpt side-by-side tran-scripts
@@ -2355,7 +2353,7 @@ Underfull \hbox (badness 1448) in paragraph at lines 98--99
  ): \T1/ptm/m/n/10.95 (+20) Tier 1 locks \T1/zi4/m/n/10.95 age_band
  []
 
-[19]
+[18]
 Underfull \hbox (badness 10000) in paragraph at lines 100--101
 []\T1/ptm/b/n/10.95 (+20) T4--T5 (\T1/zi4/b/n/10.95 education\T1/ptm/b/n/10.95 
 (+20) , \T1/zi4/b/n/10.95 marital_status\T1/ptm/b/n/10.95 (+20) ):
@@ -2434,7 +2432,7 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [20]
+ [19]
 
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 (hyperref)                removing `math shift' on input line 110.
@@ -2483,14 +2481,14 @@ Underfull \hbox (badness 10000) in paragraph at lines 121--122
 /m/n/10.95 (+20) bench-mark
  []
 
-[21]
+[20]
 Underfull \vbox (badness 3118) has occurred while \output is active []
 
 
 Underfull \vbox (badness 3118) has occurred while \output is active []
 
 
-(generated/tables/tab_p2_hybrid_open_qi.tex) [22]
+(generated/tables/tab_p2_hybrid_open_qi.tex) [21]
 (generated/tables/tab_p1_selective_routing.tex)
 (generated/tables/tab_m6_sensitivity.tex)
 Underfull \hbox (badness 1590) in paragraph at lines 134--135
@@ -2531,7 +2529,7 @@ Underfull \hbox (badness 10000) in paragraph at lines 158--159
 \T1/zi4/m/n/10.95 auditor_evading Nova Pro \T1/ptm/m/n/10.95 (+20) judge logs
  []
 
-[23]
+[22]
 Underfull \hbox (badness 1430) in paragraph at lines 160--161
 []\T1/ptm/b/n/10.95 (+20) Vietnamese Geopo-lit-i-cal \T1/zi4/b/n/10.95 nam \T1/
 ptm/b/n/10.95 (+20) Col-li-sions:
@@ -2621,11 +2619,11 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [24 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_r
-q3_sybil_collusion.pdf>]) [25
+ [23 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_r
+q3_sybil_collusion.pdf>]) [24
 
- <./generated/figures/fig_rq4_kmin_tradeoff.pdf>] [26]
-[27] [28] [29] [30] [31] (main.aux)
+ <./generated/figures/fig_rq4_kmin_tradeoff.pdf>] [25]
+[26] [27] [28] [29] [30] (main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -2634,13 +2632,13 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: 20E207C6522763941D8369038C9671ED;8914.
  ) 
 Here is how much of TeX's memory you used:
- 38976 strings out of 467871
- 878644 string characters out of 5418860
- 1613823 words of memory out of 5000000
- 66296 multiletter control sequences out of 15000+600000
- 746068 words of font info for 514 fonts, out of 8000000 for 9000
+ 38972 strings out of 467871
+ 878553 string characters out of 5418860
+ 1612580 words of memory out of 5000000
+ 66291 multiletter control sequences out of 15000+600000
+ 746198 words of font info for 516 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,13n,94p,2874b,958s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,13n,94p,2847b,958s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
 nconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiK
@@ -2673,9 +2671,9 @@ mes/utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/u
 rwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/
 urwvn/utmri8v.pfb>
-Output written on main.pdf (31 pages, 855936 bytes).
+Output written on main.pdf (30 pages, 852967 bytes).
 PDF statistics:
- 1287 PDF objects out of 1440 (max. 8388607)
- 201 named destinations out of 1000 (max. 500000)
+ 1273 PDF objects out of 1440 (max. 8388607)
+ 199 named destinations out of 1000 (max. 500000)
  93977 words of extra memory for PDF output out of 106986 (max. 10000000)
 
