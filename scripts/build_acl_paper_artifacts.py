@@ -2073,7 +2073,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"predictions inflate rank-1 peak $P_1={pp_vi_dir_p1:.3f}$ \texttt{{dir}} / ${pp_vi_imp_p1:.3f}$ \texttt{{imp}} "
             rf"(while true target posterior stays $P_{{\mathrm{{tgt}}}}={pp_vi_ptgt_dir:.3f}$ / ${pp_vi_ptgt_imp:.3f} < 0.1552$; "
             rf"${pp_vi_cr_m:.1f}\%$ Conf.\ vs.\ Two-Tier's ${tt_vi_cr_m:.1f}\%$ Conf., $P_1={tt_vi_p1_m:.3f}$, "
-            rf"$P_{{\mathrm{{tgt}}}}={tt_vi_ptgt:.3f}$). \texttt{{PrivacyPrompt+Rw}} costs \$46.26 across EN/VI with $13.0$--$15.0\%$ Conf.\ Re-ID. "
+            rf"$P_{{\mathrm{{tgt}}}}={tt_vi_ptgt:.3f}$). \texttt{{PrivacyPrompt+Rw}} costs \$46.26 across EN/VI with $15.0$--$18.0\%$ Conf.\ Re-ID. "
             rf"On $n=40$ RQ4 benign queries, \texttt{{PrivacyPrompt}} holds FRR $= "
             rf"{float(ben_en['false_refusal_rate'].mean()):.3f}$/"
             rf"${float(ben_vi['false_refusal_rate'].mean()):.3f}$.{pr_note}}}",
@@ -2532,17 +2532,17 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                     f"{f6['spearman_rho']:.3f} / {f5['spearman_rho']:.3f} & "
                     f"{f6['qwk']:.3f} / {f5['qwk']:.3f} \\\\"
                 )
-            if trk_key == "benign_single_qi_by_defense":
-                ex6 = s_full["benign_two_tier_excl_he2_026"]
-                ex5 = s_filt["benign_two_tier_excl_he2_026"]
-                he2_lines.append(
-                    f" & \\quad Excl.\\ Ref-Swap \\texttt{{HE2-026}} & {ex6['n']} & {ex6['mean_human']:.3f} & {ex5['mean_human']:.3f} & {ex6['mean_nova_pro']:.3f} & "
-                    f"{ex6['bias_nova_minus_human']:+.3f} / {ex5['bias_nova_minus_human']:+.3f} & "
-                    f"{ex6['wilcoxon_p']:.4f} / {ex5['wilcoxon_p']:.4f} & "
-                    f"{ex6['spearman_rho']:.3f} / {ex5['spearman_rho']:.3f} & "
-                    f"{ex6['qwk']:.3f} / {ex5['qwk']:.3f} \\\\"
-                )
-            else:
+                if trk_key == "benign_single_qi_by_defense" and d_k == "two_tier":
+                    ex6 = s_full["benign_two_tier_excl_he2_026"]
+                    ex5 = s_filt["benign_two_tier_excl_he2_026"]
+                    he2_lines.append(
+                        f" & \\textbf{{Two-Tier (Excl.\\ HE2-026)}} & {ex6['n']} & {ex6['mean_human']:.3f} & {ex5['mean_human']:.3f} & {ex6['mean_nova_pro']:.3f} & "
+                        f"{ex6['bias_nova_minus_human']:+.3f} / {ex5['bias_nova_minus_human']:+.3f} & "
+                        f"{ex6['wilcoxon_p']:.4f} / {ex5['wilcoxon_p']:.4f} & "
+                        f"{ex6['spearman_rho']:.3f} / {ex5['spearman_rho']:.3f} & "
+                        f"{ex6['qwk']:.3f} / {ex5['qwk']:.3f} \\\\"
+                    )
+            if trk_key != "benign_single_qi_by_defense":
                 he2_lines.append(r"\cmidrule{1-10}")
         f6_all = s_full["overall_all"]
         f5_all = s_filt["overall_all"]
@@ -3499,6 +3499,19 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     # 18. tab_p0_llm_adversary.tex (Cross-Family Calibrated DeepSeek V3.2 LLM Adversary across all 5 RQ1 defenses)
     df_p0b = _load_llm_adv_df()
     if df_p0b is not None and not df_p0b.empty:
+        # Sync Lex Top-1 with rescored V2 RQ1 episodes (after offline VI geopolitical \bnam\b regex fix)
+        rq1_lex_map = {
+            (str(r["lang"]), str(r["defense"]), str(r["attack_mode"]), str(r["subject_id"])): float(r["top1_rank_hit"])
+            for _, r in rq1_ep_df.iterrows()
+        }
+        df_p0b = df_p0b.copy()
+        df_p0b["lex_top1_rank_hit"] = [
+            rq1_lex_map.get(
+                (str(r["lang"]), str(r["defense"]), str(r["attack_mode"]), str(r["subject_id"])),
+                float(r["lex_top1_rank_hit"]),
+            )
+            for _, r in df_p0b.iterrows()
+        ]
         adv_cost_val = float(df_p0b["attacker_cost_usd"].sum()) if "attacker_cost_usd" in df_p0b.columns else 2.49
         adv_cost_s = f"\\${adv_cost_val:.2f}"
         n_adv_eps = len(df_p0b)
@@ -4248,7 +4261,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\end{tabular}%",
             r"}",
             r"\caption{\textbf{Summary of Key Auxiliary Validations (Appendix Tables~\ref{tab:p0_static_k}--\ref{tab:p1_multisubject_rag}).} "
-            r"Open-QI includes $250$ attack + $150$ benign episodes; prior-mismatch and $k=8$ human eval ($n=120$) appear in Tables~\ref{tab:paux_shift} and~\ref{tab:human_eval}.}",
+            r"Open-QI: $250$ atk $+$ $150$ ben.; prior-mismatch \& Study-1/2 human evals: Tables~\ref{tab:paux_shift}, \ref{tab:human_eval}, and~\ref{tab:human_eval_v2}.}",
             r"\label{tab:main_validations_summary}",
             r"\end{table*}",
         ]
