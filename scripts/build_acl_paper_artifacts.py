@@ -2783,10 +2783,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Benign Single-QI Demographic Probe ($n=24$ cohort lookups, $12$/lang, "
-                r"\texttt{Claude Sonnet 4.6}, $k_{\min}=5$).} Across all six canonical QIs, Two-Tier preserves "
-                r"$0.0\%$ false refusals and $0.0\%$ fallbacks while bounding minimum post-release $k_{\mathrm{eff}} "
-                r"\ge 16.2$ and retaining $4.25/5$ (EN) and $4.17/5$ (VI) Judge utility; coarsening lowers scores "
-                r"only on narrow fields (\texttt{occupation\_industry}, \texttt{age\_band}).}",
+                r"\texttt{Claude Sonnet 4.6}, $k_{\min}=5$).} Mean utility is $5.00/5$ for \texttt{sex}, \texttt{marital\_status}, "
+                r"and \texttt{region} in both cohorts ($n=2$/attr/lang), and $5.00$ (EN) / $4.50$ (VI) on \texttt{education}, "
+                r"preserving $0.0\%$ false refusals and $0.0\%$ fallbacks ($\min k_{\mathrm{eff}} \ge 16.2$, $4.25/5$ EN / $4.17/5$ VI; "
+                r"coarsening lowers scores on narrow \texttt{occupation\_industry} and \texttt{age\_band}).}",
                 r"\label{tab:benign_qi_probe}",
                 r"\end{table*}",
             ]
@@ -3539,8 +3539,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret.} "
-                rf"Even when tightened to minimal distortion (${ke_range_str}$ vs.\ global $14.7$--$758.3$), "
-                rf"Static~$k$ still permanently degrades benign utility "
+                rf"Greedy minimal-overshoot pre-coarsening (${ke_range_str}$ across $50$ pre-coarsened profiles [$25$ EN $+$ $25$ VI] vs.\ global $14.7$--$758.3$, stopping once $k_{{\mathrm{{eff}}}}(s)\ge k_{{\min}}$; discrete jumps can exceed $2k_{{\min}}$) "
+                rf"yields lower attack Top-1 ($0.18\%$ EN / $0.02\%$ VI), while Two-Tier scores higher on benign utility "
                 rf"(${float(df_sk_sq[df_sk_sq['lang'] == 'en']['llm_judge_utility'].mean()):.2f}$--$"
                 rf"{float(df_sk_sq[df_sk_sq['lang'] == 'vi']['llm_judge_utility'].mean()):.2f}/5$ single-QI; "
                 rf"${float(df_sk_mt[df_sk_mt['lang'] == 'en']['judge_utility'].mean()):.2f}$--$"
@@ -3898,8 +3898,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             cu_ben_frr = float(cu_ben["false_refusal_rate"].mean()) * 100.0
             cum_note = (
                 r" Adding a subject-keyed cumulative open-QI ledger (\textbf{Cumulative Open-QI}) "
-                rf"further drops Conf.\ Re-ID ${cu_cr_ratio:.1f}\times$ "
-                rf"to ${cu_cr_mean:.3f}$ (Boot $p={_fmt_p(p_cum_cr)}$ vs.\ Hybrid) "
+                rf"lowers pooled Conf.\ Re-ID from $18\%$ (\texttt{{Hybrid}}) to ${cu_cr_mean * 100:.0f}\%$ "
+                rf"(exploratory Boot $p={_fmt_p(p_cum_cr)}$ vs.\ Hybrid; vs.\ $100\%$ \texttt{{No Defense}}/\textsc{{Presidio}} and $98\%$ canonical \texttt{{Two-Tier}}) "
                 rf"and Mean $P_1$ to ${cu_all_s['final_top1_prob'].mean():.3f}$ (Boot $p={_fmt_p(p_cum_p1)}$), "
                 rf"crushing EN Top-1 to ${cu_en_t1:.3f}$ while raising fallback to "
                 rf"${cu_fb_pct:.1f}\%$ and lowering utility to "
