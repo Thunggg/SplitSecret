@@ -25,6 +25,6 @@
   \draw[risk flow] (5.6,-3.45) -- (6.35,-3.45) node[right,font=\small] {cumulative linkage};
   \draw[verification] (10.8,-3.45) -- (11.55,-3.45) node[right,font=\small] {coarsen / sanitize};
 \end{tikzpicture}
-\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B: $90.0$--$92.0\%$) and PII redactors (Presidio: $82.2\%$ EN / $45.9\%$ VI) leak decomposed demographic turns. SplitSecret pairs simulatable pre-generation coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), holding \texttt{Claude Sonnet 4.6} at $2.4$--$12.2\%$ RQ1 / $2.8$--$16.3\%$ RQ3 Global Top-1 while enforcing internal pre-commit check $p^{\max} \le 1/k_{\min}$ even across colluding Sybil accounts.}
+\caption{\textbf{Harmless single-turn QA responses jointly re-identify anonymized subjects.} Turn-local safety filters (Llama-Guard-3-8B: $90.0$--$92.0\%$) and PII redactors (Presidio: $82.2\%$ EN / $45.9\%$ VI) leak decomposed demographic turns. SplitSecret pairs simulatable pre-generation coarsening (Tier~1) with a subject-keyed Bayesian soft ledger and iterative sanitizer (Tier~2), holding \texttt{Claude Sonnet 4.6} at $2.4$--$12.2\%$ RQ1 / $2.6$--$16.3\%$ RQ3 Global Top-1 across both query modes while enforcing internal pre-commit check $p^{\max} \le 1/k_{\min}$ even across colluding Sybil accounts.}
 \label{fig:overview}
 \end{figure*}

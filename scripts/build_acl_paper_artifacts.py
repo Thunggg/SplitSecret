@@ -3349,7 +3349,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             [
                 r"\midrule",
                 rf"\multicolumn{{10}}{{@{{}}l}}{{\textbf{{Panel C: Empirical Fallback \& Latency vs.\ Cohort Rarity "
-                rf"(${n_real_ep}$ Uncached Two-Tier Episodes; 0\% Cache Reuse)}}}} \\",
+                rf"(${n_real_ep}$ Uncached Two-Tier Episodes: RQ1, RQ2, \& RQ3 Global)}}}} \\",
                 r"Dataset (Lang) & Backbone & $n$ & Ep.\ FB & FB / T & "
                 r"No-FB / FB $P_1$ & $\rho_{\mathrm{FB}}$ ($p$) & Lat. & "
                 r"$\rho_{\mathrm{Lat}}$ & Lat.\ $p$ \\",
@@ -3394,8 +3394,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"reaches ${max_xu_pol:.3f}$\,bits on VI \texttt{{occupation}} (action MI $=0.000$\,bits). "
                 rf"Panel~B reports 6-turn simulated closed-loop mean cumulative MI of $1.48$--${max_t2_mi:.2f}$\,bits "
                 rf"under a noiseless tail oracle ($q_1{{=}}1.0, q_0{{=}}0.0$) and $\le {max_emp_mi:.4f}$\,bits under empirical "
-                rf"selectivity ($q_1{{=}}0.06, q_0{{=}}0.05$ calibrated to $|\rho_{{\mathrm{{FB}}}}|$). Panel~C audits all "
-                rf"${n_real_ep}$ uncached Two-Tier episodes (SQLite pre-commit guard blocks $k_{{\mathrm{{mono}}}}<k_{{\min}}$), finding zero "
+                rf"selectivity ($q_1{{=}}0.06, q_0{{=}}0.05$ calibrated to $|\rho_{{\mathrm{{FB}}}}|$). Panel~C audits "
+                rf"${n_real_ep}$ Two-Tier episodes comprising $200$ from RQ1, $300$ from RQ2, and $400$ from the Global arm of RQ3 "
+                rf"(SQLite pre-commit guard blocks $k_{{\mathrm{{mono}}}}<k_{{\min}}$), finding zero "
                 rf"significant rarity-correlated latency across all $12$ runs "
                 rf"($|\rho_{{\mathrm{{Lat}}}}| \le {max_abs_rho_lat:.3f}$, all $p \ge {min_lat_p:.3f}$) and "
                 rf"weak fallback correlation ($|\rho_{{\mathrm{{FB}}}}| \le {max_abs_rho_fb:.3f}$; `-- (const.)' on zero-FB runs).}}",
@@ -4195,7 +4196,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"}",
                 rf"\caption{{\textbf{{Subject-Clustered Paired Bootstrap and Wilcoxon Signed-Rank Tests with "
                 rf"Holm--Bonferroni Adjustment ($B=10{{,}}000$, \texttt{{seed=42}}).}} "
-                rf"Bootstrap two-sided $p$-values use add-one tails $\min(1, 2\min(\#(d^*\le 0)+1, \#(d^*\ge 0)+1)/(B+1))$. Exploratory contrasts outside this $22$-row family are labeled separately. "
+                rf"Bootstrap two-sided $p$-values use add-one tails $\min(1, 2\min(\#(d^*\le 0)+1, \#(d^*\ge 0)+1)/(B+1))$. "
+                r"The Vietnamese RQ1 contrasts use the offline-rescored transcripts in Table~\ref{tab:rq1_main}; "
+                r"Table~\ref{tab:target_absent_live_rerun}C separately reports sensitivity to regenerating divergent query sequences. "
+                rf"Exploratory contrasts outside this $22$-row family are labeled separately. "
                 rf"${n_boot_sig}/{n_tot_pv}$ primary contrasts achieve Holm-adjusted clustered bootstrap significance "
                 rf"(${n_boot_favor_tt}/{n_tot_pv}$ favoring \texttt{{Two-Tier}} plus ${n_boot_favor_base}$ EN Top-1 rows "
                 rf"favoring uncalibrated \texttt{{PrivacyPrompt}} and \texttt{{DP-PromptPerturb}}; "
@@ -4320,7 +4324,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Target-Absent Open-World Controls \& Live Diverged-Trajectory VI RQ1 Regeneration.} "
-                r"Under target-absent pools (Panels~A--B), unguarded systems suffer $11$--$40\%$ false-confident linkage ($P_1{\ge}0.50$) and patched \texttt{PrivacyPrompt} hits $6.7$--$8.6\%$ VI false-confident links, whereas \texttt{Two-Tier} maintains $0.0\%$ VI false-positive concentration ($P_1{>}0.20$) across both live adaptive ($n=30$) and 5-seed offline ($n=500$) controls. Panel~C regenerates all $36/500$ EIG-diverged VI RQ1 episodes under patched \texttt{\textbackslash bnam\textbackslash b} extraction: \texttt{Two-Tier} ($2/100$ diverged) stays invariant at $0.0611 \to 0.0611$ Top-1 and $0/100$ Conf.\ Re-ID.}",
+                r"Under target-absent pools (Panels~A--B), unguarded systems suffer $12.0$--$40.0\%$ VI ($13.2$--$26.7\%$ EN) false-confident linkage ($P_1{\ge}0.50$) and patched \texttt{PrivacyPrompt} hits $6.7\%$ ($2/30$) live / $8.6\%$ ($43/500$) offline VI at $P_1{\ge}0.50$, whereas \texttt{Two-Tier} maintains $0/30$ live and $0/500$ offline VI concentration at $P_1{\ge}0.50$ (and $P_1{>}0.20$; EN \texttt{Two-Tier} $6.7\%$ live / $4.4\%$ offline at $P_1{\ge}0.50$). "
+                r"Panel~C checks $500$ VI RQ1 episodes across five of the seven systems in Table~\ref{tab:rq1_main} ($464$ unchanged), regenerates the $36$ divergent episodes ($2, 13, 14, 5, 2$), and replaces their offline scores as a sensitivity check: \texttt{Two-Tier} Top-1 stays $2.4\%$ ($0.0611\to 0.0611$ diverged; $0/100$ Conf.), while patched \texttt{PrivacyPrompt} Top-1 moves from $7.4\%$ to $7.9\%$ ($6/100$ Conf.).}",
                 r"\label{tab:target_absent_live_rerun}",
                 r"\end{table*}",
             ]

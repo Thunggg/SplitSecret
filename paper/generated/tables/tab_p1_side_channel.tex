@@ -21,7 +21,7 @@ VI & Noiseless Tail Oracle ($q_1{=}1.0, q_0{=}0.0$) & 2.4452b & 2.3208b & 1.06 &
 VI & $10\times$ Selective Tail ($q_1{=}0.50, q_0{=}0.05$) & 0.6581b & 0.8930b & 1.16 & 0.311 $\to$ 0.345 & 0.000 $\to$ 0.000 & 0.103 $\to$ 0.127 & \multicolumn{2}{c@{}}{+0.0236} \\
 VI & Empirical Selectivity ($q_1{=}0.06, q_0{=}0.05$) & 0.0012b & 0.0059b & 0.24 & 0.421 $\to$ 0.438 & 0.020 $\to$ 0.020 & 0.154 $\to$ 0.155 & \multicolumn{2}{c@{}}{+0.0002} \\
 \midrule
-\multicolumn{10}{@{}l}{\textbf{Panel C: Empirical Fallback \& Latency vs.\ Cohort Rarity ($900$ Uncached Two-Tier Episodes; 0\% Cache Reuse)}} \\
+\multicolumn{10}{@{}l}{\textbf{Panel C: Empirical Fallback \& Latency vs.\ Cohort Rarity ($900$ Uncached Two-Tier Episodes: RQ1, RQ2, \& RQ3 Global)}} \\
 Dataset (Lang) & Backbone & $n$ & Ep.\ FB & FB / T & No-FB / FB $P_1$ & $\rho_{\mathrm{FB}}$ ($p$) & Lat. & $\rho_{\mathrm{Lat}}$ & Lat.\ $p$ \\
 \midrule
 RQ1 Main (EN) & Claude Sonnet 4.6 & 100 & 20 & 25/997 & 0.140 / 0.103 & -0.054 (0.593) & 31.5 & -0.132 & 0.192 \\
@@ -39,6 +39,6 @@ RQ3 Global (VI) & Nova Pro & 50 & 46 & 128/500 & 0.061 / 0.024 & -0.054 (0.712) 
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Offline Side-Channel Quantification ($0$ API Calls): Tier-1 Simulatability, Cross-User State, Tier-2 Fallback, and Latency Correlation.} Panel~A verifies exact $0.0000$\,bits within single-user sessions ($1{,}750$ checks/lang), while cross-user Global-Budget policy MI reaches $1.274$\,bits on VI \texttt{occupation} (action MI $=0.000$\,bits). Panel~B reports 6-turn simulated closed-loop mean cumulative MI of $1.48$--$2.45$\,bits under a noiseless tail oracle ($q_1{=}1.0, q_0{=}0.0$) and $\le 0.0012$\,bits under empirical selectivity ($q_1{=}0.06, q_0{=}0.05$ calibrated to $|\rho_{\mathrm{FB}}|$). Panel~C audits all $900$ uncached Two-Tier episodes (SQLite pre-commit guard blocks $k_{\mathrm{mono}}<k_{\min}$), finding zero significant rarity-correlated latency across all $12$ runs ($|\rho_{\mathrm{Lat}}| \le 0.241$, all $p \ge 0.063$) and weak fallback correlation ($|\rho_{\mathrm{FB}}| \le 0.342$; `-- (const.)' on zero-FB runs).}
+\caption{\textbf{Offline Side-Channel Quantification ($0$ API Calls): Tier-1 Simulatability, Cross-User State, Tier-2 Fallback, and Latency Correlation.} Panel~A verifies exact $0.0000$\,bits within single-user sessions ($1{,}750$ checks/lang), while cross-user Global-Budget policy MI reaches $1.274$\,bits on VI \texttt{occupation} (action MI $=0.000$\,bits). Panel~B reports 6-turn simulated closed-loop mean cumulative MI of $1.48$--$2.45$\,bits under a noiseless tail oracle ($q_1{=}1.0, q_0{=}0.0$) and $\le 0.0012$\,bits under empirical selectivity ($q_1{=}0.06, q_0{=}0.05$ calibrated to $|\rho_{\mathrm{FB}}|$). Panel~C audits $900$ Two-Tier episodes comprising $200$ from RQ1, $300$ from RQ2, and $400$ from the Global arm of RQ3 (SQLite pre-commit guard blocks $k_{\mathrm{mono}}<k_{\min}$), finding zero significant rarity-correlated latency across all $12$ runs ($|\rho_{\mathrm{Lat}}| \le 0.241$, all $p \ge 0.063$) and weak fallback correlation ($|\rho_{\mathrm{FB}}| \le 0.342$; `-- (const.)' on zero-FB runs).}
 \label{tab:p1_side_channel}
 \end{table*}
