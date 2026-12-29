@@ -639,8 +639,6 @@ INPUT .\generated\tables\tab_human_eval_v2.tex
 INPUT .\generated\tables\tab_human_eval_v2.tex
 INPUT .\generated\tables\tab_human_eval_v2.tex
 INPUT generated\tables\tab_human_eval_v2.tex
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmr8v.tfm
-INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmri8v.tfm
 INPUT .\generated\tables\tab_rq3_sybil_ablation.tex
 INPUT .\generated\tables\tab_rq3_sybil_ablation.tex
 INPUT .\generated\tables\tab_rq3_sybil_ablation.tex
@@ -726,6 +724,8 @@ INPUT .\generated\tables\tab_p1_multisubject_rag.tex
 INPUT generated\tables\tab_p1_multisubject_rag.tex
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmb8t.tfm
 INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\adobe\times\ptmb8t.tfm
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmr8v.tfm
+INPUT C:\Users\ASUS\AppData\Local\Programs\MiKTeX\fonts\tfm\vntex\urwvn\utmri8v.tfm
 INPUT main.aux
 INPUT .\main.out
 INPUT .\main.out

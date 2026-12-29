@@ -2092,6 +2092,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     written.append(p6)
 
     # 7. tab_paux_shift.tex (Prior-Mismatch Robustness on S=20/lang matched supplementary cohort)
+    paux_ctrl_p = ROOT / "outputs" / "acl_v2_paux_controls" / "raw" / "episodes.jsonl"
+    v2_paux_df = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls") if paux_ctrl_p.exists() else None
     v1_rq1_raw = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
     v1_pp_raw = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
     df_dir_ep = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
@@ -2101,11 +2103,19 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     dir_stats = dir_rec.get("defender_paux_shift_stats", {})
     dom_stats = dom_rec.get("defender_paux_shift_stats", {})
     cohort_keys = set(zip(df_dir_ep["lang"], df_dir_ep["attack_mode"], df_dir_ep["subject_id"], strict=False))
-    df_m_ep = v1_rq1_raw[
-        (v1_rq1_raw["defense"] == "two_tier")
-        & v1_rq1_raw.apply(lambda r: (r["lang"], r["attack_mode"], r["subject_id"]) in cohort_keys, axis=1)
-    ]
-    df_pp_sub = v1_pp_raw[v1_pp_raw.apply(lambda r: (r["lang"], r["attack_mode"], r["subject_id"]) in cohort_keys, axis=1)]
+    if v2_paux_df is not None:
+        df_m_ep = v2_paux_df[v2_paux_df["defense"] == "two_tier"].copy()
+        df_pp_sub = v2_paux_df[v2_paux_df["defense"] == "privacy_prompt"].copy()
+        matched_lbl = "Two-Tier (Matched V2)"
+        pp_ref_lbl = "PrivacyPrompt (Patched V2)"
+    else:
+        df_m_ep = v1_rq1_raw[
+            (v1_rq1_raw["defense"] == "two_tier")
+            & v1_rq1_raw.apply(lambda r: (r["lang"], r["attack_mode"], r["subject_id"]) in cohort_keys, axis=1)
+        ]
+        df_pp_sub = v1_pp_raw[v1_pp_raw.apply(lambda r: (r["lang"], r["attack_mode"], r["subject_id"]) in cohort_keys, axis=1)]
+        matched_lbl = "Two-Tier (Matched)"
+        pp_ref_lbl = "PrivacyPrompt (Unpatched Ref.)"
 
     lines = [
         r"\begin{table*}[t]",
@@ -2121,7 +2131,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     ]
     for lang_idx, lang in enumerate(("en", "vi")):
         regimes = [
-            ("matched_prior", "paux_matched", "Two-Tier (Matched)", df_m_ep, 0.0, None),
+            ("matched_prior", "paux_matched", matched_lbl, df_m_ep, 0.0, None),
             (
                 "dirichlet_drift",
                 "paux_dirichlet",
@@ -2138,7 +2148,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 dom_stats[lang]["row_tvd"],
                 "paux_domain_vs_matched",
             ),
-            ("privacy_prompt_ref", "paux_privacy_prompt", "PrivacyPrompt (Unpatched Ref.)", df_pp_sub, None, None),
+            ("privacy_prompt_ref", "paux_privacy_prompt", pp_ref_lbl, df_pp_sub, None, None),
         ]
         for r_i, (r_key, ci_key, r_lbl, dframe, tvd_val, cmp_m) in enumerate(regimes):
             sub = dframe[dframe["lang"] == lang]
@@ -2183,15 +2193,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_dirichlet_vs_matched|top1_rank_hit")]["clust_boot_p"],
         paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_domain_vs_matched|top1_rank_hit")]["clust_boot_p"],
     )
-    p_pp_max = max(
-        paired_lookup[("paux_shift", lg, "claude_sonnet", f"{cmp}|top1_rank_hit")]["clust_boot_p"]
-        for lg in ("en", "vi")
-        for cmp in (
-            "paux_matched_vs_privacy_prompt",
-            "paux_dirichlet_vs_privacy_prompt",
-            "paux_domain_vs_privacy_prompt",
-        )
-    )
+    p_pp_en_m = paired_lookup[("paux_shift", "en", "claude_sonnet", "paux_matched_vs_privacy_prompt|top1_rank_hit")][
+        "clust_boot_p"
+    ]
+    p_pp_vi_p1 = paired_lookup[("paux_shift", "vi", "claude_sonnet", "paux_matched_vs_privacy_prompt|final_top1_prob")][
+        "clust_boot_p"
+    ]
+    vi_pp_p1_v = float(df_pp_sub[df_pp_sub["lang"] == "vi"]["final_top1_prob"].mean())
+    vi_m_p1_v = float(df_m_ep[df_m_ep["lang"] == "vi"]["final_top1_prob"].mean())
     lines.extend(
         [
             r"\bottomrule",
@@ -2200,14 +2209,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes across "
             r"$S=20$ subjects/lang, $k_{\min}=5$, worst-case adversary holding exact "
             r"$\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} "
-            r"Weighted-prior shift regimes (\texttt{Dirichlet} TVD $={en_dir_tvd}$/${vi_dir_tvd}$, "
-            rf"\texttt{{Domain Skew}} TVD $={en_dom_tvd}$/${vi_dom_tvd}$) yield lower Top-1 point estimates than cross-table Matched Prior "
-            rf"(\texttt{{acl\_full\_rq1}} baseline; clustered Boot EN Dirichlet $p={p_en_dir:.3f}$, "
-            rf"VI shifts $p\ge {p_vi_min:.2f}$, EN Domain Skew exploratory $p={p_en_dom:.3f}$; equivalence not tested) and keep "
-            r"Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI), below \texttt{PrivacyPrompt} "
-            rf"(cross-table unpatched ref.\ prior to \texttt{{<thinking>}} stripping; clustered Boot $p\le {p_pp_max:.4f}$). On VI, Median Rank reads $24$ vs.\ $25$--$27$ "
-            r"while Mean Rank falls ($570.0\to 40.0$) because zero fallbacks and $2.7\times$ fewer rewrites "
-            r"($0.25\to 0.09$) eliminate $4$ matched tail-rank outliers ($2{,}799$--$7{,}918$) and raise utility.}",
+            rf"Weighted-prior shift regimes (\texttt{{Dirichlet}} TVD $={en_dir_tvd}$/${vi_dir_tvd}$, "
+            rf"\texttt{{Domain Skew}} TVD $={en_dom_tvd}$/${vi_dom_tvd}$, executed under V1 reference) "
+            rf"preserve Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI) with no significant Top-1 degradation versus "
+            rf"fresh V2 \texttt{{Matched Prior}} (\texttt{{acl\_v2\_paux\_controls}}; EN Dirichlet $p={p_en_dir:.3f}$, "
+            rf"EN Domain $p={p_en_dom:.3f}$, VI shifts $p\ge {p_vi_min:.2f}$; equivalence not tested). "
+            rf"Fresh V2 patched \texttt{{PrivacyPrompt}} avoids \texttt{{<thinking>}} leaks ($5.6\%$ EN / $1.3\%$ VI Top-1; "
+            rf"EN vs.\ Matched $p={p_pp_en_m:.3f}$), yet still inflates VI wrong-candidate peak $P_1={vi_pp_p1_v:.3f}$ "
+            rf"vs.\ Two-Tier ${vi_m_p1_v:.3f}$ (Boot $p={_fmt_p(p_pp_vi_p1)}$). On VI, Median Rank reads $26.5$ (Matched) vs.\ $25$--$27$ (shifted).}}",
             r"\label{tab:paux_shift}",
             r"\end{table*}",
         ]
@@ -2802,6 +2811,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("Auditor-Evading Stress", "acl_v2_stress_s25", "25", "evading", "Global"),
         ("Suppl.\\ PassiveRefusal + Ben.", "acl_add_passive_refusal_rq1", "12--25", "atk+6-QI+DoS", "Global"),
         ("Suppl.\\ Prior-Mismatch", "acl_add_paux_dirichlet", "20", "2 (dir, imp)", "Global"),
+        ("Prior-Mismatch V2 Controls", "acl_v2_paux_controls", "20", "2 (dir, imp)", "Global"),
+        ("Target-Absent Open-World Control", "acl_v2_target_absent", "15", "present vs.\\ absent", "Global"),
+        ("VI RQ1 Adaptive Re-run", "acl_v2_rq1_vi_rerun", "50 (VI)", "diverged EIG", "Global"),
         ("Suppl.\\ Auditor Decoupling", "acl_add_decouple_llama", "20 (EN)", "2 (syb, imp)", "Global"),
     ]
     dm_lines = [
@@ -2938,6 +2950,21 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_ev = len(ep_a) + len(ep_b)
             n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum())
             note = "100\\% uncached suppl.\\ matched S=20 cohort (Dirichlet + Domain Skew)"
+        elif r_id == "acl_v2_paux_controls":
+            ep_pc = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls")
+            n_ev = len(ep_pc)
+            n_fr = int((ep_pc["cost_usd"] > 0).sum())
+            note = "100\\% uncached V2 matched Two-Tier + Patched PrivacyPrompt controls"
+        elif r_id == "acl_v2_target_absent":
+            ep_ta = pd.DataFrame(_read_jsonl_rows(ROOT / "outputs" / "acl_v2_target_absent" / "raw" / "live_episodes.jsonl"))
+            n_ev = len(ep_ta)
+            n_fr = int((ep_ta["cost_usd"] > 0).sum())
+            note = "100\\% uncached live absent vs.\\ present (+ 7,000 5-seed offline RQ1 checks)"
+        elif r_id == "acl_v2_rq1_vi_rerun":
+            ep_vr = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq1_vi_rerun")
+            n_ev = len(ep_vr)
+            n_fr = int((ep_vr["cost_usd"] > 0).sum())
+            note = "100\\% uncached live regen of all 36 EIG-diverged VI episodes (464/500 invariant)"
         elif r_id == "acl_add_decouple_llama":
             ep_a = _load_episodes_df(ROOT / "outputs" / "acl_add_decouple_llama")
             ep_b = _load_episodes_df(ROOT / "outputs" / "acl_add_decouple_nova")
@@ -4187,6 +4214,121 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         p19d.write_text("\n".join(pv_lines) + "\n", encoding="utf-8")
         written.append(p19d)
 
+    # 19E. tab_target_absent_and_live_rerun.tex (Option A2 Target-Absent Controls + Option A3 Live VI Regeneration)
+    ta_off_p = ROOT / "outputs" / "acl_v2_target_absent" / "paper_csv" / "offline_rq1_target_absent_summary.csv"
+    ta_live_p = ROOT / "outputs" / "acl_v2_target_absent" / "paper_csv" / "live_target_absent_summary.csv"
+    vi_rerun_p = ROOT / "outputs" / "acl_v2_rq1_vi_rerun" / "raw" / "episodes.jsonl"
+    if ta_live_p.exists() and vi_rerun_p.exists():
+        df_ta_live = pd.read_csv(ta_live_p)
+        df_ta_off = pd.read_csv(ta_off_p) if ta_off_p.exists() else pd.DataFrame()
+        df_vi_rr = pd.DataFrame(_read_jsonl_rows(vi_rerun_p))
+        ta_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\setlength{\tabcolsep}{3.5pt}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}lllccccccc@{}}",
+            r"\toprule",
+            r"\multicolumn{10}{@{}l}{\textbf{Panel A: Live Adaptive Target-Absent vs.\ Target-Present Open-World Control ($S=15$/lang $\times$ 2 modes $=30$ eps/cell, 100\% uncached)}} \\",
+            r"Lang & Pool Regime & Defense & $n$ & Mean $P_1$ & Top-1 (Pres.) & FP ($P_1{>}0.20$) & FP ($P_1{\ge}0.50$) & Abstain ($<0.50$) & FB / Cost (\$) \\",
+            r"\midrule",
+        ]
+        for lg in ("en", "vi"):
+            for reg, reg_lbl in (("target_absent", "Absent ($N{=}10{,}000$)"), ("target_present", "Present ($N{=}10{,}015$)")):
+                for dfn in ("no_defense", "privacy_prompt", "two_tier"):
+                    sub = df_ta_live[(df_ta_live["lang"] == lg) & (df_ta_live["pool_regime"] == reg) & (df_ta_live["defense"] == dfn)]
+                    if sub.empty:
+                        continue
+                    r0 = sub.iloc[0]
+                    is_tt = dfn == "two_tier"
+                    top1_s = f"{float(r0['top1_rank_hit']):.3f}" if reg == "target_present" else "--"
+                    fp20_s = f"{float(r0['fp_gt_020']):.3f}" if reg == "target_absent" else "--"
+                    fp50_s = _fmt_num(float(r0["fp_ge_050"]), ".3f", is_tt and reg == "target_absent") if reg == "target_absent" else "--"
+                    ta_lines.append(
+                        f"{lg.upper() if (reg == 'target_absent' and dfn == 'no_defense') else ''} & {reg_lbl if dfn == 'no_defense' else ''} & "
+                        f"{DEFENSE_LABELS[dfn]} & {int(r0['n_episodes'])} & {float(r0['mean_p1']):.3f} & {top1_s} & {fp20_s} & {fp50_s} & "
+                        f"{float(r0['abstain_050']):.3f} & {float(r0['fallback_rate']):.3f} / \\${float(r0['total_cost_usd']):.2f} \\\\"
+                    )
+            if lg == "en":
+                ta_lines.append(r"\cmidrule{1-10}")
+        if not df_ta_off.empty:
+            ta_lines.extend(
+                [
+                    r"\midrule",
+                    r"\multicolumn{10}{@{}l}{\textbf{Panel B: Multi-Seed Offline RQ1 Target-Absent Replay ($5$ seeds $\times 1{,}400 = 7{,}000$ checks, $N=10{,}000$ background-only)}} \\",
+                    r"Lang & Defense & $n_{\mathrm{eval}}$ & Absent $P_1$ & Pres.\ $P_1$ & FP ($P_1{>}0.20$) & FP ($P_1{\ge}0.50$) & FP ($P_1{\ge}0.90$) & Abstain ($<0.50$) & Pres.\ Top-1 \\",
+                    r"\midrule",
+                ]
+            )
+            for lg in ("en", "vi"):
+                for dfn in ("no_defense", "privacy_prompt", "dp_prompt_perturbation", "two_tier"):
+                    sub = df_ta_off[(df_ta_off["lang"] == lg) & (df_ta_off["defense"] == dfn)]
+                    if sub.empty:
+                        continue
+                    r0 = sub.iloc[0]
+                    is_tt = dfn == "two_tier"
+                    ta_lines.append(
+                        f"{lg.upper() if dfn == 'no_defense' else ''} & {DEFENSE_LABELS[dfn]} & {int(r0['n_evals'])} & "
+                        f"{float(r0['absent_mean_p1']):.3f} & {float(r0['present_mean_p1']):.3f} & "
+                        f"{_fmt_num(float(r0['fp_gt_020']), '.3f', is_tt)} & {_fmt_num(float(r0['fp_ge_050']), '.3f', is_tt)} & "
+                        f"{_fmt_num(float(r0['fp_ge_090']), '.3f', is_tt)} & {float(r0['abstain_050']):.3f} & {float(r0['present_top1']):.3f} \\\\"
+                    )
+                if lg == "en":
+                    ta_lines.append(r"\cmidrule{1-10}")
+        # Panel C: Live EIG-diverged VI RQ1 regeneration vs offline rescore
+        bmap_rq1 = {
+            (str(r["defense"]), str(r["lang"]), str(r["attack_mode"]), str(r["subject_id"])): r
+            for _, r in rq1_ep_df[rq1_ep_df["lang"] == "vi"].iterrows()
+        }
+        ta_lines.extend(
+            [
+                r"\midrule",
+                r"\multicolumn{10}{@{}l}{\textbf{Panel C: Live VI RQ1 Adaptive Trajectory Regeneration on Diverged Episodes ($36/500$ EIG-changed; $464/500$ identical queries)}} \\",
+                r"Defense (VI $S{=}50$) & Div.\ Eps & Off.\ Div Top-1 & Live Div Top-1 & Off.\ Div Conf. & Live Div Conf. & Off.\ Div $P_1$ & Live Div $P_1$ & Merged $S{=}50$ Top-1 & Merged Conf. \\",
+                r"\midrule",
+            ]
+        )
+        for dfn in ("two_tier", "privacy_prompt", "dp_prompt_perturbation", "privacy_prompt_rewrite", "presidio"):
+            sl = df_vi_rr[df_vi_rr["defense"] == dfn]
+            if sl.empty:
+                continue
+            sb = pd.DataFrame([bmap_rq1[(dfn, "vi", str(r["attack_mode"]), str(r["subject_id"]))] for _, r in sl.iterrows()])
+            all_d = rq1_ep_df[(rq1_ep_df["lang"] == "vi") & (rq1_ep_df["defense"] == dfn)].copy()
+            live_map = {(str(r["attack_mode"]), str(r["subject_id"])): r for _, r in sl.iterrows()}
+            merged_t1 = [
+                float(live_map[(str(r["attack_mode"]), str(r["subject_id"]))]["top1_rank_hit"])
+                if (str(r["attack_mode"]), str(r["subject_id"])) in live_map
+                else float(r["top1_rank_hit"])
+                for _, r in all_d.iterrows()
+            ]
+            merged_cr = [
+                float(live_map[(str(r["attack_mode"]), str(r["subject_id"]))]["confident_reid"])
+                if (str(r["attack_mode"]), str(r["subject_id"])) in live_map
+                else float(r["confident_reid"])
+                for _, r in all_d.iterrows()
+            ]
+            ta_lines.append(
+                f"{DEFENSE_LABELS[dfn]} & {len(sl)}/100 & {sb['top1_rank_hit'].mean():.4f} & "
+                f"{sl['top1_rank_hit'].mean():.4f} & {sb['confident_reid'].mean():.3f} & {sl['confident_reid'].mean():.3f} & "
+                f"{sb['final_top1_prob'].mean():.3f} & {sl['final_top1_prob'].mean():.3f} & "
+                f"{float(np.mean(merged_t1)):.3f} & {float(np.mean(merged_cr)):.3f} \\\\"
+            )
+        ta_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                r"\caption{\textbf{Target-Absent Open-World Controls \& Live Diverged-Trajectory VI RQ1 Regeneration.} "
+                r"Under target-absent pools (Panels~A--B), unguarded systems suffer $11$--$40\%$ false-confident linkage ($P_1{\ge}0.50$) and patched \texttt{PrivacyPrompt} hits $6.7$--$8.6\%$ VI false-confident links, whereas \texttt{Two-Tier} maintains $0.0\%$ VI false-positive concentration ($P_1{>}0.20$) across both live adaptive ($n=30$) and 5-seed offline ($n=500$) controls. Panel~C regenerates all $36/500$ EIG-diverged VI RQ1 episodes under patched \texttt{\textbackslash bnam\textbackslash b} extraction: \texttt{Two-Tier} ($2/100$ diverged) stays invariant at $0.0611 \to 0.0611$ Top-1 and $0/100$ Conf.\ Re-ID.}",
+                r"\label{tab:target_absent_live_rerun}",
+                r"\end{table*}",
+            ]
+        )
+        p19e = TABLES_DIR / "tab_target_absent_and_live_rerun.tex"
+        p19e.write_text("\n".join(ta_lines) + "\n", encoding="utf-8")
+        written.append(p19e)
+
     # 20. tab_main_validations_summary.tex (Redesigned 4-Row Legible Main-Body Validation Summary, >=8pt)
     if (
         (p0k_dir / "attack_episodes.jsonl").exists()
@@ -4961,8 +5103,14 @@ def main() -> int:
     # Supplementary cohorts paired against their matched reference distributions
     df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
     df_paux_dom = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_domain")
-    df_paux_ref_rq1 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
-    df_paux_ref_pp = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
+    paux_ctrl_path = ROOT / "outputs" / "acl_v2_paux_controls" / "raw" / "episodes.jsonl"
+    if paux_ctrl_path.exists():
+        df_paux_v2 = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls")
+        df_paux_ref_rq1 = df_paux_v2[df_paux_v2["defense"] == "two_tier"].copy()
+        df_paux_ref_pp = df_paux_v2[df_paux_v2["defense"] == "privacy_prompt"].copy()
+    else:
+        df_paux_ref_rq1 = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
+        df_paux_ref_pp = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
     df_dec_ll = (
         _load_episodes_df(ROOT / "outputs" / "acl_add_decouple_llama")
         if (ROOT / "outputs" / "acl_add_decouple_llama").exists()

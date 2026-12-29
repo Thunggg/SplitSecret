@@ -71,6 +71,10 @@ INCLUDE_EXTRA_ARTIFACT_FILES = (
     Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_05.json"),
     Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_06.json"),
     Path("outputs/acl_v2_analysis/bilingual_error_analysis.json"),
+    Path("outputs/acl_v2_target_absent/paper_csv/offline_rq1_target_absent_summary.csv"),
+    Path("outputs/acl_v2_target_absent/paper_csv/live_target_absent_summary.csv"),
+    Path("outputs/acl_v2_paux_controls/run_record.json"),
+    Path("outputs/acl_v2_rq1_vi_rerun/run_record.json"),
 )
 HUMAN_EVAL_DIR = Path("outputs/acl_v2_human_eval")
 EXCLUDE_SUFFIXES = {

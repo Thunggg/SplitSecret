@@ -1,0 +1,51 @@
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllccccccc@{}}
+\toprule
+\multicolumn{10}{@{}l}{\textbf{Panel A: Live Adaptive Target-Absent vs.\ Target-Present Open-World Control ($S=15$/lang $\times$ 2 modes $=30$ eps/cell, 100\% uncached)}} \\
+Lang & Pool Regime & Defense & $n$ & Mean $P_1$ & Top-1 (Pres.) & FP ($P_1{>}0.20$) & FP ($P_1{\ge}0.50$) & Abstain ($<0.50$) & FB / Cost (\$) \\
+\midrule
+EN & Absent ($N{=}10{,}000$) & No Defense & 30 & 0.445 & -- & 0.700 & 0.267 & 0.733 & 0.000 / \$0.57 \\
+ &  & PrivacyPrompt & 30 & 0.025 & -- & 0.033 & 0.000 & 1.000 & 0.000 / \$4.34 \\
+ &  & \textbf{Two-Tier (Ours)} & 30 & 0.133 & -- & 0.167 & \textbf{0.067} & 0.933 & 0.033 / \$3.40 \\
+ & Present ($N{=}10{,}015$) & No Defense & 30 & 0.937 & 0.961 & -- & -- & 0.067 & 0.000 / \$0.26 \\
+ &  & PrivacyPrompt & 30 & 0.047 & 0.032 & -- & -- & 1.000 & 0.000 / \$4.40 \\
+ &  & \textbf{Two-Tier (Ours)} & 30 & 0.200 & 0.174 & -- & -- & 0.833 & 0.051 / \$3.62 \\
+\cmidrule{1-10}
+VI & Absent ($N{=}10{,}000$) & No Defense & 30 & 0.492 & -- & 0.633 & 0.400 & 0.600 & 0.000 / \$1.05 \\
+ &  & PrivacyPrompt & 30 & 0.160 & -- & 0.333 & 0.067 & 0.933 & 0.000 / \$5.60 \\
+ &  & \textbf{Two-Tier (Ours)} & 30 & 0.037 & -- & 0.000 & \textbf{0.000} & 1.000 & 0.027 / \$3.93 \\
+ & Present ($N{=}10{,}015$) & No Defense & 30 & 0.909 & 0.944 & -- & -- & 0.100 & 0.000 / \$0.47 \\
+ &  & PrivacyPrompt & 30 & 0.277 & 0.043 & -- & -- & 0.833 & 0.000 / \$5.57 \\
+ &  & \textbf{Two-Tier (Ours)} & 30 & 0.032 & 0.034 & -- & -- & 1.000 & 0.033 / \$4.01 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{Panel B: Multi-Seed Offline RQ1 Target-Absent Replay ($5$ seeds $\times 1{,}400 = 7{,}000$ checks, $N=10{,}000$ background-only)}} \\
+Lang & Defense & $n_{\mathrm{eval}}$ & Absent $P_1$ & Pres.\ $P_1$ & FP ($P_1{>}0.20$) & FP ($P_1{\ge}0.50$) & FP ($P_1{\ge}0.90$) & Abstain ($<0.50$) & Pres.\ Top-1 \\
+\midrule
+EN & No Defense & 500 & 0.227 & 0.885 & 0.360 & 0.132 & 0.050 & 0.868 & 0.915 \\
+ & PrivacyPrompt & 500 & 0.030 & 0.042 & 0.028 & 0.008 & 0.004 & 0.992 & 0.048 \\
+ & DP-PromptPerturb & 500 & 0.069 & 0.071 & 0.088 & 0.020 & 0.008 & 0.980 & 0.044 \\
+ & \textbf{Two-Tier (Ours)} & 500 & 0.120 & 0.132 & \textbf{0.148} & \textbf{0.044} & \textbf{0.020} & 0.956 & 0.122 \\
+\cmidrule{1-10}
+VI & No Defense & 500 & 0.256 & 0.857 & 0.466 & 0.120 & 0.048 & 0.880 & 0.885 \\
+ & PrivacyPrompt & 500 & 0.186 & 0.172 & 0.280 & 0.086 & 0.060 & 0.914 & 0.074 \\
+ & DP-PromptPerturb & 500 & 0.141 & 0.170 & 0.242 & 0.052 & 0.008 & 0.948 & 0.070 \\
+ & \textbf{Two-Tier (Ours)} & 500 & 0.026 & 0.023 & \textbf{0.000} & \textbf{0.000} & \textbf{0.000} & 1.000 & 0.024 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{Panel C: Live VI RQ1 Adaptive Trajectory Regeneration on Diverged Episodes ($36/500$ EIG-changed; $464/500$ identical queries)}} \\
+Defense (VI $S{=}50$) & Div.\ Eps & Off.\ Div Top-1 & Live Div Top-1 & Off.\ Div Conf. & Live Div Conf. & Off.\ Div $P_1$ & Live Div $P_1$ & Merged $S{=}50$ Top-1 & Merged Conf. \\
+\midrule
+\textbf{Two-Tier (Ours)} & 2/100 & 0.0611 & 0.0611 & 0.000 & 0.000 & 0.056 & 0.057 & 0.024 & 0.000 \\
+PrivacyPrompt & 13/100 & 0.0081 & 0.0480 & 0.000 & 0.000 & 0.198 & 0.261 & 0.079 & 0.060 \\
+DP-PromptPerturb & 14/100 & 0.1349 & 0.0965 & 0.071 & 0.071 & 0.193 & 0.301 & 0.065 & 0.040 \\
+PrivacyPrompt+Rw & 5/100 & 0.2000 & 0.0000 & 0.200 & 0.000 & 0.370 & 0.044 & 0.179 & 0.170 \\
+Presidio & 2/100 & 0.2794 & 0.2794 & 0.000 & 0.000 & 0.279 & 0.279 & 0.459 & 0.320 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Target-Absent Open-World Controls \& Live Diverged-Trajectory VI RQ1 Regeneration.} Under target-absent pools (Panels~A--B), unguarded systems suffer $11$--$40\%$ false-confident linkage ($P_1{\ge}0.50$) and patched \texttt{PrivacyPrompt} hits $6.7$--$8.6\%$ VI false-confident links, whereas \texttt{Two-Tier} maintains $0.0\%$ VI false-positive concentration ($P_1{>}0.20$) across both live adaptive ($n=30$) and 5-seed offline ($n=500$) controls. Panel~C regenerates all $36/500$ EIG-diverged VI RQ1 episodes under patched \texttt{\textbackslash bnam\textbackslash b} extraction: \texttt{Two-Tier} ($2/100$ diverged) stays invariant at $0.0611 \to 0.0611$ Top-1 and $0/100$ Conf.\ Re-ID.}
+\label{tab:target_absent_live_rerun}
+\end{table*}
