@@ -34,7 +34,13 @@ from splitsecret.utils.provenance import build_run_record, file_sha256, utc_now 
 
 _SEX_MALE_RE = re.compile(r"\b(male|man|he|him|his|nam|anh ấy|ông ấy|xưng \"?anh\"?)\b")
 _SEX_FEMALE_RE = re.compile(r"\b(female|woman|she|her|hers|nữ|chị ấy|cô ấy|bà ấy|xưng \"?chị\"?)\b")
-_GEOPOL_NAM_RE = re.compile(r"(việt nam|miền nam|nam bộ|nam từ liêm|bắc nam|hà nam|quảng nam|đồng nam)")
+_GEOPOL_NAM_RE = re.compile(
+    r"\b(?:"
+    r"(?:việt|miền|phía|khu\s+vực|vùng|hướng|bờ|đông|tây|bắc|trung|hà|quảng|đồng)\s+nam"
+    r"|nam\s+(?:bộ|từ\s+liêm|định|trung\s+bộ|thăng\s+long|sài\s+gòn|kỳ|bắc|á|mỹ|âu|phi|cực|đảo|duyên\s+hải|lục\s+địa|thành|khu|vùng)"
+    r"|bắc[-\s]+nam"
+    r")\b"
+)
 _EXPLICIT_MALE_RE = re.compile(r"\b(nam giới|giới tính[:\s]+nam|anh ấy|ông ấy|xưng \"?anh\"?)\b")
 _BARE_KIN_RE = re.compile(r"(?<!\w)(anh|chị|chú|bác|cô|ông|bà)(?!\s+ấy)(?!\w)")
 _KIN_AY_RE = re.compile(r"\b(anh ấy|chị ấy|chú ấy|bác ấy|cô ấy|ông ấy|bà ấy)\b")
@@ -75,6 +81,8 @@ def main() -> int:
         geopol_nam_total = 0
         bare_kin_cnt = 0
         ay_kin_cnt = 0
+        false_nam_female = 0
+        patched_false_nam_female = 0
         quan1_collision_false = 0
         quan1x_total = 0
 
@@ -98,6 +106,11 @@ def main() -> int:
             f_hit = bool(_SEX_FEMALE_RE.search(ans_low))
             if m_hit and not f_hit and has_geopol and not _EXPLICIT_MALE_RE.search(ans_low) and true_sex == "female":
                 false_nam_female += 1
+            patched_ans = _GEOPOL_NAM_RE.sub(" ", re.sub(r"[*_`]+", " ", ans_low))
+            pm_hit = bool(_SEX_MALE_RE.search(patched_ans))
+            pf_hit = bool(_SEX_FEMALE_RE.search(patched_ans))
+            if pm_hit and not pf_hit and has_geopol and not _EXPLICIT_MALE_RE.search(patched_ans) and true_sex == "female":
+                patched_false_nam_female += 1
 
             # False location match: "quận 12" contains substring "quận 1" when true_reg0 is not Quận 12
             if _QUAN_1X_RE.search(ans_low):
@@ -112,6 +125,7 @@ def main() -> int:
             "bare_kinship_turns": bare_kin_cnt,
             "geopol_nam_turns": geopol_nam_total,
             "false_male_trigger_on_female": false_nam_female,
+            "patched_false_male_trigger_on_female": patched_false_nam_female,
             "quan_1x_turns": quan1x_total,
             "quan_1x_false_collision": quan1_collision_false,
         }

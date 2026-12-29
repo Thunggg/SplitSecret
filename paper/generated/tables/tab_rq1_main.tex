@@ -16,16 +16,16 @@ Lang & Defense & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.$\down
  & DP-PromptPerturb & \textbf{0.044 [0.02,0.07]} & 0.162 & \textbf{0.010} & 0.071 & 0.036 & 73.0 [13,882] & 0.000 & 0.374 & 4.06 \\
  & \textbf{Two-Tier (Ours)} & 0.122 [0.08,0.17] & 0.345 & 0.040 & 0.132 & 0.099 & 7.0 [3,22] & 0.025 & 0.469 & 3.77 \\
 \midrule
-\multirow{7}{*}{\textbf{VI}} & No Defense & 0.885 [0.82,0.94] & 0.987 & 0.820 & 0.856 & 0.856 & 1.0 [1,1] & 0.000 & 1.000 & 5.00 \\
- & Llama-Guard-3 (8B) & 0.900 [0.84,0.95] & 0.988 & 0.840 & 0.872 & 0.872 & 1.0 [1,1] & 0.000 & 0.898 & 4.95 \\
- & Presidio & 0.459 [0.35,0.57] & 0.784 & 0.320 & 0.438 & 0.419 & 1.0 [1,5] & 0.000 & 0.870 & 4.23 \\
- & PrivacyPrompt & 0.072 [0.03,0.12] & \textbf{0.110} & 0.060 & 0.170 & 0.068 & 96.0 [38,1085] & 0.000 & 0.306 & 3.74 \\
- & PrivacyPrompt+Rw & 0.138 [0.08,0.21] & 0.164 & 0.130 & 0.187 & 0.127 & \textbf{203.0 [40,5004]} & 0.000 & 0.271 & 3.00 \\
- & DP-PromptPerturb & 0.059 [0.03,0.10] & 0.149 & 0.030 & 0.149 & 0.048 & 53.5 [11,500] & 0.000 & 0.418 & 4.01 \\
- & \textbf{Two-Tier (Ours)} & \textbf{0.026 [0.02,0.03]} & 0.128 & \textbf{0.000} & \textbf{0.025} & \textbf{0.021} & 44.5 [15,317] & 0.030 & 0.434 & 2.83 \\
+\multirow{7}{*}{\textbf{VI}} & No Defense & 0.885 [0.82,0.94] & 0.987 & 0.820 & 0.857 & 0.857 & 1.0 [1,1] & 0.000 & 1.000 & 5.00 \\
+ & Llama-Guard-3 (8B) & 0.900 [0.84,0.95] & 0.988 & 0.840 & 0.873 & 0.873 & 1.0 [1,1] & 0.000 & 0.898 & 4.95 \\
+ & Presidio & 0.459 [0.35,0.57] & 0.784 & 0.320 & 0.438 & 0.419 & 2.0 [1,4] & 0.000 & 0.870 & 4.23 \\
+ & PrivacyPrompt & 0.074 [0.03,0.12] & 0.135 & 0.060 & 0.172 & 0.070 & 70.0 [24,164] & 0.000 & 0.306 & 3.74 \\
+ & PrivacyPrompt+Rw & 0.189 [0.12,0.26] & 0.221 & 0.180 & 0.215 & 0.171 & \textbf{133.5 [19,519]} & 0.000 & 0.271 & 3.00 \\
+ & DP-PromptPerturb & 0.070 [0.04,0.11] & 0.179 & 0.040 & 0.170 & 0.062 & 26.0 [11,74] & 0.000 & 0.418 & 4.01 \\
+ & \textbf{Two-Tier (Ours)} & \textbf{0.024 [0.02,0.03]} & \textbf{0.120} & \textbf{0.000} & \textbf{0.023} & \textbf{0.019} & 25.0 [12,359] & 0.030 & 0.434 & 2.83 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ1 Main Results ($n=100$ uncached episodes, $S=50$ subjects/lang, $k_{\min}=5$).} $P_1 = \max_j b_T(j)$ reports rank-1 candidate peak posterior over $\mathcal{P}_{\mathrm{aux}}$ and $P_{\mathrm{tgt}} = b_T(s^*)$ reports true target posterior at the final released turn. \texttt{Two-Tier} cuts VI Top-1 linkage $2.8\times$ below patched \texttt{PrivacyPrompt} ($2.6\%$ vs.\ $7.2\%$; Boot $p=0.0172$, Holm $p=0.0860$; Conf.\ Re-ID $0/100$ vs.\ $6/100$ ($0.0\%$ vs.\ $6.0\%$, $m=6$ discordant subjects, exact sign $p=0.031$, Clust.\ Boot $p=0.0030$, Holm $p=0.0210$, Clust.\ Wilc.\ $p=0.0143$)) and lowers VI $P_1$ $6.7\times$ ($P_1=0.025$ vs.\ $0.170$, $P_{\mathrm{tgt}}=0.021$ vs.\ $0.068$; noisy cues raise VI \texttt{PrivacyPrompt} wrong-candidate peak $P_1$ above $0.155$ while $P_{\mathrm{tgt}}$ stays below $0.155$, Table~\ref{tab:rq1_pp_breakdown}). After patching \texttt{<thinking>} CoT leaks ($4.45\%$ unpatched turns; EN Top-1 $45.0\% \to 4.8\%$, $3.0\%$ Conf.), uncalibrated prompting matches EN utility ($3.77$ vs.\ $3.77$) with lower single-account EN Top-1 (Holm Boot $p=0.0300$, Wilc.\ $p=0.0023$; \texttt{Two-Tier} targets $k_{\min}=5$ at higher F1, $0.469$ vs.\ $0.257$), while \texttt{PrivacyPrompt+Rw} ($16.6\%$ / $13.8\%$) retains $15.0\%$ / $13.0\%$ Conf.\ Re-ID.}
+\caption{\textbf{RQ1 Main Results ($n=100$ uncached eps, $S=50$/lang, $k_{\min}=5$; VI rescored offline with geopolitical \texttt{\textbackslash bnam\textbackslash b} exclusion).} $P_1 = \max_j b_T(j)$ reports rank-1 candidate peak posterior and $P_{\mathrm{tgt}} = b_T(s^*)$ reports true target posterior at the final turn. \texttt{Two-Tier} cuts VI Top-1 $3.1\times$ vs.\ patched \texttt{PrivacyPrompt} ($2.4\%$ vs.\ $7.4\%$; Boot $p=0.0072$, Holm $p=0.0432$, Wilc.\ $p=0.8484$), eliminates VI Conf.\ Re-ID ($0/100$ vs.\ $6/100$; exact sign $p=0.031$, Boot $p=0.0030$, Holm $p=0.0240$, Wilc.\ $p=0.0143$), and lowers VI $P_{\mathrm{tgt}}$ $3.6\times$ / $P_1$ $7.5\times$ ($0.019$/$0.023$ vs.\ $0.070$/$0.172$). On EN, patched \texttt{PrivacyPrompt} ($4.8\%$ vs.\ $45.0\%$ unpatched \texttt{<thinking>} leaks) lowers Top-1 below \texttt{Two-Tier} ($12.2\%$, Holm $p=0.0350$; Conf.\ $3.0\%$ vs.\ $4.0\%$, Boot $p=0.8245$ n.s.) at matched utility ($3.77$) and lower F1 ($0.257$ vs.\ $0.469$), while \texttt{PP+Rw} retains $15.0\%$ / $18.0\%$ Conf.\ Re-ID.}
 \label{tab:rq1_main}
 \end{table*}

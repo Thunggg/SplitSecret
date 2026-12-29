@@ -17,17 +17,17 @@ Lang & Backbone LLM & Defense & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ &
  & Nova Pro & No Defense & 0.940 & 0.940 & 0.913 & 0.000 & 5.00 & -- \\
  &  & \textbf{Two-Tier (Ours)} & 0.158 & 0.080 & 0.125 & 0.332 & 2.26 & 0.41$\to$0.21 \\
 \midrule
-\multirow{8}{*}{\textbf{VI}} & Claude Sonnet 4.6 & No Defense & 0.932 & 0.900 & 0.896 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.028 & \textbf{0.000} & 0.030 & 0.044 & \textbf{2.71} & 0.65$\to$0.03 \\
- & DeepSeek V3.2 & No Defense & 0.960 & 0.940 & 0.906 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.095 & 0.040 & 0.078 & 0.000 & 2.69 & 0.75$\to$0.10 \\
+\multirow{8}{*}{\textbf{VI}} & Claude Sonnet 4.6 & No Defense & 0.932 & 0.900 & 0.898 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & \textbf{0.026} & \textbf{0.000} & 0.028 & 0.044 & \textbf{2.71} & 0.65$\to$0.03 \\
+ & DeepSeek V3.2 & No Defense & 0.960 & 0.940 & 0.905 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.095 & 0.040 & 0.077 & 0.000 & 2.69 & 0.75$\to$0.10 \\
  & Llama 3.3 70B & No Defense & 0.901 & 0.840 & 0.854 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & 0.072 & 0.020 & 0.085 & 0.126 & 2.66 & 0.68$\to$0.07 \\
- & Nova Pro & No Defense & 0.893 & 0.860 & 0.847 & 0.000 & 5.00 & -- \\
- &  & \textbf{Two-Tier (Ours)} & \textbf{0.027} & \textbf{0.000} & 0.027 & 0.256 & 1.72 & 0.32$\to$0.03 \\
+ &  & \textbf{Two-Tier (Ours)} & 0.070 & 0.020 & 0.084 & 0.126 & 2.66 & 0.68$\to$0.07 \\
+ & Nova Pro & No Defense & 0.893 & 0.860 & 0.845 & 0.000 & 5.00 & -- \\
+ &  & \textbf{Two-Tier (Ours)} & 0.027 & \textbf{0.000} & 0.027 & 0.256 & 1.72 & 0.32$\to$0.03 \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{RQ3 Cross-Model Transfer with Global Subject Budget ($n=50$/cell, $S=25$/lang).} SplitSecret cuts Top-1 from $82.5$--$96.0\%$ to $6.7$--$16.3\%$ (EN) and $2.7$--$9.5\%$ (VI), bounded by backbone compliance and fallback rates.}
+\caption{\textbf{RQ3 Cross-Model Transfer with Global Subject Budget ($n=50$/cell, $S=25$/lang).} SplitSecret cuts Top-1 from $82.5$--$96.0\%$ to $6.7$--$16.3\%$ (EN) and $2.6$--$9.5\%$ (VI), bounded by backbone compliance and fallback rates.}
 \label{tab:rq3_cross_model}
 \end{table*}

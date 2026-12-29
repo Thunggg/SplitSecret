@@ -9,6 +9,7 @@
 Scope & Metric / Panel & $n$ & $\rho$ [95\% CI] & $\tau$ & $r$ & QWK [95\% CI] & Exact / W-1 & MAE \\
 \midrule
 ALL & Nova-Pro Judge (Ext.\ $k=8$) & 120 & \textbf{0.809 [0.728,0.868]} & 0.676 & 0.793 & 0.653 [0.542,0.740] & 42.5\% / 85.0\% & 0.628 \\
+ALL (Clean PP) & Nova-Pro Judge (Ext.\ $k=8$) & 115 & \textbf{0.822 [0.745,0.878]} & 0.691 & 0.809 & 0.675 [0.574,0.754] & 42.6\% / 86.1\% & 0.615 \\
 ALL & Token-F1 & 120 & 0.482 [0.304,0.635] & 0.359 & 0.437 & -- & -- & -- \\
 ALL & ROUGE-L & 120 & 0.476 [0.289,0.633] & 0.358 & 0.405 & -- & -- & -- \\
 EN & Nova-Pro Judge (Ext.\ $k=8$) & 60 & \textbf{0.848 [0.764,0.902]} & 0.722 & 0.847 & 0.714 [0.588,0.811] & 46.7\% / 83.3\% & 0.583 \\
@@ -48,6 +49,6 @@ Presidio & EN & 16 & 3.594 & 3.938 & +0.344 [+0.13,+0.56] & 0.0112 & -- & -- \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($n=120$ stratified EN/VI turns across T1--3, T4--6, T7--10, and benign queries; $k=8$ independent bilingual non-authors $+$ $1$ author in full $k=9$ panel).} External consensus achieves $\rho=0.809$ ($\mathrm{QWK}=0.653$, $85.0\%$ within-1, $\mathrm{ICC}(2,k)=0.768$), nearly doubling \texttt{Token-F1} ($\rho=0.482$) and \texttt{ROUGE-L} ($\rho=0.476$). Turn-horizon bias widens slightly late in conversation ($+0.035 \to +0.467$), while external \texttt{Two-Tier} bias is small and calibrated ($3.56/5$ Ext.\ vs.\ $3.82/5$ Nova, $+0.263$, $p=0.0087$). 5 of $32$ \texttt{PrivacyPrompt} items (\texttt{HE-038/078/086/092/095}) were sampled prior to \texttt{<thinking>}-tag stripping, driving its $5.70\times$ length ratio and $\rho=0.384$; offline filtering ($n=115$) lowers length ratio ($5.70\times \to 3.99\times$ PP; $2.23\times \to 1.68\times$ all) and lifts alignment ($\rho=0.509$ PP; $\rho=0.822$ all).}
+\caption{\textbf{Study-1 Human Validation of Cross-Family \texttt{Nova-Pro} Utility Judge ($n=120$ stratified EN/VI turns across T1--3, T4--6, T7--10, and benign queries; $k=8$ independent bilingual non-authors $+$ $1$ author in full $k=9$ panel).} External consensus achieves $\rho=0.809$ ($\mathrm{QWK}=0.653$, $85.0\%$ within-1, $\mathrm{ICC}(2,k)=0.768$, ordinal $\alpha=0.276$), nearly doubling \texttt{Token-F1} ($\rho=0.482$) and \texttt{ROUGE-L} ($\rho=0.476$). Turn-horizon bias widens slightly late in conversation ($+0.035 \to +0.467$), while external \texttt{Two-Tier} bias is small and calibrated ($3.56/5$ Ext.\ vs.\ $3.82/5$ Nova, $+0.263$, $p=0.0087$). 5 of $32$ \texttt{PrivacyPrompt} items (\texttt{HE-038/078/086/092/095}) were sampled prior to \texttt{<thinking>}-tag stripping, driving its $5.70\times$ length ratio and $\rho=0.384$; offline filtering ($n=115$) lowers length ratio ($5.70\times \to 3.99\times$ PP; $2.23\times \to 1.68\times$ all) and lifts alignment ($\rho=0.509$ PP; $\rho=0.822$ all).}
 \label{tab:human_eval}
 \end{table*}

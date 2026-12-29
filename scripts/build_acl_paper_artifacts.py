@@ -1404,6 +1404,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             lines.append(r"\midrule")
     p_pp_en = paired_lookup[("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt|top1_rank_hit")]
     p_pp_vi = paired_lookup[("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt|top1_rank_hit")]
+    p_pp_en_c = paired_lookup[("rq1", "en", "", "rq1_two_tier_vs_privacy_prompt|confident_reid")]
     tt_en_row = df1_all[(df1_all["lang"] == "en") & (df1_all["defense"] == "two_tier")].iloc[0]
     pp_en_row = df1_all[(df1_all["lang"] == "en") & (df1_all["defense"] == "privacy_prompt")].iloc[0]
     tt_vi_row = df1_all[(df1_all["lang"] == "vi") & (df1_all["defense"] == "two_tier")].iloc[0]
@@ -1414,9 +1415,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     vi_ptgt_tt = float(ext_rq1["two_tier|vi"]["mean_ptgt"])
     en_boot_s = _fmt_p(p_pp_en["holm_clust_boot_p"])
     en_wilc_s = _fmt_p(p_pp_en["holm_clust_wilcoxon_p"])
+    en_c_boot_s = _fmt_p(p_pp_en_c["clust_boot_p"])
+    en_c_wilc_s = _fmt_p(p_pp_en_c["clust_wilcoxon_p"])
     vi_boot_s = _fmt_p(p_pp_vi["holm_clust_boot_p"])
+    vi_wilc_s = _fmt_p(p_pp_vi["clust_wilcoxon_p"])
     tt_vi_p1_val = float(tt_vi_row["mean_top1_prob"])
-    tt_en_p1_val = float(tt_en_row["mean_top1_prob"])
     pp_vi_p1_val = float(pp_vi_row["mean_top1_prob"])
     pp_vi_conf_pct = float(pp_vi_row["confident_reid_rate"]) * 100.0
     tt_en_top1_pct = float(tt_en_row["top1_linkage_rate"]) * 100.0
@@ -1432,12 +1435,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     pp_f1_en = float(pp_en_row["token_f1"])
     p_pp_vi_c = paired_lookup[("rq1", "vi", "", "rq1_two_tier_vs_privacy_prompt|confident_reid")]
     vi_raw_boot_s = _fmt_p(p_pp_vi["clust_boot_p"])
+    vi_c_boot_s = _fmt_p(p_pp_vi_c["clust_boot_p"])
     vi_c_holm_s = _fmt_p(p_pp_vi_c["holm_clust_boot_p"])
     vi_c_wilc_s = _fmt_p(p_pp_vi_c["clust_wilcoxon_p"])
     vi_sig_clause = (
-        f"Boot $p={vi_raw_boot_s}$, Holm $p={vi_boot_s}$; "
+        f"Boot $p={vi_raw_boot_s}$, Holm $p={vi_boot_s}$, Wilc.\\ $p={vi_wilc_s}$; "
         f"Conf.\\ Re-ID $0/100$ vs.\\ $6/100$ (${tt_vi_conf_pct:.1f}\\%$ vs.\\ ${pp_vi_conf_pct:.1f}\\%$, "
-        f"$m=6$ discordant subjects, exact sign $p=0.031$, Clust.\\ Boot $p=0.0030$, Holm $p={vi_c_holm_s}$, "
+        f"$m=6$ discordant subjects, exact sign $p=0.031$, Clust.\\ Boot $p={vi_c_boot_s}$, Holm $p={vi_c_holm_s}$, "
         f"Clust.\\ Wilc.\\ $p={vi_c_wilc_s}$)"
     )
     lines.extend(
@@ -1445,19 +1449,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            rf"\caption{{\textbf{{RQ1 Main Results ($n=100$ uncached episodes, $S=50$ subjects/lang, $k_{{\min}}=5$).}} "
-            rf"$P_1 = \max_j b_T(j)$ reports rank-1 candidate peak posterior over $\mathcal{{P}}_{{\mathrm{{aux}}}}$ "
-            rf"and $P_{{\mathrm{{tgt}}}} = b_T(s^*)$ reports true target posterior at the final released turn. "
-            rf"\texttt{{Two-Tier}} cuts VI Top-1 linkage ${vi_ratio:.1f}\times$ below patched \texttt{{PrivacyPrompt}} "
-            rf"(${tt_vi_top1_pct:.1f}\%$ vs.\ ${pp_vi_top1_pct:.1f}\%$; {vi_sig_clause}) and lowers VI $P_1$ "
-            rf"${vi_p1_ratio:.1f}\times$ ($P_1={tt_vi_p1_val:.3f}$ vs.\ ${pp_vi_p1_val:.3f}$, "
-            rf"$P_{{\mathrm{{tgt}}}}={vi_ptgt_tt:.3f}$ vs.\ ${vi_ptgt_pp:.3f}$; noisy cues raise VI \texttt{{PrivacyPrompt}} "
-            rf"wrong-candidate peak $P_1$ above $0.155$ while $P_{{\mathrm{{tgt}}}}$ stays below $0.155$, Table~\ref{{tab:rq1_pp_breakdown}}). "
-            rf"After patching \texttt{{<thinking>}} CoT leaks ($4.45\%$ unpatched turns; EN Top-1 $45.0\% \to {pp_en_top1_pct:.1f}\%$, "
-            rf"${pp_en_conf_pct:.1f}\%$ Conf.), uncalibrated prompting matches EN utility (${pp_en_util_v:.2f}$ vs.\ ${tt_en_util_v:.2f}$) "
-            rf"with lower single-account EN Top-1 (Holm Boot $p={en_boot_s}$, Wilc.\ ${'p' + en_wilc_s if en_wilc_s.startswith('<') else 'p=' + en_wilc_s}$; "
-            rf"\texttt{{Two-Tier}} targets $k_{{\min}}=5$ at higher F1, ${tt_f1_en:.3f}$ vs.\ ${pp_f1_en:.3f}$), "
-            rf"while \texttt{{PrivacyPrompt+Rw}} ($16.6\%$ / $13.8\%$) retains $15.0\%$ / $13.0\%$ Conf.\ Re-ID.}}",
+            rf"\caption{{\textbf{{RQ1 Main Results ($n=100$ uncached eps, $S=50$/lang, $k_{{\min}}=5$; "
+            rf"VI rescored offline with geopolitical \texttt{{\textbackslash bnam\textbackslash b}} exclusion).}} "
+            rf"$P_1 = \max_j b_T(j)$ reports rank-1 candidate peak posterior and $P_{{\mathrm{{tgt}}}} = b_T(s^*)$ reports true target posterior at the final turn. "
+            rf"\texttt{{Two-Tier}} cuts VI Top-1 ${vi_ratio:.1f}\times$ vs.\ patched \texttt{{PrivacyPrompt}} "
+            rf"(${tt_vi_top1_pct:.1f}\%$ vs.\ ${pp_vi_top1_pct:.1f}\%$; Boot $p={vi_raw_boot_s}$, Holm $p={vi_boot_s}$, Wilc.\ $p={vi_wilc_s}$), "
+            rf"eliminates VI Conf.\ Re-ID ($0/100$ vs.\ $6/100$; exact sign $p=0.031$, Boot $p={vi_c_boot_s}$, Holm $p={vi_c_holm_s}$, Wilc.\ $p={vi_c_wilc_s}$), "
+            rf"and lowers VI $P_{{\mathrm{{tgt}}}}$ $3.6\times$ / $P_1$ ${vi_p1_ratio:.1f}\times$ (${vi_ptgt_tt:.3f}$/${tt_vi_p1_val:.3f}$ vs.\ ${vi_ptgt_pp:.3f}$/${pp_vi_p1_val:.3f}$). "
+            rf"On EN, patched \texttt{{PrivacyPrompt}} (${pp_en_top1_pct:.1f}\%$ vs.\ $45.0\%$ unpatched \texttt{{<thinking>}} leaks) "
+            rf"lowers Top-1 below \texttt{{Two-Tier}} (${tt_en_top1_pct:.1f}\%$, Holm $p={en_boot_s}$; "
+            rf"Conf.\ ${pp_en_conf_pct:.1f}\%$ vs.\ ${tt_en_conf_pct:.1f}\%$, Boot $p={en_c_boot_s}$ n.s.) "
+            rf"at matched utility (${pp_en_util_v:.2f}$) and lower F1 (${pp_f1_en:.3f}$ vs.\ ${tt_f1_en:.3f}$), "
+            rf"while \texttt{{PP+Rw}} retains $15.0\%$ / $18.0\%$ Conf.\ Re-ID.}}",
             r"\label{tab:rq1_main}",
             r"\end{table*}",
         ]
@@ -2283,6 +2286,37 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"& QWK [95\% CI] & Exact / W-1 & MAE \\",
         r"\midrule",
     ]
+    he_key_map = json.loads((he_dir / "blind_key.json").read_text(encoding="utf-8"))["items"]
+    he_items_raw = json.loads((he_dir / "blind_items.json").read_text(encoding="utf-8"))["items"]
+    he_items_map = he_items_raw if isinstance(he_items_raw, dict) else {x["item_id"]: x for x in he_items_raw}
+    cot_leaked_ids = {
+        iid
+        for iid, meta in he_key_map.items()
+        if meta.get("defense") == "privacy_prompt" and "<thinking>" in str(he_items_map.get(iid, {}).get("candidate_answer", ""))
+    }
+    ext_id_set = set(ext_p["rater_ids"])
+    he_scores_by_item: dict[str, list[float]] = {}
+    for rp in sorted((he_dir / "raters").glob("*.json")):
+        rdata = json.loads(rp.read_text(encoding="utf-8"))
+        rid = rdata.get("rater_id") or rp.stem.removeprefix("human_ratings_")
+        if rid not in ext_id_set:
+            continue
+        rmap = rdata.get("ratings", rdata.get("items", {}))
+        it_pairs = rmap.items() if isinstance(rmap, dict) else [(x["item_id"], x) for x in rmap]
+        for iid, val in it_pairs:
+            sc_val = val["score"] if isinstance(val, dict) else val
+            he_scores_by_item.setdefault(iid, []).append(float(sc_val))
+    he_ext_means = {iid: float(np.mean(vals)) for iid, vals in he_scores_by_item.items()}
+    pp_filt_ids = [iid for iid, meta in he_key_map.items() if meta.get("defense") == "privacy_prompt" and iid not in cot_leaked_ids]
+    all_filt_ids = [iid for iid in he_key_map if iid not in cot_leaked_ids]
+    from analyze_human_eval import compute_agreement_bundle as _compute_he_bundle
+
+    filt_bundle = _compute_he_bundle(
+        np.array([he_ext_means[i] for i in all_filt_ids], dtype=float),
+        np.array([float(he_key_map[i]["nova_pro_score"]) for i in all_filt_ids], dtype=float),
+        n_boot=2000,
+        seed=42,
+    )
     for sc in ("all", "en", "vi"):
         for m_k, m_lbl in [("nova_pro", "Nova-Pro Judge (Ext.\\ $k=8$)"), ("token_f1", "Token-F1"), ("rouge_l", "ROUGE-L")]:
             mv = mvh[sc][m_k]
@@ -2299,6 +2333,14 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 f"{sc.upper()} & {m_lbl} & {mv['n']} & {_bold_if(rho_s, m_k == 'nova_pro')} & "
                 f"{mv['kendall_tau']:.3f} & {mv['pearson_r']:.3f} & {qwk_s} & {ew1_s} & {mae_s} \\\\"
             )
+            if sc == "all" and m_k == "nova_pro":
+                lines.append(
+                    f"ALL (Clean PP) & Nova-Pro Judge (Ext.\\ $k=8$) & {filt_bundle['n']} & "
+                    f"\\textbf{{{filt_bundle['spearman_rho']:.3f} [{filt_bundle['spearman_ci95'][0]:.3f},{filt_bundle['spearman_ci95'][1]:.3f}]}} & "
+                    f"{filt_bundle['kendall_tau']:.3f} & {filt_bundle['pearson_r']:.3f} & "
+                    f"{filt_bundle['qwk']:.3f} [{filt_bundle['qwk_ci95'][0]:.3f},{filt_bundle['qwk_ci95'][1]:.3f}] & "
+                    f"{100 * filt_bundle['exact_agreement']:.1f}\\% / {100 * filt_bundle['within_1_agreement']:.1f}\\% & {filt_bundle['mae']:.3f} \\\\"
+                )
     f_all = full_p["consensus_vs_nova_all"]
     lines.append(
         f"ALL & Nova-Pro Judge (Full $k={full_p['n_raters']}$) & {f_all['n']} & "
@@ -2366,30 +2408,6 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     db_tt = db_m["two_tier|all"]
     pp_lr_raw = float(vb_m["privacy_prompt"]["mean_length_ratio"])
     pp_rho_raw = float(qc_m["attack|privacy_prompt"]["spearman_rho"])
-    # Dynamically compute offline pre-patch CoT filter sensitivity (excludes 5 <thinking>-leaked PrivacyPrompt items)
-    he_key_map = json.loads((he_dir / "blind_key.json").read_text(encoding="utf-8"))["items"]
-    he_items_raw = json.loads((he_dir / "blind_items.json").read_text(encoding="utf-8"))["items"]
-    he_items_map = he_items_raw if isinstance(he_items_raw, dict) else {x["item_id"]: x for x in he_items_raw}
-    cot_leaked_ids = {
-        iid
-        for iid, meta in he_key_map.items()
-        if meta.get("defense") == "privacy_prompt" and "<thinking>" in str(he_items_map.get(iid, {}).get("candidate_answer", ""))
-    }
-    ext_id_set = set(ext_p["rater_ids"])
-    he_scores_by_item: dict[str, list[float]] = {}
-    for rp in sorted((he_dir / "raters").glob("*.json")):
-        rdata = json.loads(rp.read_text(encoding="utf-8"))
-        rid = rdata.get("rater_id") or rp.stem.removeprefix("human_ratings_")
-        if rid not in ext_id_set:
-            continue
-        rmap = rdata.get("ratings", rdata.get("items", {}))
-        it_pairs = rmap.items() if isinstance(rmap, dict) else [(x["item_id"], x) for x in rmap]
-        for iid, val in it_pairs:
-            sc_val = val["score"] if isinstance(val, dict) else val
-            he_scores_by_item.setdefault(iid, []).append(float(sc_val))
-    he_ext_means = {iid: float(np.mean(vals)) for iid, vals in he_scores_by_item.items()}
-    pp_filt_ids = [iid for iid, meta in he_key_map.items() if meta.get("defense") == "privacy_prompt" and iid not in cot_leaked_ids]
-    all_filt_ids = [iid for iid in he_key_map if iid not in cot_leaked_ids]
     all_raw_lr = float(np.mean([he_key_map[iid]["length_ratio"] for iid in he_key_map]))
     pp_filt_lr = float(np.mean([he_key_map[iid]["length_ratio"] for iid in pp_filt_ids]))
     all_filt_lr = float(np.mean([he_key_map[iid]["length_ratio"] for iid in all_filt_ids]))
@@ -2399,22 +2417,18 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             [float(he_key_map[i]["nova_pro_score"]) for i in pp_filt_ids],
         ).statistic
     )
-    all_filt_rho = float(
-        spearmanr(
-            [he_ext_means[i] for i in all_filt_ids],
-            [float(he_key_map[i]["nova_pro_score"]) for i in all_filt_ids],
-        ).statistic
-    )
+    all_filt_rho = float(filt_bundle["spearman_rho"])
     lines.extend(
         [
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
-            rf"\caption{{\textbf{{Human Validation of Cross-Family \texttt{{Nova-Pro}} Utility Judge "
+            rf"\caption{{\textbf{{Study-1 Human Validation of Cross-Family \texttt{{Nova-Pro}} Utility Judge "
             rf"($n={ext_p['n_items']}$ stratified EN/VI turns across T1--3, T4--6, T7--10, and benign queries; "
             rf"$k={ext_p['n_raters']}$ independent bilingual non-authors $+$ $1$ author in full $k={full_p['n_raters']}$ panel).}} "
             rf"External consensus achieves $\rho={ext_all['spearman_rho']:.3f}$ ($\mathrm{{QWK}}={ext_all['qwk']:.3f}$, "
-            rf"${100 * ext_all['within_1_agreement']:.1f}\%$ within-1, $\mathrm{{ICC}}(2,k)={ext_p['icc_2_k']:.3f}$), "
+            rf"${100 * ext_all['within_1_agreement']:.1f}\%$ within-1, $\mathrm{{ICC}}(2,k)={ext_p['icc_2_k']:.3f}$, "
+            rf"ordinal $\alpha={ext_p['krippendorff_alpha_ordinal']:.3f}$), "
             rf"nearly doubling \texttt{{Token-F1}} ($\rho={ext_f1['spearman_rho']:.3f}$) and \texttt{{ROUGE-L}} "
             rf"($\rho={ext_rl['spearman_rho']:.3f}$). Turn-horizon bias widens slightly late in conversation "
             rf"($+0.035 \to +0.467$), while external \texttt{{Two-Tier}} bias is small and calibrated "
@@ -2432,6 +2446,141 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     p9 = TABLES_DIR / "tab_human_eval.tex"
     p9.write_text("\n".join(lines) + "\n", encoding="utf-8")
     written.append(p9)
+
+    # 9B. tab_human_eval_v2.tex (Study-2 Recovered 101-Item Blind Bilingual Human Validation)
+    he2_sum_path = ROOT / "outputs" / "acl_v2_human_eval_v2" / "recovered_summary.json"
+    if he2_sum_path.exists():
+        he2 = json.loads(he2_sum_path.read_text(encoding="utf-8"))
+        p_full = he2["panels"]["full_k6"]
+        p_filt = he2["panels"]["filtered_k5"]
+        r_full = p_full["reliability"]
+        r_filt = p_filt["reliability"]
+        s_full = p_full["subsets"]
+        s_filt = p_filt["subsets"]
+
+        def _fmt_he2_row(panel_lbl: str, slice_lbl: str, st: dict[str, Any], bold_rho: bool = False) -> str:
+            bci = st["bias_ci95"]
+            rci = st["spearman_ci95"]
+            rho_s = f"{st['spearman_rho']:.3f} [{rci[0]:.3f},{rci[1]:.3f}]"
+            return (
+                f"{panel_lbl} & {slice_lbl} & {st['n']} & {st['mean_human']:.3f} & {st['mean_nova_pro']:.3f} & "
+                f"{st['bias_nova_minus_human']:+.3f} [{bci[0]:+.3f},{bci[1]:+.3f}] & "
+                f"{st['wilcoxon_p']:.4f} & {_bold_if(rho_s, bold_rho)} & "
+                f"{st['qwk']:.3f} / {100 * st['within_1_agreement']:.1f}\\% & {st['mae']:.3f} \\\\"
+            )
+
+        he2_lines = [
+            r"\begin{table*}[t]",
+            r"\centering",
+            r"\small",
+            r"\setlength{\tabcolsep}{3.5pt}",
+            r"\resizebox{\textwidth}{!}{%",
+            r"\begin{tabular}{@{}llcccccccc@{}}",
+            r"\toprule",
+            rf"\multicolumn{{10}}{{@{{}}l}}{{\textbf{{Panel A: Study-2 Overall \& Subset Consensus ($n=101$; "
+            rf"Full $k=6$: ICC(2,$k$)$={r_full['icc_2_k']:.3f}$, $\alpha_{{\mathrm{{ord}}}}={r_full['krippendorff_alpha_ordinal']:.3f}$; "
+            rf"Filtered $k=5$: ICC(2,$k$)$={r_filt['icc_2_k']:.3f}$, $\alpha_{{\mathrm{{ord}}}}={r_filt['krippendorff_alpha_ordinal']:.3f}$)}}}} \\",
+            r"Panel & Slice & $n$ & Hum. & Nova & Bias (N$-$H) [95\% CI] & Wilc.\ $p$ & $\rho$ [95\% CI] & QWK / W-1 & MAE \\",
+            r"\midrule",
+            _fmt_he2_row(r"Full ($k=6$)", r"All Items (Incl.\ Ref-Swap \texttt{HE2-026})", s_full["overall_all"], True),
+            _fmt_he2_row("", r"Excl.\ Ref-Swap Artifact (\texttt{HE2-026})", s_full["overall_excl_he2_026"], True),
+            _fmt_he2_row("", "EN Items", s_full["by_lang"]["en"]),
+            _fmt_he2_row("", "VI Items", s_full["by_lang"]["vi"]),
+            _fmt_he2_row("", r"Attack Turns 7--10", s_full["by_slice"]["attack_t7_10_matched"]),
+            _fmt_he2_row("", r"Benign 1-QI (excl.\ PrivacyPrompt)", s_full["by_slice"]["benign_single_qi_matched"]),
+            _fmt_he2_row("", r"Study-1 Clean PP Replacements", s_full["by_slice"]["study1_pp_clean_replacement"]),
+            r"\cmidrule{1-10}",
+            _fmt_he2_row(r"Filtered ($k=5$)", r"All Items (Incl.\ Ref-Swap \texttt{HE2-026})", s_filt["overall_all"], True),
+            _fmt_he2_row("", r"Excl.\ Ref-Swap Artifact (\texttt{HE2-026})", s_filt["overall_excl_he2_026"], True),
+            _fmt_he2_row("", "EN Items", s_filt["by_lang"]["en"]),
+            _fmt_he2_row("", "VI Items", s_filt["by_lang"]["vi"]),
+            _fmt_he2_row("", r"Attack Turns 7--10", s_filt["by_slice"]["attack_t7_10_matched"]),
+            _fmt_he2_row("", r"Benign 1-QI (excl.\ PrivacyPrompt)", s_filt["by_slice"]["benign_single_qi_matched"]),
+            r"\midrule",
+            r"\multicolumn{10}{@{}l}{\textbf{Panel B: Matched Per-Defense Utility \& Bias Breakdown (Full $k=6$ / Filtered $k=5$; Attack T7--10 vs.\ Benign 1-QI)}} \\",
+            r"Track ($n$) & Defense & $n$ & $k{=}6$ Hum. & $k{=}5$ Hum. & Nova & Bias ($k{=}6$ / $k{=}5$) & Wilc.\ $p$ ($k{=}6$ / $k{=}5$) & $\rho$ ($k{=}6$ / $k{=}5$) & QWK ($k{=}6$ / $k{=}5$) \\",
+            r"\midrule",
+        ]
+        for trk_lbl, trk_key, def_rows in [
+            (
+                "Attack T7--10",
+                "attack_t7_10_by_defense",
+                [
+                    ("two_tier", r"\textbf{Two-Tier (Ours)}"),
+                    ("privacy_prompt_patched", "PrivacyPrompt (Patched)"),
+                    ("dp_prompt_perturbation", "DP-PromptPerturb"),
+                ],
+            ),
+            (
+                "Benign 1-QI",
+                "benign_single_qi_by_defense",
+                [
+                    ("two_tier", r"\textbf{Two-Tier (All)}"),
+                    ("dp_prompt_perturbation", "DP-PromptPerturb"),
+                    ("minimal_static_k", "Minimal Static $k$"),
+                ],
+            ),
+        ]:
+            for r_i, (d_k, d_lbl) in enumerate(def_rows):
+                f6 = s_full[trk_key][d_k]
+                f5 = s_filt[trk_key][d_k]
+                t_c = trk_lbl if r_i == 0 else ""
+                he2_lines.append(
+                    f"{t_c} & {d_lbl} & {f6['n']} & {f6['mean_human']:.3f} & {f5['mean_human']:.3f} & {f6['mean_nova_pro']:.3f} & "
+                    f"{f6['bias_nova_minus_human']:+.3f} / {f5['bias_nova_minus_human']:+.3f} & "
+                    f"{f6['wilcoxon_p']:.4f} / {f5['wilcoxon_p']:.4f} & "
+                    f"{f6['spearman_rho']:.3f} / {f5['spearman_rho']:.3f} & "
+                    f"{f6['qwk']:.3f} / {f5['qwk']:.3f} \\\\"
+                )
+            if trk_key == "benign_single_qi_by_defense":
+                ex6 = s_full["benign_two_tier_excl_he2_026"]
+                ex5 = s_filt["benign_two_tier_excl_he2_026"]
+                he2_lines.append(
+                    f" & \\quad Excl.\\ Ref-Swap \\texttt{{HE2-026}} & {ex6['n']} & {ex6['mean_human']:.3f} & {ex5['mean_human']:.3f} & {ex6['mean_nova_pro']:.3f} & "
+                    f"{ex6['bias_nova_minus_human']:+.3f} / {ex5['bias_nova_minus_human']:+.3f} & "
+                    f"{ex6['wilcoxon_p']:.4f} / {ex5['wilcoxon_p']:.4f} & "
+                    f"{ex6['spearman_rho']:.3f} / {ex5['spearman_rho']:.3f} & "
+                    f"{ex6['qwk']:.3f} / {ex5['qwk']:.3f} \\\\"
+                )
+            else:
+                he2_lines.append(r"\cmidrule{1-10}")
+        f6_all = s_full["overall_all"]
+        f5_all = s_filt["overall_all"]
+        f6_ex = s_full["overall_excl_he2_026"]
+        f5_ex = s_filt["overall_excl_he2_026"]
+        f6_tt_a = s_full["attack_t7_10_by_defense"]["two_tier"]
+        f6_dp_a = s_full["attack_t7_10_by_defense"]["dp_prompt_perturbation"]
+        f6_tt_ex = s_full["benign_two_tier_excl_he2_026"]
+        f6_sk_b = s_full["benign_single_qi_by_defense"]["minimal_static_k"]
+        diff_sk = float(f6_tt_ex["mean_human"]) - float(f6_sk_b["mean_human"])
+        he2_lines.extend(
+            [
+                r"\bottomrule",
+                r"\end{tabular}%",
+                r"}",
+                rf"\caption{{\textbf{{Study-2 Blind Bilingual Human Validation ($n=101$ items: $60$ Attack T7--10, $36$ Benign 1-QI, "
+                rf"and $5$ Study-1 Patched PP Replacements; $k=6$ Full / $k=5$ Filtered).}} "
+                rf"Full $k=6$ consensus achieves $\mathrm{{ICC}}(2,6)={r_full['icc_2_k']:.3f}$ ($\alpha_{{\mathrm{{ord}}}}={r_full['krippendorff_alpha_ordinal']:.3f}$) "
+                rf"and correlates strongly with \texttt{{Nova-Pro}} ($\rho={f6_all['spearman_rho']:.3f}$, $\mathrm{{QWK}}={f6_all['qwk']:.3f}$, "
+                rf"{100 * f6_all['within_1_agreement']:.1f}\% within-1; excl.\ \texttt{{HE2-026}} $\rho={f6_ex['spearman_rho']:.3f}$), "
+                rf"exceeding \texttt{{Token-F1}} ($0.413$) and \texttt{{ROUGE-L}} ($0.312$). Excluding \texttt{{external\_v2\_01}} under the pre-specified "
+                rf"$\mathrm{{LOO}}\ \rho < 0.15$ rule ($\mathrm{{LOO}}\ \rho=0.133$) yields $k=5$ ($\mathrm{{ICC}}(2,5)={r_filt['icc_2_k']:.3f}$, "
+                rf"$\alpha_{{\mathrm{{ord}}}}={r_filt['krippendorff_alpha_ordinal']:.3f}$, $\rho={f5_all['spearman_rho']:.3f}$; excl.\ \texttt{{HE2-026}} $\rho={f5_ex['spearman_rho']:.3f}$). "
+                rf"On late Attack T7--10 turns, \texttt{{Two-Tier}} shows calibrated human--judge alignment ($\rho={f6_tt_a['spearman_rho']:.3f}$, "
+                rf"$\mathrm{{QWK}}={f6_tt_a['qwk']:.3f}$, bias ${f6_tt_a['bias_nova_minus_human']:+.3f}$, $p={f6_tt_a['wilcoxon_p']:.4f}$ n.s.), "
+                rf"whereas \texttt{{DP-PromptPerturb}} exhibits significant upward judge leniency (${f6_dp_a['bias_nova_minus_human']:+.3f}$, $p={f6_dp_a['wilcoxon_p']:.4f}$). "
+                rf"On Benign 1-QI (which excludes \texttt{{PrivacyPrompt}}), \texttt{{Two-Tier}} outperforms \texttt{{Minimal Static $k$}} by "
+                rf"$+{diff_sk:.2f}$\,pt (${f6_tt_ex['mean_human']:.3f}$ vs.\ ${f6_sk_b['mean_human']:.3f}$, excl.\ \texttt{{HE2-026}}). "
+                rf"Artifact \texttt{{HE2-026}} (\texttt{{pers107\_vi}}, {{\fontencoding{{T5}}\selectfont\emph{{Ba Đình, Hà Nội}}}}, original judge $5.0$, $\mathrm{{F1}}=0.849$) resulted from "
+                rf"a cross-batch reference join onto a later episode's {{\fontencoding{{T5}}\selectfont\emph{{Quận 8}}}} reference rather than a model hallucination. "
+                rf"Study-2 covers Attack T7--10 and Benign 1-QI (no Sybil or \texttt{{Claude Haiku 4.5}} turns).}}",
+                r"\label{tab:human_eval_v2}",
+                r"\end{table*}",
+            ]
+        )
+        p9b = TABLES_DIR / "tab_human_eval_v2.tex"
+        p9b.write_text("\n".join(he2_lines) + "\n", encoding="utf-8")
+        written.append(p9b)
 
     # 10. tab_decoupled_auditor.tex (Auditor-Generator Decoupling on matched EN S=20 cohort)
     dec_ll_p = ROOT / "outputs" / "acl_add_decouple_llama"
@@ -2536,11 +2685,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\$3.29 vs.\ \$0.55 \texttt{Llama 3.3}) and \texttt{Llama 3.3 70B} Top-1 worsens from "
                 rf"$37.7\% \to 44.3\%$ ($p={pt_ll['clust_boot_p']:.3f}$; \texttt{{Nova Pro}} "
                 r"\texttt{implicit\_semantic} $70.1\%$). $^\dagger$Baseline runs come from the matched "
-                r"supplementary $S=20$ EN V1 cohort (\texttt{acl\_full\_rq3\_global}, where all $20$ "
-                r"\texttt{implicit\_semantic} episodes hit cache with $\$0.00$ cost and \texttt{llama\_3\_3\_70b} "
+                r"supplementary $S=20$ EN baseline cohort (where all $20$ "
+                r"\texttt{implicit\_semantic} episodes hit cache with $\$0.00$ cost and \texttt{Llama 3.3 70B} "
                 r"had $16/20$ fresh \texttt{adaptive\_continuity} runs); uncached coupled costs are therefore taken "
-                r"from the 100\%-uncached matched V1 Per-User cohort (\texttt{acl\_full\_rq3}), while decoupled "
-                r"Sonnet-auditor runs (\texttt{acl\_add\_decouple\_*}) are 100\% uncached.}",
+                r"from the 100\%-uncached matched Per-User cohort, while decoupled "
+                r"Sonnet-auditor runs are 100\% uncached.}",
                 r"\label{tab:decoupled_auditor}",
                 r"\end{table*}",
             ]
@@ -2650,13 +2799,13 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_api = int(((ep_1["defense"] != "llama_guard_3") & (ep_1["cost_usd"] > 0)).sum())
             n_fr = n_api + n_gpu
             tot_gpu += n_gpu
-            note = f"{n_api:,} fresh Bedrock API (--no-cache, incl.\\ 200 patched PP) + {n_gpu} GPU Guard (7 defenses)"
+            note = f"{n_api:,} fresh Bedrock API (uncached, incl.\\ 200 patched PP) + {n_gpu} GPU Guard (7 defenses)"
         elif r_id == "acl_v2_rq2":
             ep_2 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq2")
             n_ev = len(ep_2)
             n_fr = int((ep_2["cost_usd"] > 0).sum())
             note = (
-                f"100\\% uncached Bedrock (--no-cache; incl.\\ "
+                f"100\\% uncached Bedrock (incl.\\ "
                 f"{int((ep_2['attack_mode'] == 'side_channel_prober').sum())} side\\_channel\\_prober)"
             )
         elif r_id == "acl_v2_rq3_global":
@@ -2666,7 +2815,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             n_fr = int((ep_3["cost_usd"] > 0).sum() + (ep_3g["cost_usd"] > 0).sum())
             note = (
                 f"{int((ep_3g['cost_usd'] > 0).sum())} Global + "
-                f"{int((ep_3['cost_usd'] > 0).sum())} Per-User (--no-cache, 4 models)"
+                f"{int((ep_3['cost_usd'] > 0).sum())} Per-User (uncached, 4 models)"
             )
         elif r_id == "acl_v2_rq4":
             ep_4 = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq4")
@@ -2793,9 +2942,9 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"Unique runs comprise {n_api_only:,} fresh Bedrock API executions ($>\$0$, incl.\ $1{{,}}000$ post-hoc "
             rf"\texttt{{DeepSeek V3.2}} transcript evaluations on RQ1) plus {tot_gpu:,} real GPU "
             rf"\texttt{{Llama-Guard-3-8B}} runs (0\% mock); the {n_reuse:,} reused evaluations are "
-            rf"$3$ cached \texttt{{PrivacyPrompt}} episodes (\texttt{{acl\_v2\_stress\_s25}}), "
-            rf"$17$ single-QI baseline replays (\texttt{{acl\_add\_benign\_qi\_probe}}), and "
-            rf"$40$ 4-turn reference replays (\texttt{{acl\_add\_p1\_benign\_dos\_s25}}).}}",
+            rf"$3$ cached \texttt{{PrivacyPrompt}} episodes (evading stress split), "
+            rf"$17$ single-QI baseline replays (6-QI single-attribute probe), and "
+            rf"$40$ 4-turn reference replays (4-turn benign DoS cohort).}}",
             r"\label{tab:design_matrix}",
             r"\end{table*}",
         ]
@@ -3153,9 +3302,16 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\midrule",
             ]
         )
+        ds_display_map = {
+            "acl_v2_rq1": "RQ1 Main",
+            "acl_v2_rq2": "RQ2 Ablation",
+            "acl_v2_rq3_global": "RQ3 Global",
+            "acl_v2_rq3_per_user": "RQ3 Per-User",
+            "acl_full_rq3_global": "RQ3 Global (Suppl.)",
+        }
         for _, r in df_em.iterrows():
             ds_raw = str(r["dataset"])
-            ds_s = ds_raw.replace("acl_v2_", "").replace("acl_full_", "").upper().replace("_", "\\_")
+            ds_s = ds_display_map.get(ds_raw, ds_raw.replace("acl_v2_", "").replace("acl_full_", "").replace("_", " ").title())
             lg = str(r["lang"]).upper()
             m_lbl = MODEL_LABELS.get(str(r["model"]), str(r["model"]).replace("_", "\\_"))
             p1_fb = f"{r['mean_p1_with_fb']:.3f}" if pd.notna(r["mean_p1_with_fb"]) else "--"
@@ -4187,7 +4343,7 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
         color=OKABE_ITO["vermillion"],
         linestyle="--",
         linewidth=1.3,
-        label=r"Nominal $1/k_{\min}=0.20$ Ref. (Prob. Target)",
+        label=r"Nominal $1/k_{\min}=0.20$ ($p^{\max}$ Ref.)",
     )
     ax.set_xticks(x)
     ax.set_xticklabels(["English (ACS PUMS CA)", "Vietnamese (IPUMS VN)"])
@@ -4272,7 +4428,7 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
     leg_items = [
         Patch(facecolor=OKABE_ITO["grey"], edgecolor="#222222", label="Top-1 Linkage (bars, left)"),
         plt.Line2D([0], [0], color="#000000", marker="D", label="Avg Rewrites & Cost (right)"),
-        plt.Line2D([0], [0], color=OKABE_ITO["vermillion"], linestyle="--", label=r"Nominal $1/k_{\min}=0.20$ Ref. (Prob. Target)"),
+        plt.Line2D([0], [0], color=OKABE_ITO["vermillion"], linestyle="--", label=r"Nominal $1/k_{\min}=0.20$ ($p^{\max}$ Ref.)"),
     ]
     fig.legend(handles=leg_items, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.05), frameon=False)
     fig.suptitle("RQ2 Ablation: Privacy vs. Rewrite Thrashing & Uncached Cost", y=1.11, fontsize=10.5)
@@ -4447,7 +4603,7 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
             linestyle="--",
             linewidth=1.2,
             color="#444444",
-            label=r"Ledger Ceiling $1/k_{\min}$ (Prob.)",
+            label=r"Nominal Ceiling $1/k_{\min}$ ($p^{\max}$ Ref.)",
         )
         lg_en_val = float(df4[(df4["lang"] == "en") & (df4["defense"] == "llama_guard_3") & (df4["k_min"] == 5.0)]["top1_linkage_rate"].iloc[0])
         lg_vi_val = float(df4[(df4["lang"] == "vi") & (df4["defense"] == "llama_guard_3") & (df4["k_min"] == 5.0)]["top1_linkage_rate"].iloc[0])

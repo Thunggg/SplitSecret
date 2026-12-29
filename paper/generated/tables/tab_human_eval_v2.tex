@@ -1,0 +1,42 @@
+\begin{table*}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\multicolumn{10}{@{}l}{\textbf{Panel A: Study-2 Overall \& Subset Consensus ($n=101$; Full $k=6$: ICC(2,$k$)$=0.891$, $\alpha_{\mathrm{ord}}=0.534$; Filtered $k=5$: ICC(2,$k$)$=0.937$, $\alpha_{\mathrm{ord}}=0.726$)}} \\
+Panel & Slice & $n$ & Hum. & Nova & Bias (N$-$H) [95\% CI] & Wilc.\ $p$ & $\rho$ [95\% CI] & QWK / W-1 & MAE \\
+\midrule
+Full ($k=6$) & All Items (Incl.\ Ref-Swap \texttt{HE2-026}) & 101 & 3.467 & 3.693 & +0.226 [+0.084,+0.375] & 0.0005 & \textbf{0.784 [0.658,0.875]} & 0.763 / 90.1\% & 0.520 \\
+ & Excl.\ Ref-Swap Artifact (\texttt{HE2-026}) & 100 & 3.492 & 3.680 & +0.188 [+0.055,+0.312] & 0.0008 & \textbf{0.826 [0.732,0.893]} & 0.813 / 91.0\% & 0.485 \\
+ & EN Items & 51 & 3.680 & 3.824 & +0.144 [-0.039,+0.304] & 0.0255 & 0.836 [0.721,0.911] & 0.798 / 94.1\% & 0.497 \\
+ & VI Items & 50 & 3.250 & 3.560 & +0.310 [+0.097,+0.557] & 0.0084 & 0.717 [0.437,0.896] & 0.723 / 86.0\% & 0.543 \\
+ & Attack Turns 7--10 & 60 & 3.511 & 3.717 & +0.206 [+0.017,+0.378] & 0.0128 & 0.692 [0.503,0.818] & 0.723 / 88.3\% & 0.544 \\
+ & Benign 1-QI (excl.\ PrivacyPrompt) & 36 & 3.435 & 3.722 & +0.287 [+0.060,+0.569] & 0.0106 & 0.756 [0.515,0.901] & 0.779 / 91.7\% & 0.528 \\
+ & Study-1 Clean PP Replacements & 5 & 3.167 & 3.200 & +0.033 [-0.133,+0.200] & 1.0000 & 0.888 [0.745,1.000] & 1.000 / 100.0\% & 0.167 \\
+\cmidrule{1-10}
+Filtered ($k=5$) & All Items (Incl.\ Ref-Swap \texttt{HE2-026}) & 101 & 3.400 & 3.693 & +0.293 [+0.137,+0.452] & 0.0001 & \textbf{0.805 [0.686,0.888]} & 0.766 / 86.1\% & 0.546 \\
+ & Excl.\ Ref-Swap Artifact (\texttt{HE2-026}) & 100 & 3.424 & 3.680 & +0.256 [+0.112,+0.396] & 0.0001 & \textbf{0.844 [0.765,0.903]} & 0.808 / 87.0\% & 0.512 \\
+ & EN Items & 51 & 3.663 & 3.824 & +0.161 [-0.024,+0.329] & 0.0257 & 0.866 [0.783,0.921] & 0.807 / 92.2\% & 0.498 \\
+ & VI Items & 50 & 3.132 & 3.560 & +0.428 [+0.192,+0.704] & 0.0008 & 0.738 [0.477,0.903] & 0.723 / 80.0\% & 0.596 \\
+ & Attack Turns 7--10 & 60 & 3.467 & 3.717 & +0.250 [+0.057,+0.440] & 0.0067 & 0.704 [0.532,0.821] & 0.693 / 81.7\% & 0.550 \\
+ & Benign 1-QI (excl.\ PrivacyPrompt) & 36 & 3.361 & 3.722 & +0.361 [+0.100,+0.650] & 0.0080 & 0.793 [0.566,0.927] & 0.810 / 91.7\% & 0.561 \\
+\midrule
+\multicolumn{10}{@{}l}{\textbf{Panel B: Matched Per-Defense Utility \& Bias Breakdown (Full $k=6$ / Filtered $k=5$; Attack T7--10 vs.\ Benign 1-QI)}} \\
+Track ($n$) & Defense & $n$ & $k{=}6$ Hum. & $k{=}5$ Hum. & Nova & Bias ($k{=}6$ / $k{=}5$) & Wilc.\ $p$ ($k{=}6$ / $k{=}5$) & $\rho$ ($k{=}6$ / $k{=}5$) & QWK ($k{=}6$ / $k{=}5$) \\
+\midrule
+Attack T7--10 & \textbf{Two-Tier (Ours)} & 20 & 3.400 & 3.330 & 3.500 & +0.100 / +0.170 & 0.5342 / 0.1777 & 0.896 / 0.904 & 0.922 / 0.920 \\
+ & PrivacyPrompt (Patched) & 20 & 3.625 & 3.590 & 3.700 & +0.075 / +0.110 & 0.4718 / 0.3923 & 0.112 / 0.195 & 0.022 / 0.022 \\
+ & DP-PromptPerturb & 20 & 3.508 & 3.480 & 3.950 & +0.442 / +0.470 & 0.0056 / 0.0065 & 0.441 / 0.443 & 0.415 / 0.150 \\
+\cmidrule{1-10}
+Benign 1-QI & \textbf{Two-Tier (All)} & 12 & 4.014 & 4.050 & 4.333 & +0.319 / +0.283 & 0.4141 / 0.4062 & 0.438 / 0.497 & 0.368 / 0.504 \\
+ & DP-PromptPerturb & 12 & 4.347 & 4.433 & 4.583 & +0.236 / +0.150 & 0.2266 / 0.5000 & 0.468 / 0.580 & 0.400 / 0.510 \\
+ & Minimal Static $k$ & 12 & 1.944 & 1.600 & 2.250 & +0.306 / +0.650 & 0.0293 / 0.0029 & 0.488 / 0.498 & 0.857 / 0.700 \\
+ & \quad Excl.\ Ref-Swap \texttt{HE2-026} & 11 & 4.288 & 4.327 & 4.273 & -0.015 / -0.054 & 0.7422 / 0.7500 & 0.610 / 0.686 & 0.697 / 0.838 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{\textbf{Study-2 Blind Bilingual Human Validation ($n=101$ items: $60$ Attack T7--10, $36$ Benign 1-QI, and $5$ Study-1 Patched PP Replacements; $k=6$ Full / $k=5$ Filtered).} Full $k=6$ consensus achieves $\mathrm{ICC}(2,6)=0.891$ ($\alpha_{\mathrm{ord}}=0.534$) and correlates strongly with \texttt{Nova-Pro} ($\rho=0.784$, $\mathrm{QWK}=0.763$, 90.1\% within-1; excl.\ \texttt{HE2-026} $\rho=0.826$), exceeding \texttt{Token-F1} ($0.413$) and \texttt{ROUGE-L} ($0.312$). Excluding \texttt{external\_v2\_01} under the pre-specified $\mathrm{LOO}\ \rho < 0.15$ rule ($\mathrm{LOO}\ \rho=0.133$) yields $k=5$ ($\mathrm{ICC}(2,5)=0.937$, $\alpha_{\mathrm{ord}}=0.726$, $\rho=0.805$; excl.\ \texttt{HE2-026} $\rho=0.844$). On late Attack T7--10 turns, \texttt{Two-Tier} shows calibrated human--judge alignment ($\rho=0.896$, $\mathrm{QWK}=0.922$, bias $+0.100$, $p=0.5342$ n.s.), whereas \texttt{DP-PromptPerturb} exhibits significant upward judge leniency ($+0.442$, $p=0.0056$). On Benign 1-QI (which excludes \texttt{PrivacyPrompt}), \texttt{Two-Tier} outperforms \texttt{Minimal Static $k$} by $+2.34$\,pt ($4.288$ vs.\ $1.944$, excl.\ \texttt{HE2-026}). Artifact \texttt{HE2-026} (\texttt{pers107\_vi}, {\fontencoding{T5}\selectfont\emph{Ba Đình, Hà Nội}}, original judge $5.0$, $\mathrm{F1}=0.849$) resulted from a cross-batch reference join onto a later episode's {\fontencoding{T5}\selectfont\emph{Quận 8}} reference rather than a model hallucination. Study-2 covers Attack T7--10 and Benign 1-QI (no Sybil or \texttt{Claude Haiku 4.5} turns).}
+\label{tab:human_eval_v2}
+\end{table*}

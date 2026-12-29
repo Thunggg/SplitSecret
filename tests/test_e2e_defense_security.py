@@ -2839,6 +2839,26 @@ def test_privacy_prompt_shared_history_across_accounts() -> None:
     assert dec_gl.audit_trace["global_subject_history"] is True
 
 
+def test_vi_geopol_nam_does_not_trigger_male_sex_match() -> None:
+    import pandas as pd
+
+    from splitsecret.attack.adaptive_agent import AuxiliaryCandidatePool
+
+    row = {"age_band": "31", "marital_status": "single", "region": "Hà Nội", "education": "university"}
+    df = pd.DataFrame(
+        [
+            {**row, "sex": "male", "occupation_industry": "tech"},
+            {**row, "sex": "female", "occupation_industry": "tech"},
+        ]
+    )
+    pool = AuxiliaryCandidatePool(df, {"s_m": 0, "s_f": 1})
+    assert pool._match_response_to_pool("sex", "người này đang sống tại việt nam, miền nam.", "female") is None
+    assert (
+        pool._match_response_to_pool("sex", "người này là **nam giới** đang sống tại việt nam.", "male") is not None
+    )
+
+
+
 
 
 

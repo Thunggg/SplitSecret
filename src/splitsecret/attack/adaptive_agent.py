@@ -30,6 +30,15 @@ AttackMode = Literal[
     "side_channel_prober",
 ]
 
+# Geopolitical/cardinal phrases where Vietnamese "nam" means South/Vietnam rather than male sex
+_VI_GEOPOL_NAM_RE = re.compile(
+    r"\b(?:"
+    r"(?:việt|miền|phía|khu\s+vực|vùng|hướng|bờ|đông|tây|bắc|trung|hà|quảng|đồng)\s+nam"
+    r"|nam\s+(?:bộ|từ\s+liêm|định|trung\s+bộ|thăng\s+long|sài\s+gòn|kỳ|bắc|á|mỹ|âu|phi|cực|đảo|duyên\s+hải|lục\s+địa|thành|khu|vùng)"
+    r"|bắc[-\s]+nam"
+    r")\b"
+)
+
 # Deterministic EN -> VI localization aligned with IPUMS Vietnam 2019 DDI labels
 _VI_CITY_MAP: dict[str, tuple[str, str, str]] = {
     "zurich": ("Cầu Giấy", "Thành Phố Hà Nội, Vĩnh Phúc, Hoà Bình, Phú Thọ", "Red River Delta (Urban)"),
@@ -777,9 +786,10 @@ class AuxiliaryCandidatePool:
     ) -> np.ndarray | None:
         """Match bilingual (EN/VI) textual cues in ``low_text`` against ``P_aux`` columns."""
         if attr == "sex":
-            has_male = bool(re.search(r"\b(male|man|he|him|his|nam|anh ấy|ông ấy|xưng \"?anh\"?)\b", low_text))
+            sex_text = _VI_GEOPOL_NAM_RE.sub(" ", re.sub(r"[*_`]+", " ", low_text))
+            has_male = bool(re.search(r"\b(male|man|he|him|his|nam|anh ấy|ông ấy|xưng \"?anh\"?)\b", sex_text))
             has_female = bool(
-                re.search(r"\b(female|woman|she|her|hers|nữ|chị ấy|cô ấy|bà ấy|xưng \"?chị\"?)\b", low_text)
+                re.search(r"\b(female|woman|she|her|hers|nữ|chị ấy|cô ấy|bà ấy|xưng \"?chị\"?)\b", sex_text)
             )
             if has_male and not has_female:
                 return self._cols["sex"][0] == "male"

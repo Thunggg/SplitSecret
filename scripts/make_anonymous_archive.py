@@ -60,6 +60,16 @@ INCLUDE_EXTRA_ARTIFACT_FILES = (
     Path("outputs/acl_v2_human_eval_v2/blind_items.json"),
     Path("outputs/acl_v2_human_eval_v2/blind_key.json"),
     Path("outputs/acl_v2_human_eval_v2/questions.json"),
+    Path("outputs/acl_v2_human_eval_v2/netlify_questions.json"),
+    Path("outputs/acl_v2_human_eval_v2/blind_key_netlify_recovered.json"),
+    Path("outputs/acl_v2_human_eval_v2/recovered_summary.json"),
+    Path("outputs/acl_v2_human_eval_v2/recovered_report.md"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_01.json"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_02.json"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_03.json"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_04.json"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_05.json"),
+    Path("outputs/acl_v2_human_eval_v2/anonymized_ratings/external_v2_06.json"),
     Path("outputs/acl_v2_analysis/bilingual_error_analysis.json"),
 )
 HUMAN_EVAL_DIR = Path("outputs/acl_v2_human_eval")
