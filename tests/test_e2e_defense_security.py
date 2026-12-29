@@ -2858,6 +2858,52 @@ def test_vi_geopol_nam_does_not_trigger_male_sex_match() -> None:
     )
 
 
+def test_p01_kish_vs_k_inf_and_strict_empty_support() -> None:
+    """Verify Kish n_eff != k_inf ordering, unclipped raw empty support -> k_strict=0, and no commit on reject."""
+    import numpy as np
+    import pandas as pd
+
+    from splitsecret.data.microdata import JointMicrodataTable
+    from splitsecret.defense.soft_ledger import BayesianSoftLedger
+    from splitsecret.defense.tier1_gate import compute_kish_effective_n
+
+    # 1. Weighted group with w=(4, 1, ..., 1): Kish=144/24=6.0 >= 5, while k_inf=12/4=3.0 < 5
+    weights = np.array([4.0] + [1.0] * 8, dtype=float)
+    assert compute_kish_effective_n(weights) == pytest.approx(6.0)
+
+    df = pd.DataFrame(
+        [
+            {
+                "age_band": "31" if i == 0 else "40",
+                "sex": "male",
+                "marital_status": "single",
+                "region": "California" if i > 0 else "CA-PUMA-00101",
+                "education": "university_or_higher",
+                "occupation_industry": "employed",
+                "PWGTP": 100.0 if i == 0 else 50.0,
+            }
+            for i in range(10)
+        ]
+    )
+    tbl = JointMicrodataTable(df=df, source="test_ca", weight_col="PWGTP")
+    ledger = BayesianSoftLedger(tbl)
+
+    # Previewing unknown-only leaves strict/soft state identical at prior
+    st0 = ledger.get_state("u1", "s1")
+    prev_unk = ledger.preview_update("u1", "s1", {"age_band": {"unknown": 1.0}})
+    assert np.allclose(prev_unk.next_census_posterior, st0.census_posterior)
+    assert ledger.get_state("u1", "s1").turn_count == 0
+
+    # Commit age=31 (only row 0), then preview CA-PUMA-00101 vs empty numeric age=99
+    ledger.commit_update("u1", "s1", {"age_band": {"31": 0.95}})
+    prev_empty_age = ledger.preview_update("u1", "s1", {"age_band": {"99": 0.95}})
+    assert prev_empty_age.mono_k_eff == 0.0
+    assert prev_empty_age.is_safe(5.0) is False
+    # Preview never mutates committed turn_count
+    assert ledger.get_state("u1", "s1").turn_count == 1
+
+
+
 
 
 

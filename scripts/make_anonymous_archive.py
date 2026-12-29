@@ -88,7 +88,7 @@ EXCLUDE_SUFFIXES = {
     ".pyc",
 }
 PATTERNS = [
-    re.compile(r"[A-Za-z]:[/\\]Users[/\\]", re.IGNORECASE),
+    re.compile(r"[A-Za-z]:[/\\](?:Users|NCKH)[/\\]", re.IGNORECASE),
     re.compile(r"/home/[a-z]"),
     re.compile(r"/Users/[A-Za-z]"),
     re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"),

@@ -21,7 +21,7 @@ Because free-form drafts read $d_u$ and can paraphrase forbidden cues, Tier~2 au
 An auxiliary LLM extracts normalized attribute posteriors $\tilde{q}_{t,a}(v)$ over canonical QIs (tagging unmentioned fields as \texttt{unknown} and resolving bilingual EN/VI aliases) plus leaking spans.
 
 \paragraph{Bayesian Soft Ledger and Edge-Case Semantics.}
-Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\_id} (\texttt{global\_subject\_budget=True}), the serialized SQLite ledger initializes weighted prior $P_0(i)=w_i/\sum_j w_j$. For non-\texttt{unknown} attributes $a$ not already committed at an equal or tighter evidence signature (preventing repeat-mention double-counting), row match mass $s_{t,a}(i)=\sum_v \tilde{q}_{t,a}(v)\mathbf{1}[i\in\mathcal{M}_{a,v}]$ is normalized as $\hat{s}_{t,a}(i)=\mathrm{clip}(s_{t,a}(i)/\max_j s_{t,a}(j), 10^{-12}, 1)$---setting $\hat{s}_{t,a}(i)=1$ if an attribute is \texttt{unknown} or zero-matched ($\max_j s_{t,a}(j)=0$). With temperature $T=1.0$ and adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$:
+Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\_id} (\texttt{global\_subject\_budget=True}), the serialized SQLite ledger initializes weighted prior $P_0(i)=w_i/\sum_j w_j$. For attributes $a$ matched to a non-\texttt{unknown} census value on this turn, row match mass $s_{t,a}(i)=\sum_v \tilde{q}_{t,a}(v)\mathbf{1}[i\in\mathcal{M}_{a,v}]$ defines both the unclipped score $r_{t,a}(i)=s_{t,a}(i)/\max_j s_{t,a}(j)\in[0,1]$ ($r_{t,a}(i)=0$ on an exact numeric non-match with $\max_j s_{t,a}(j)=0$) and smoothed score $\hat{s}_{t,a}(i)=\mathrm{clip}(r_{t,a}(i), 10^{-12}, 1)$ (setting both to $1$ on \texttt{unknown}/unmatched labels). With temperature $T=1.0$ and adaptive Dirichlet floor $\epsilon_{\mathrm{eff}}=\min(0.02, 0.25/N_{\mathrm{raw}})$:
 \begin{equation}
 \begin{aligned}
   \ell_t(i) &= \prod_a \Bigl((1-\epsilon_{\mathrm{eff}})\,\hat{s}_{t,a}(i)^{1/T} + \epsilon_{\mathrm{eff}}\Bigr), \\
@@ -30,7 +30,7 @@ Keyed either by \texttt{(user\_id, subject\_id)} or globally by \texttt{subject\
 \end{aligned}
 \label{eq:bayes}
 \end{equation}
-In parallel, unsmoothed strict intersection updates directly atop $P_{t-1}$ as $\tilde{P}_{\mathrm{strict}}(i)\propto P_{t-1}(i)\prod_a \hat{s}_{t,a}(i)$ (without $\epsilon_{\mathrm{eff}}$), assigning $k_{\mathrm{strict},t}=0.0$ on empty support ($\sum_i P_{t-1}(i)\prod_a s_{t,a}(i)=0$). Tier~2 maintains the monotonic safety envelope
+In parallel, unsmoothed strict intersection updates on active prior support ($\alpha_{t-1}(i)=\mathbf{1}[P_{t-1}(i)\ge 0.05\max_j P_{t-1}(j)]$ for $t>1$, else $1$) using unclipped $r_{t,a}(i)$: $u_i=P_{t-1}(i)\alpha_{t-1}(i)\prod_a r_{t,a}(i)$, assigning $k_{\mathrm{strict},t}=0.0$ on empty support ($\sum_i u_i=0$) and otherwise $k_{\infty}(u/\sum_j u_j)$. Tier~2 maintains the monotonic safety envelope
 \begin{equation}
 \begin{aligned}
   k_t^{\mathrm{mono}} &= \min\bigl(k_{t-1}^{\mathrm{mono}},\, k_{\infty}(P_t),\, k_{\mathrm{strict},t}\bigr), \\
@@ -38,10 +38,10 @@ In parallel, unsmoothed strict intersection updates directly atop $P_{t-1}$ as $
 \end{aligned}
 \label{eq:keff}
 \end{equation}
-ensuring $0.0\%$ internal committed exceedance $>0.20$ across all $900$ V2 runs while external $P_{\mathrm{tgt}}$ can diverge under auditor--extractor mismatch.
+blocking any SQLite commit with $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$ (\texttt{SafeFallback} on exhaustion), while external $P_{\mathrm{tgt}}$ can still exceed $0.20$ under auditor--extractor mismatch.
 
 \paragraph{Bounded Iterative Sanitizer.}
-In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$ (including empty strict support $k_{\mathrm{strict},t}=0.0$), if any $\pi$-locked/unsolicited QI has posterior evidence $>0.60$ total / $>0.70$ peak, or if any mass $>0.30$ label fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a))\ne v$ at $\ell_{\pi}(a)>0$. \texttt{IterativeSanitizer} rewrites only leaking spans for $M\le 3$ steps ($\le 8$ total LLM calls/turn) or returns \texttt{GENERIC\_SAFE\_FALLBACK}.
+In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k_{\mathrm{preview}}^{\mathrm{mono}} < k_{\min}$ (including empty strict support $k_{\mathrm{strict},t}=0.0$), if any $\pi$-locked/unsolicited QI has posterior evidence $>0.60$ total and $>0.70$ peak, or if any mass $>0.30$ label fails idempotence $\mathrm{coarsen}(v, \ell_{\pi}(a))\ne v$ at $\ell_{\pi}(a)>0$. \texttt{IterativeSanitizer} rewrites only leaking spans for $M\le 3$ steps ($\le 8$ logical LLM calls/turn) or returns \texttt{GENERIC\_SAFE\_FALLBACK}.
 
 \begin{algorithm}[t]
 \caption{SplitSecret Two-Tier Release Decision}

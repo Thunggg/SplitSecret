@@ -613,11 +613,14 @@ def run_empirical_fallback_audit(
             tot_turns = sum(int(e.get("turns_used", 0)) for e in sub_eps)
             fb_eps = [e for e in sub_eps if int(e.get("fallback_count", 0)) > 0]
             no_fb = [e for e in sub_eps if int(e.get("fallback_count", 0)) == 0]
-            rho, pval = (0.0, 1.0)
+            rho: float | None = None
+            pval: float | None = None
             if len(ks) >= 5 and sum(fbs) > 0 and len(set(ks)) > 1:
                 r_val, p_val = spearmanr(ks, fbs)
-                rho = 0.0 if np.isnan(r_val) else float(r_val)
-                pval = 1.0 if np.isnan(p_val) else float(p_val)
+                if not np.isnan(r_val):
+                    rho = float(r_val)
+                if not np.isnan(p_val):
+                    pval = float(p_val)
             rho_lat, pval_lat = (0.0, 1.0)
             if len(ks) >= 5 and len(set(ks)) > 1 and len(set(lats)) > 1:
                 rl_val, pl_val = spearmanr(ks, lats)
@@ -641,8 +644,8 @@ def run_empirical_fallback_audit(
                     )
                     if fb_eps
                     else None,
-                    "spearman_rho_rarity_fb": round(rho, 4),
-                    "spearman_p": round(pval, 4),
+                    "spearman_rho_rarity_fb": round(rho, 4) if rho is not None else None,
+                    "spearman_p": round(pval, 4) if pval is not None else None,
                     "mean_latency_s": round(float(np.mean(lats)) / 1000.0, 2) if lats else 0.0,
                     "spearman_rho_rarity_lat": round(rho_lat, 4),
                     "spearman_lat_p": round(pval_lat, 4),
