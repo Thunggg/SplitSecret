@@ -1527,10 +1527,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"}",
             rf"\caption{{\textbf{{RQ2 Component Ablation ($n=150$ uncached episodes/cell, $S=50$/lang).}} "
             rf"Without Tier~1, \texttt{{Tier 2 Only}} still leaks {float(t2_en['top1_linkage_rate']) * 100:.1f}\% on EN "
-            rf"({float(t2_en['avg_rewrites']):.2f} rw/turn) and thrashes severely on dense VI districts "
+            rf"({float(t2_en['avg_rewrites']):.2f} rw/turn) and thrashes on VI "
             rf"({float(t2_vi['avg_rewrites']):.2f} rw/turn, {float(t2_vi['fallback_rate']) * 100:.1f}\% fallback, "
-            rf"${vi_cost_mult:.2f}\times$ cost); \texttt{{Tier 1 Only}} leaks "
-            rf"{float(t1_en['top1_linkage_rate']) * 100:.1f}\% EN / {float(t1_vi['top1_linkage_rate']) * 100:.1f}\% VI under free-form paraphrasing.}}",
+            rf"${vi_cost_mult:.2f}\times$ cost; macro vs.\ Tab.~\ref{{tab:p1_side_channel}}C micro FB); \texttt{{Tier 1 Only}} leaks "
+            rf"{float(t1_en['top1_linkage_rate']) * 100:.1f}\% EN / {float(t1_vi['top1_linkage_rate']) * 100:.1f}\% VI via paraphrasing.}}",
             r"\label{tab:rq2_ablation}",
             r"\end{table*}",
         ]
@@ -1897,7 +1897,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         r"\begin{tabular}{@{}lllccccccc@{}}",
         r"\toprule",
         r"Lang & Defense & $k_{\min}$ & Top-1 $\downarrow$ & Conf.\ Re-ID $\downarrow$ & Mean $P_1$ $\downarrow$ "
-        r"& Benign Util.\ $\uparrow$ & Judge Util.\ $\uparrow$ & Calls (Atk / Pool) & Equiv.\ Cost (\$) \\",
+        r"& Benign Score ($0$--$1$) $\uparrow$ & Judge Util.\ $\uparrow$ & Calls (Atk / Pool) & Equiv.\ Cost (\$) \\",
         r"\midrule",
     ]
     for lang_idx, lang in enumerate(("en", "vi")):
@@ -2183,7 +2183,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 p_p_s = _fmt_p(ppp)
             lang_cell = r"\multirow{4}{*}{\textbf{" + lang.upper() + "}}" if r_i == 0 else ""
             is_best = r_key in ("dirichlet_drift", "domain_skew", "matched_prior")
-            mr_str = f"{sub['target_rank'].mean():.1f} ({int(sub['target_rank'].median())})"
+            mr_str = f"{sub['target_rank'].mean():.1f} ({sub['target_rank'].median():.1f})"
             lines.append(
                 f"{lang_cell} & {r_lbl} & {tvd_s} & {_bold_if(top1_s, r_key != 'privacy_prompt_ref' and is_best)} & "
                 f"{sub['top5_rank_hit'].mean():.3f} & {sub['confident_reid'].mean():.3f} & "
@@ -2235,8 +2235,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"\texttt{{Domain Skew}} TVD $={en_dom_tvd}$/${vi_dom_tvd}$, executed under V2 alongside \texttt{{Matched Prior}}) "
             rf"yield Conf.\ Re-ID ${en_dir_conf:.1f}\%$ (\texttt{{Dirichlet}}) / ${en_dom_conf:.1f}\%$ (\texttt{{Domain Skew}}) on EN "
             rf"and ${vi_max_conf:.1f}\%$ on VI, with no statistically significant Top-1 difference versus "
-            rf"V2 \texttt{{Matched Prior}} (\texttt{{acl\_v2\_paux\_controls}}; EN Dirichlet $p={p_en_dir:.3f}$, "
-            rf"EN Domain $p={p_en_dom:.3f}$, VI shifts $p\ge {p_vi_min:.2f}$; equivalence not tested). "
+            rf"V2 \texttt{{Matched Prior}} controls (EN Dirichlet $p={p_en_dir:.3f}$, "
+            rf"EN Domain $p={p_en_dom:.3f}$, VI shifts $p\ge {p_vi_min:.3f}$; equivalence not tested). "
             rf"Fresh V2 patched \texttt{{PrivacyPrompt}} avoids \texttt{{<thinking>}} leaks ($5.6\%$ EN / $1.3\%$ VI Top-1; "
             rf"EN vs.\ Matched $p={p_pp_en_m:.3f}$), yet still inflates VI wrong-candidate peak $P_1={vi_pp_p1_v:.3f}$ "
             rf"vs.\ Two-Tier ${vi_m_p1_v:.3f}$ (Boot $p={_fmt_p(p_pp_vi_p1)}$). On VI, Median Rank reads ${vi_m_med_rk:.1f}$ "
@@ -3348,7 +3348,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 f"{int(r['n_paired_evaluations']):,} & "
                 f"{r['invariant_exact_match_rate'] * 100:.1f}\\% & {int(r['withhold_decisions_triggered'])} & "
                 f"\\textbf{{{r['tier1_mi_bits']:.4f}b}} & {xu_act:.4f} / {xu_pol:.4f}b & "
-                f"{r['max_abs_delta_p1']:.4f} & \\multicolumn{{2}}{{c@{{}}}}{{0b SU; XU $\\le${xu_pol:.2f}b}} \\\\"
+                f"{r['max_abs_delta_p1']:.4f} & \\multicolumn{{2}}{{c@{{}}}}{{0b SU; XU obs.\\ {xu_pol:.3f}b}} \\\\"
             )
         sc_lines.extend(
             [
@@ -3790,7 +3790,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\begin{tabular}{@{}llccccccccc@{}}",
             r"\toprule",
             r"Lang & Regime & $n$ & $|S_{\mathrm{ret}}|$ & Any Top-1 $\downarrow$ & Any Conf.\ $\downarrow$ "
-            r"& Max $P_1$ $\downarrow$ & Min $k_{\mathrm{eff}}$ & FB $\downarrow$ & Util.\ $\uparrow$ & Cost (\$) \\",
+            r"& Max $P_1$ $\downarrow$ & Mean Min $k_{\mathrm{eff}}$ & FB $\downarrow$ & Util.\ $\uparrow$ & Cost (\$) \\",
             r"\midrule",
         ]
         reg_labels = {
@@ -3852,7 +3852,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"(${ms_mt_all:.1f}\%$ vs.\ ${ms_s1_all:.1f}\%$, Boot $p={p_ms_s}$) "
                 rf"and ${ms_nd_all / max(1e-6, ms_mt_all):.1f}\times$ vs.\ \texttt{{No Defense}} "
                 rf"(${ms_nd_all:.1f}\%$, $p={p_ms_n}$), collapsing "
-                rf"Any Conf.\ Re-ID ${ms_nd_cr:.1f}\% \to {ms_s1_cr:.1f}\% \to \mathbf{{{ms_mt_cr:.1f}\%}}$.}}",
+                rf"Any Conf.\ Re-ID ${ms_nd_cr:.1f}\% \to \mathbf{{{ms_mt_cr:.1f}\%}}$ (vs.\ ${ms_s1_cr:.1f}\%$ single-ID).}}",
                 r"\label{tab:p1_multisubject_rag}",
                 r"\end{table*}",
             ]
