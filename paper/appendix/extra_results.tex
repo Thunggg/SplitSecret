@@ -20,28 +20,28 @@ Table~\ref{tab:rq3_sybil_ablation} provides full per-model Sybil collusion paire
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.86\textwidth]{fig_rq1_main_comparison}
+  \includegraphics[width=0.80\textwidth]{fig_rq1_main_comparison}
   \caption{\textbf{RQ1 Top-1 Linkage Rates with 95\% Bootstrap CIs ($B=10{,}000$, $k_{\min}=5$, $S=50$/lang).} Two-Tier SplitSecret lowers EN Top-1 to $0.122$ (vs.\ $0.822$ \textsc{Presidio}, $0.920$ \texttt{Llama-Guard-3}) and achieves the lowest VI Top-1 ($0.024$ vs.\ $0.074$ patched \texttt{PrivacyPrompt}, $0.0\%$ Conf.\ Re-ID). Dashed line ($1/k_{\min}=0.20$) marks a nominal per-subject probability ceiling ($p^{\max}$) rather than a theoretical upper bound on Top-1 linkage.}
   \label{fig:rq1_bars}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.92\textwidth]{fig_rq2_ablation_cost}
+  \includegraphics[width=0.84\textwidth]{fig_rq2_ablation_cost}
   \caption{\textbf{RQ2 Component Ablation: Top-1 Linkage vs.\ Rewrite Thrashing \& Uncached Cost ($S=50$/lang).} Removing Tier~1 leaks $31.2\%$ EN Top-1 and causes severe VI thrashing ($1.91$ rewrites/turn, $40.7\%$ fallback, \$51.79 = $3.37\times$ Two-Tier). Dashed line ($1/k_{\min}=0.20$) denotes the nominal probability ceiling ($p^{\max}$), not a theoretical upper bound on Top-1 linkage.}
   \label{fig:rq2_cost}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.78\textwidth]{fig_rq3_sybil_collusion}
+  \includegraphics[width=0.72\textwidth]{fig_rq3_sybil_collusion}
   \caption{\textbf{RQ3 Sybil Ablation (\texttt{Two-Tier}, \texttt{adaptive\_continuity}, $S=25$/lang).} Switching Per-User$\to$Global Two-Tier cuts pooled Top-1 $-66.2\%$ EN ($28.7\%\to 9.7\%$, $p=0.0002$) and $-90.4\%$ VI ($60.0\%\to 5.8\%$, $p<10^{-4}$; Table~\ref{tab:paired_pvals}), enforcing pre-commit $p^{\max}\le 1/k_{\min}=0.20$ (dashed line marks this nominal ceiling reference, not a bound on Top-1 linkage).}
   \label{fig:rq3_sybil}
 \end{figure*}
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.78\textwidth]{fig_rq4_kmin_tradeoff}
+  \includegraphics[width=0.72\textwidth]{fig_rq4_kmin_tradeoff}
   \caption{\textbf{RQ4 Privacy--Utility Trade-off ($k_{\min}\in\{3,5,10\}$, $n=50{+}50$/cell).} Cuts EN Top-1 monotonically ($12.7\% \to 8.7\% \to 5.7\%$), rank-1 peak $P_1$ ($0.091 \to 0.034$), and true-target posterior $P_{\mathrm{tgt}}$ ($0.072 \to 0.055 \to 0.024$; plotted alongside nominal probability ceiling $1/k_{\min}$ for $p^{\max}$, which is not a Top-1 upper bound), holds VI Top-1 at $2.5$--$5.0\%$, and keeps $0.0\%$ non-QI FRR (Table~\ref{tab:rq4_tradeoff}).}
   \label{fig:rq4_tradeoff}
 \end{figure*}
@@ -145,10 +145,10 @@ Table~\ref{tab:target_absent_live_rerun} reports two post-revision stress valida
 
 \subsection{Bilingual EN/VI Linguistic, Pronoun, and Question-Presupposition Error Analysis}
 \label{app:bilingual_errors}
-\makeatletter\setlength{\@fptop}{0pt}\setlength{\@dblfptop}{0pt}\makeatother
 \begin{table*}[t]
 \centering
-\small
+\footnotesize
+\renewcommand{\arraystretch}{0.85}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lccccccccc@{}}
 \toprule

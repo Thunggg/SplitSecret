@@ -41,6 +41,14 @@
 \bibliography{references_verified}
 \clearpage
 \appendix
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@dblfptop}{0pt}
+\setlength{\@fpsep}{6pt}
+\setlength{\@dblfpsep}{6pt}
+\setlength{\dblfloatsep}{6pt}
+\setlength{\dbltextfloatsep}{8pt}
+\makeatother
 \input{appendix/implementation_details}
 \input{appendix/extra_results}
 \end{document}
