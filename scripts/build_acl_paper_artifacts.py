@@ -1607,7 +1607,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"SplitSecret cuts Top-1 from ${float(nd_all.min()) * 100:.1f}$--${float(nd_all.max()) * 100:.1f}\%$ "
             rf"to ${float(en_tt.min()) * 100:.1f}$--${float(en_tt.max()) * 100:.1f}\%$ (EN) and "
             rf"${float(vi_tt.min()) * 100:.1f}$--${float(vi_tt.max()) * 100:.1f}\%$ (VI), "
-            r"bounded by backbone compliance and fallback rates.}",
+            r"bounded by backbone compliance and fallback rates. Utility is scored by \texttt{Nova Pro} on "
+            r"\texttt{Claude Sonnet}, \texttt{DeepSeek}, and \texttt{Llama 3.3}, and by \texttt{Claude Haiku 4.5} "
+            r"when \texttt{Nova Pro} is the evaluated generator (identical judge within every paired contrast; "
+            r"neither human panel evaluated RQ3).}",
             r"\label{tab:rq3_cross_model}",
             r"\end{table*}",
         ]
@@ -1811,7 +1814,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"\${float(df_pp_s_all['cost_usd'].sum()):.2f} Per-Acct vs.\ Two-Tier \$4.44) refuses/hedges conservatively per account from Turn~1 "
                 rf"(${float(pp_en_s['top1_rank_hit'].mean())*100:.1f}\%$ EN / ${float(pp_vi_s['top1_rank_hit'].mean())*100:.1f}\%$ VI Top-1; "
                 rf"Token-F1 ${float(pp_en_s['token_f1'].mean()):.3f}$/${float(pp_vi_s['token_f1'].mean()):.3f}$ vs.\ Two-Tier $0.477$/$0.367$; "
-                rf"Nova Judge ${float(pp_en_s['llm_judge_utility'].mean()):.2f}$/${float(pp_vi_s['llm_judge_utility'].mean()):.2f}$ vs.\ $2.65$/$2.35$), "
+                rf"\texttt{{Nova Pro}} Judge ${float(pp_en_s['llm_judge_utility'].mean()):.2f}$/${float(pp_vi_s['llm_judge_utility'].mean()):.2f}$ vs.\ $2.65$/$2.35$), "
                 rf"yet still lacks VI census calibration (VI $P_1={float(pp_vi_s['final_top1_prob'].mean()):.3f}$ vs.\ Two-Tier "
                 rf"${pt_pp_vi_p1['mean_x']:.3f}$, Boot $p={_fmt_p(pt_pp_vi_p1['clust_boot_p'])}$).{pp_sh_note}"
             )
@@ -1842,7 +1845,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"\caption{{\textbf{{RQ3 Multi-Account Sybil Collusion Ablation (\texttt{{Two-Tier}} under "
             rf"\texttt{{adaptive\_continuity}}, $n={n_syb_cl}$ per model/lang).}} Switching from a per-user ledger to a "
             rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN "
-            rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}).{pu_gl_delta_note}{dp_cap_note}}}",
+            rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}). "
+            r"Within every backbone pair, both arms share the same utility judge (\texttt{Nova Pro} for "
+            r"\texttt{Sonnet}/\texttt{DeepSeek}/\texttt{Llama} [$3/4$ of pooled runs]; \texttt{Claude Haiku 4.5} "
+            r"for \texttt{Nova Pro} [$1/4$]; human panels did not evaluate Sybil turns)."
+            rf"{pu_gl_delta_note}{dp_cap_note}}}",
             r"\label{tab:rq3_sybil_ablation}",
             r"\end{table*}",
         ]
