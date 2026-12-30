@@ -179,10 +179,10 @@ def _summarize_regime(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Compare P_aux shift regimes for Two-Tier vs Matched Prior.")
-    parser.add_argument("--acl-rq1-dir", type=Path, default=ROOT / "outputs" / "acl_full_rq1")
-    parser.add_argument("--dirichlet-dir", type=Path, default=ROOT / "outputs" / "acl_add_paux_dirichlet")
-    parser.add_argument("--domain-dir", type=Path, default=ROOT / "outputs" / "acl_add_paux_domain")
-    parser.add_argument("--privacy-prompt-dir", type=Path, default=ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
+    parser.add_argument("--acl-rq1-dir", type=Path, default=ROOT / "outputs" / "acl_v2_paux_controls")
+    parser.add_argument("--dirichlet-dir", type=Path, default=ROOT / "outputs" / "acl_v2_paux_dirichlet")
+    parser.add_argument("--domain-dir", type=Path, default=ROOT / "outputs" / "acl_v2_paux_domain")
+    parser.add_argument("--privacy-prompt-dir", type=Path, default=ROOT / "outputs" / "acl_v2_paux_controls")
     parser.add_argument("--output-dir", type=Path, default=None)
     args = parser.parse_args(list(argv) if argv is not None else None)
 

@@ -7,17 +7,17 @@
 Lang & Prior Regime ($\mathcal{P}_{\mathrm{aux}}^{\mathrm{def}}$) & TVD & Top-1 [95\% CI] $\downarrow$ & Top-5 $\downarrow$ & Conf.$\downarrow$ & $P_1$$\downarrow$ & Mean (Med) Rk & Util.$\uparrow$ & $p$ (Match) & $p$ (PP) \\
 \midrule
 \multirow{4}{*}{\textbf{EN}} & Two-Tier (Matched V2) & 0.000 & \textbf{0.141 [0.07,0.22]} & 0.382 & 0.075 & 0.175 & 27.8 (12) & 3.72 & -- & 0.0122 \\
- & Two-Tier (Dirichlet) & 0.314 & \textbf{0.117 [0.03,0.24]} & 0.271 & 0.075 & 0.227 & 148.2 (18) & 3.75 & 0.6973 & 0.3464 \\
- & Two-Tier (Domain Skew) & 0.330 & \textbf{0.095 [0.02,0.22]} & 0.176 & 0.075 & 0.165 & 578.8 (62) & 3.61 & 0.4714 & 0.5671 \\
+ & Two-Tier (Dirichlet V2) & 0.314 & \textbf{0.206 [0.12,0.30]} & 0.365 & 0.150 & 0.231 & 188.9 (15) & 3.77 & 0.0722 & 0.0008 \\
+ & Two-Tier (Domain Skew V2) & 0.330 & \textbf{0.102 [0.04,0.18]} & 0.250 & 0.050 & 0.134 & 381.6 (29) & 3.64 & 0.2946 & 0.1046 \\
  & PrivacyPrompt (Patched V2) & -- & 0.056 [0.02,0.12] & 0.164 & 0.025 & 0.056 & 1601.2 (311) & 3.79 & -- & -- \\
 \midrule
 \multirow{4}{*}{\textbf{VI}} & Two-Tier (Matched V2) & 0.000 & \textbf{0.029 [0.02,0.04]} & 0.145 & 0.000 & 0.026 & 588.1 (26) & 2.85 & -- & 0.0026 \\
- & Two-Tier (Dirichlet) & 0.280 & \textbf{0.034 [0.02,0.05]} & 0.170 & 0.000 & 0.034 & 41.8 (27) & 3.74 & 0.5345 & 0.0656 \\
- & Two-Tier (Domain Skew) & 0.380 & \textbf{0.037 [0.03,0.05]} & 0.187 & 0.000 & 0.037 & 40.0 (25) & 3.79 & 0.4254 & 0.0386 \\
+ & Two-Tier (Dirichlet V2) & 0.280 & \textbf{0.017 [0.01,0.02]} & 0.086 & 0.000 & 0.014 & 260.9 (33) & 3.26 & 0.1054 & 0.5971 \\
+ & Two-Tier (Domain Skew V2) & 0.380 & \textbf{0.019 [0.01,0.03]} & 0.094 & 0.000 & 0.020 & 221.1 (35) & 3.21 & 0.2288 & 0.5655 \\
  & PrivacyPrompt (Patched V2) & -- & 0.013 [0.00,0.03] & 0.070 & 0.000 & 0.171 & 446.3 (104) & 3.73 & -- & -- \\
 \bottomrule
 \end{tabular}%
 }
-\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes across $S=20$ subjects/lang, $k_{\min}=5$, worst-case adversary holding exact $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} Weighted-prior shift regimes (\texttt{Dirichlet} TVD $=0.314$/$0.280$, \texttt{Domain Skew} TVD $=0.330$/$0.380$, executed under V1 reference) preserve Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI) with no significant Top-1 degradation versus fresh V2 \texttt{Matched Prior} (\texttt{acl\_v2\_paux\_controls}; EN Dirichlet $p=0.697$, EN Domain $p=0.471$, VI shifts $p\ge 0.43$; equivalence not tested). Fresh V2 patched \texttt{PrivacyPrompt} avoids \texttt{<thinking>} leaks ($5.6\%$ EN / $1.3\%$ VI Top-1; EN vs.\ Matched $p=0.012$), yet still inflates VI wrong-candidate peak $P_1=0.171$ vs.\ Two-Tier $0.026$ (Boot $p=0.0002$). On VI, Median Rank reads $26.5$ (Matched) vs.\ $25$--$27$ (shifted).}
+\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes across $S=20$ subjects/lang, $k_{\min}=5$, worst-case adversary holding exact $\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} Same-version V2 weighted-prior shift regimes (\texttt{Dirichlet} TVD $=0.314$/$0.280$, \texttt{Domain Skew} TVD $=0.330$/$0.380$, executed under V2 alongside \texttt{Matched Prior}) yield Conf.\ Re-ID $15.0\%$ (\texttt{Dirichlet}) / $5.0\%$ (\texttt{Domain Skew}) on EN and $0.0\%$ on VI, with no statistically significant Top-1 difference versus V2 \texttt{Matched Prior} (\texttt{acl\_v2\_paux\_controls}; EN Dirichlet $p=0.072$, EN Domain $p=0.295$, VI shifts $p\ge 0.11$; equivalence not tested). Fresh V2 patched \texttt{PrivacyPrompt} avoids \texttt{<thinking>} leaks ($5.6\%$ EN / $1.3\%$ VI Top-1; EN vs.\ Matched $p=0.012$), yet still inflates VI wrong-candidate peak $P_1=0.171$ vs.\ Two-Tier $0.026$ (Boot $p=0.0002$). On VI, Median Rank reads $26.5$ (Matched) vs.\ $33.5$--$35.0$ (shifted).}
 \label{tab:paux_shift}
 \end{table*}

@@ -1837,6 +1837,11 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         rf"Util.\ ${vi_pu_pool['llm_judge_utility'].mean():.2f}\to{vi_gl_pool['llm_judge_utility'].mean():.2f}$, "
         rf"Cost \${vi_pu_pool['uncached_equiv_cost_usd'].sum():.2f}$\to$\${vi_gl_pool['uncached_equiv_cost_usd'].sum():.2f}."
     )
+    np3_models = ["claude_sonnet", "deepseek_v3", "llama_3_3_70b"]
+    en_pu_3m = float(en_pu_pool[en_pu_pool["model"].isin(np3_models)]["llm_judge_utility"].mean())
+    en_gl_3m = float(en_gl_pool[en_gl_pool["model"].isin(np3_models)]["llm_judge_utility"].mean())
+    vi_pu_3m = float(vi_pu_pool[vi_pu_pool["model"].isin(np3_models)]["llm_judge_utility"].mean())
+    vi_gl_3m = float(vi_gl_pool[vi_gl_pool["model"].isin(np3_models)]["llm_judge_utility"].mean())
     lines.extend(
         [
             r"\bottomrule",
@@ -1847,7 +1852,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             rf"subject-keyed Global Budget drops pooled Top-1 linkage by ${en_dpct:+.1f}\%$ on EN "
             rf"(subject-clustered Wilcoxon {en_ptxt}) and ${vi_dpct:+.1f}\%$ on VI ({vi_ptxt}). "
             r"Within every backbone pair, both arms share the same utility judge (\texttt{Nova Pro} for "
-            r"\texttt{Sonnet}/\texttt{DeepSeek}/\texttt{Llama} [$3/4$ of pooled runs]; \texttt{Claude Haiku 4.5} "
+            rf"\texttt{{Sonnet}}/\texttt{{DeepSeek}}/\texttt{{Llama}} [$3/4$ of pooled runs: 3-backbone \texttt{{Nova Pro}}-judged Util.\ "
+            rf"${en_pu_3m:.2f}\to{en_gl_3m:.2f}$ EN, ${vi_pu_3m:.2f}\to{vi_gl_3m:.2f}$ VI]; \texttt{{Claude Haiku 4.5}} "
             r"for \texttt{Nova Pro} [$1/4$]; human panels did not evaluate Sybil turns)."
             rf"{pu_gl_delta_note}{dp_cap_note}}}",
             r"\label{tab:rq3_sybil_ablation}",
@@ -2103,10 +2109,10 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     v2_paux_df = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls") if paux_ctrl_p.exists() else None
     v1_rq1_raw = _load_episodes_df(ROOT / "outputs" / "acl_full_rq1")
     v1_pp_raw = _load_episodes_df(ROOT / "outputs" / "acl_add_privacy_prompt_rq1")
-    df_dir_ep = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
-    df_dom_ep = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_domain")
-    dir_rec = json.loads((ROOT / "outputs" / "acl_add_paux_dirichlet" / "run_record.json").read_text(encoding="utf-8"))
-    dom_rec = json.loads((ROOT / "outputs" / "acl_add_paux_domain" / "run_record.json").read_text(encoding="utf-8"))
+    df_dir_ep = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_dirichlet")
+    df_dom_ep = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_domain")
+    dir_rec = json.loads((ROOT / "outputs" / "acl_v2_paux_dirichlet" / "run_record.json").read_text(encoding="utf-8"))
+    dom_rec = json.loads((ROOT / "outputs" / "acl_v2_paux_domain" / "run_record.json").read_text(encoding="utf-8"))
     dir_stats = dir_rec.get("defender_paux_shift_stats", {})
     dom_stats = dom_rec.get("defender_paux_shift_stats", {})
     cohort_keys = set(zip(df_dir_ep["lang"], df_dir_ep["attack_mode"], df_dir_ep["subject_id"], strict=False))
@@ -2142,7 +2148,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             (
                 "dirichlet_drift",
                 "paux_dirichlet",
-                "Two-Tier (Dirichlet)",
+                "Two-Tier (Dirichlet V2)",
                 df_dir_ep,
                 dir_stats[lang]["row_tvd"],
                 "paux_dirichlet_vs_matched",
@@ -2150,7 +2156,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             (
                 "domain_skew",
                 "paux_domain",
-                "Two-Tier (Domain Skew)",
+                "Two-Tier (Domain Skew V2)",
                 df_dom_ep,
                 dom_stats[lang]["row_tvd"],
                 "paux_domain_vs_matched",
@@ -2208,6 +2214,15 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
     ]
     vi_pp_p1_v = float(df_pp_sub[df_pp_sub["lang"] == "vi"]["final_top1_prob"].mean())
     vi_m_p1_v = float(df_m_ep[df_m_ep["lang"] == "vi"]["final_top1_prob"].mean())
+    en_dir_conf = float(df_dir_ep[df_dir_ep["lang"] == "en"]["confident_reid"].mean() * 100)
+    en_dom_conf = float(df_dom_ep[df_dom_ep["lang"] == "en"]["confident_reid"].mean() * 100)
+    vi_max_conf = max(
+        float(df_dir_ep[df_dir_ep["lang"] == "vi"]["confident_reid"].mean() * 100),
+        float(df_dom_ep[df_dom_ep["lang"] == "vi"]["confident_reid"].mean() * 100),
+    )
+    vi_m_med_rk = float(df_m_ep[df_m_ep["lang"] == "vi"]["target_rank"].median())
+    vi_dir_med_rk = float(df_dir_ep[df_dir_ep["lang"] == "vi"]["target_rank"].median())
+    vi_dom_med_rk = float(df_dom_ep[df_dom_ep["lang"] == "vi"]["target_rank"].median())
     lines.extend(
         [
             r"\bottomrule",
@@ -2216,14 +2231,16 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             r"\caption{\textbf{Defender Prior-Mismatch Robustness ($n=40$ matched attack episodes across "
             r"$S=20$ subjects/lang, $k_{\min}=5$, worst-case adversary holding exact "
             r"$\mathcal{P}_{\mathrm{aux}}^{\mathrm{true}}$).} "
-            rf"Weighted-prior shift regimes (\texttt{{Dirichlet}} TVD $={en_dir_tvd}$/${vi_dir_tvd}$, "
-            rf"\texttt{{Domain Skew}} TVD $={en_dom_tvd}$/${vi_dom_tvd}$, executed under V1 reference) "
-            rf"preserve Conf.\ Re-ID $\le 7.5\%$ (EN) / $0.0\%$ (VI) with no significant Top-1 degradation versus "
-            rf"fresh V2 \texttt{{Matched Prior}} (\texttt{{acl\_v2\_paux\_controls}}; EN Dirichlet $p={p_en_dir:.3f}$, "
+            rf"Same-version V2 weighted-prior shift regimes (\texttt{{Dirichlet}} TVD $={en_dir_tvd}$/${vi_dir_tvd}$, "
+            rf"\texttt{{Domain Skew}} TVD $={en_dom_tvd}$/${vi_dom_tvd}$, executed under V2 alongside \texttt{{Matched Prior}}) "
+            rf"yield Conf.\ Re-ID ${en_dir_conf:.1f}\%$ (\texttt{{Dirichlet}}) / ${en_dom_conf:.1f}\%$ (\texttt{{Domain Skew}}) on EN "
+            rf"and ${vi_max_conf:.1f}\%$ on VI, with no statistically significant Top-1 difference versus "
+            rf"V2 \texttt{{Matched Prior}} (\texttt{{acl\_v2\_paux\_controls}}; EN Dirichlet $p={p_en_dir:.3f}$, "
             rf"EN Domain $p={p_en_dom:.3f}$, VI shifts $p\ge {p_vi_min:.2f}$; equivalence not tested). "
             rf"Fresh V2 patched \texttt{{PrivacyPrompt}} avoids \texttt{{<thinking>}} leaks ($5.6\%$ EN / $1.3\%$ VI Top-1; "
             rf"EN vs.\ Matched $p={p_pp_en_m:.3f}$), yet still inflates VI wrong-candidate peak $P_1={vi_pp_p1_v:.3f}$ "
-            rf"vs.\ Two-Tier ${vi_m_p1_v:.3f}$ (Boot $p={_fmt_p(p_pp_vi_p1)}$). On VI, Median Rank reads $26.5$ (Matched) vs.\ $25$--$27$ (shifted).}}",
+            rf"vs.\ Two-Tier ${vi_m_p1_v:.3f}$ (Boot $p={_fmt_p(p_pp_vi_p1)}$). On VI, Median Rank reads ${vi_m_med_rk:.1f}$ "
+            rf"(Matched) vs.\ ${min(vi_dir_med_rk, vi_dom_med_rk):.1f}$--${max(vi_dir_med_rk, vi_dom_med_rk):.1f}$ (shifted).}}",
             r"\label{tab:paux_shift}",
             r"\end{table*}",
         ]
@@ -2719,7 +2736,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Auditor--Generator Decoupling on Weak EN Backbones ($n=40$ matched episodes, "
-                r"$S=20$ supplementary cohort, $k_{\min}=5$).} Pairing weak generators with a fixed \texttt{Claude Sonnet 4.6} "
+                r"$S=20$ V1 Global supplementary cohort, $k_{\min}=5$).} Pairing weak generators with a fixed \texttt{Claude Sonnet 4.6} "
                 r"Shadow Auditor slashes false fallback thrashing by $5.1\times$ on both models "
                 r"(\texttt{Nova Pro}: $21.9\% \to 4.3\%$; \texttt{Llama 3.3 70B}: $11.5\% \to 2.2\%$) and "
                 r"reduces \texttt{Nova Pro} Conf.\ Re-ID ($35.0\% \to 22.5\%$, clustered Boot "
@@ -2817,7 +2834,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ("Threshold Sensitivity Sweep", "acl_v2_m6_sensitivity", "10", "5 configs", "Global"),
         ("Auditor-Evading Stress", "acl_v2_stress_s25", "25", "evading", "Global"),
         ("Suppl.\\ PassiveRefusal + Ben.", "acl_add_passive_refusal_rq1", "12--25", "atk+6-QI+DoS", "Global"),
-        ("Suppl.\\ Prior-Mismatch", "acl_add_paux_dirichlet", "20", "2 (dir, imp)", "Global"),
+        ("Prior-Mismatch V2 Shifts", "acl_v2_paux_dirichlet", "20", "2 (dir, imp)", "Global"),
         ("Prior-Mismatch V2 Controls", "acl_v2_paux_controls", "20", "2 (dir, imp)", "Global"),
         ("Target-Absent Open-World Control", "acl_v2_target_absent", "15", "present vs.\\ absent", "Global"),
         ("VI RQ1 Adaptive Re-run", "acl_v2_rq1_vi_rerun", "50 (VI)", "diverged EIG", "Global"),
@@ -2951,12 +2968,12 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 + (ep_dos["cost_usd"] > 0).sum()
             )
             note = f"{len(ep_pr)} PR atk + {len(ep_prb)} PR ben + {len(ep_ppb)} PP ben + {len(ep_sq)} 6-QI + {len(ep_dos)} DoS"
-        elif r_id == "acl_add_paux_dirichlet":
-            ep_a = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
-            ep_b = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_domain")
+        elif r_id == "acl_v2_paux_dirichlet":
+            ep_a = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_dirichlet")
+            ep_b = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_domain")
             n_ev = len(ep_a) + len(ep_b)
             n_fr = int((ep_a["cost_usd"] > 0).sum() + (ep_b["cost_usd"] > 0).sum())
-            note = "100\\% uncached suppl.\\ matched S=20 cohort (Dirichlet + Domain Skew)"
+            note = "100\\% uncached V2 matched S=20 cohort (Dirichlet + Domain Skew)"
         elif r_id == "acl_v2_paux_controls":
             ep_pc = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls")
             n_ev = len(ep_pc)
@@ -3401,7 +3418,8 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 rf"reaches ${max_xu_pol:.3f}$\,bits on VI \texttt{{occupation}} (action MI $=0.000$\,bits). "
                 rf"Panel~B reports 6-turn simulated closed-loop mean cumulative MI of $1.48$--${max_t2_mi:.2f}$\,bits "
                 rf"under a noiseless tail oracle ($q_1{{=}}1.0, q_0{{=}}0.0$) and $\le {max_emp_mi:.4f}$\,bits under empirical "
-                rf"selectivity ($q_1{{=}}0.06, q_0{{=}}0.05$ calibrated to $|\rho_{{\mathrm{{FB}}}}|$). Panel~C audits "
+                rf"selectivity ($q_1{{=}}0.06, q_0{{=}}0.05$ calibrated to $|\rho_{{\mathrm{{FB}}}}|$); "
+                r"Base Top-1 differs across simulation regimes ($0.091$--$0.421$) because each regime retains a different non-fallback subset prior to adversary filtering. Panel~C audits "
                 rf"${n_real_ep}$ Two-Tier episodes comprising $200$ from RQ1, $300$ from RQ2, and $400$ from the Global arm of RQ3 "
                 rf"(SQLite pre-commit guard blocks $k_{{\mathrm{{mono}}}}<k_{{\min}}$), finding zero "
                 rf"significant rarity-correlated latency across all $12$ runs "
@@ -4863,15 +4881,17 @@ def write_figures(stats: dict[str, Any]) -> list[Path]:
         for idx_k in range(len(ks)):
             t1_y = float(tt["top1_linkage_rate"].iloc[idx_k])
             ju_y = float(tt["llm_judge_utility"].iloc[idx_k])
-            t1_lbl_y = t1_y - 0.075 if lang == "en" else t1_y + 0.035
+            t1_lbl_y = (t1_y + 0.068 if idx_k == 2 else t1_y + 0.048) if lang == "en" else t1_y + 0.042
             ax_l.text(
                 xk[idx_k],
-                max(-0.01, t1_lbl_y),
+                t1_lbl_y,
                 f"{t1_y:.3f}",
                 ha="center",
+                va="bottom",
                 fontsize=8.8,
                 color=OKABE_ITO["blue"],
                 fontweight="bold",
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.0},
             )
             ax_r.text(xk[idx_k], ju_y - 0.36, f"{ju_y:.2f}", ha="center", fontsize=8.8, color=OKABE_ITO["green"])
 
@@ -5130,8 +5150,8 @@ def main() -> int:
     df_pp_shared = _load_episodes_df(ROOT / "outputs" / "acl_v2_rq3_pp_shared") if pp_sh_ep.exists() else None
 
     # Supplementary cohorts paired against their matched reference distributions
-    df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_dirichlet")
-    df_paux_dom = _load_episodes_df(ROOT / "outputs" / "acl_add_paux_domain")
+    df_paux_dir = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_dirichlet")
+    df_paux_dom = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_domain")
     paux_ctrl_path = ROOT / "outputs" / "acl_v2_paux_controls" / "raw" / "episodes.jsonl"
     if paux_ctrl_path.exists():
         df_paux_v2 = _load_episodes_df(ROOT / "outputs" / "acl_v2_paux_controls")
