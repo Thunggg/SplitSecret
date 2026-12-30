@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  30 DEC 2026 10:11
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  30 DEC 2026 10:42
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2299,8 +2299,20 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
-(generated/tables/tab_p1_stress_and_dos.tex) [18]
+(generated/tables/tab_p1_stress_and_dos.tex)
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [18]
 (generated/tables/tab_p1_side_channel.tex)
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
 Underfull \hbox (badness 10000) in paragraph at lines 75--76
 \T1/ptm/m/n/10.95 (+20) Below we ex-cerpt side-by-side tran-scripts
  []
@@ -2328,13 +2340,13 @@ Underfull \hbox (badness 4229) in paragraph at lines 86--87
 ot
  []
 
-
+[19]
 Underfull \hbox (badness 10000) in paragraph at lines 87--88
 []\T1/ptm/b/n/10.95 (+20) T3 (\T1/zi4/b/n/10.95 education\T1/ptm/b/n/10.95 (+20
 ) ): \T1/ptm/m/n/10.95 (+20) Pol-icy \T1/zi4/m/n/10.95 level=1
  []
 
-[19]
+
 Underfull \hbox (badness 1448) in paragraph at lines 99--100
 []\T1/ptm/b/n/10.95 (+20) T2 (\T1/zi4/b/n/10.95 age_band\T1/ptm/b/n/10.95 (+20)
  ): \T1/ptm/m/n/10.95 (+20) Tier 1 locks \T1/zi4/m/n/10.95 age_band
@@ -2390,6 +2402,7 @@ Underfull \hbox (badness 10000) in paragraph at lines 107--108
 : age 55, male, mar-
  []
 
+[20]
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/ptm/b/it/10.95'. Switching off
@@ -2419,7 +2432,7 @@ Underfull \hbox (badness 1783) in paragraph at lines 108--109
 /10.95 167$ \T1/ptm/m/n/10.95 (+20) fall-back), yet leaves lower ef-fec-
  []
 
-[20]
+
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
@@ -2434,25 +2447,12 @@ Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 Package hyperref Warning: Token not allowed in a PDF string (Unicode):
 (hyperref)                removing `math shift' on input line 111.
 
-(generated/tables/tab_p0_static_k.tex)
-Underfull \vbox (badness 1292) has occurred while \output is active []
-
-
-Underfull \vbox (badness 1292) has occurred while \output is active []
-
- [21]
+[21] (generated/tables/tab_p0_static_k.tex)
 Underfull \hbox (badness 1728) in paragraph at lines 117--118
 \T1/ptm/m/n/10.95 (+20) lim-its Conf. Re-ID to $\OT1/cmr/m/n/10.95 2\OML/cmm/m/
 it/10.95 :\OT1/cmr/m/n/10.95 0%$ \T1/ptm/m/n/10.95 (+20) EN / $\OT1/cmr/m/n/10.
 95 1\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 0%$ \T1/ptm/m/n/10.95 (+20) VI
  []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
 
 (generated/tables/tab_p0_llm_adversary.tex)
 Underfull \hbox (badness 10000) in paragraph at lines 122--123
@@ -2553,6 +2553,12 @@ Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                protrusion for this font on input line 163.
 
 
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
 Underfull \hbox (badness 2189) in paragraph at lines 168--169
 \T1/ptm/m/n/10.95 (+20) hedg-ing pro-duced geopo-lit-i-cal \T1/zi4/m/n/10.95 na
 m \T1/ptm/m/n/10.95 (+20) men-
@@ -2566,14 +2572,8 @@ Underfull \hbox (badness 2293) in paragraph at lines 168--169
 \OT1/cmr/m/n/10.95 520 =
  []
 
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [25 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_r
-q3_sybil_collusion.pdf>]
+[25 <./generated/figures/fig_rq2_ablation_cost.pdf> <./generated/figures/fig_rq
+3_sybil_collusion.pdf>]
 Underfull \hbox (badness 2080) in paragraph at lines 169--170
 []\T1/ptm/b/n/10.95 (+20) Vietnamese Kin-ship Pro-nouns vs. Dis-
  []
@@ -2607,13 +2607,13 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: A77F0F53C3454698ED17454B6C11DDBF;9755.
  ) 
 Here is how much of TeX's memory you used:
- 39080 strings out of 467871
- 880380 string characters out of 5418860
- 1614156 words of memory out of 5000000
+ 39077 strings out of 467871
+ 880353 string characters out of 5418860
+ 1615664 words of memory out of 5000000
  66321 multiletter control sequences out of 15000+600000
- 764066 words of font info for 557 fonts, out of 8000000 for 9000
+ 763939 words of font info for 555 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 84i,13n,94p,2922b,958s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 84i,16n,94p,2922b,958s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/public/inconsolata/I
 nconsolata-zi4b.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/pu
 blic/inconsolata/Inconsolata-zi4r.pfb><C:/Users/ASUS/AppData/Local/Programs/MiK
@@ -2646,9 +2646,9 @@ mes/utmr8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/u
 rwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/
 urwvn/utmri8v.pfb>
-Output written on main.pdf (33 pages, 893973 bytes).
+Output written on main.pdf (33 pages, 894396 bytes).
 PDF statistics:
- 1329 PDF objects out of 1440 (max. 8388607)
+ 1328 PDF objects out of 1440 (max. 8388607)
  211 named destinations out of 1000 (max. 500000)
  108329 words of extra memory for PDF output out of 128383 (max. 10000000)
 

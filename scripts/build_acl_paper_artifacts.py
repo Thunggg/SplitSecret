@@ -3450,10 +3450,6 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
         ke_stats = sk_meta_d.get("static_k_eff_stats", {})
         ke_med = float(ke_stats.get("median", 6.6))
         sk_lbl = rf"Min.\ Static $k$ ($k_{{\mathrm{{med}}}}={ke_med:.1f}$)"
-        ke_range_str = (
-            f"k_{{\\mathrm{{eff}}}}\\in[{ke_stats.get('min', 5.0):.1f}, {ke_stats.get('max', 179.0):.1f}],\\ "
-            f"\\mathrm{{med}}={ke_med:.1f}"
-        )
         n_sk_atk_ep = len(df_sk_atk[df_sk_atk["lang"] == "en"])
         n_sk_atk_sub = df_sk_atk[df_sk_atk["lang"] == "en"]["subject_id"].nunique()
         n_mt_len_en = len(df_sk_mt[df_sk_mt["lang"] == "en"])
@@ -3540,20 +3536,41 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             )
         n_mt_per_lang = len(df_sk_mt[df_sk_mt["lang"] == "en"])
         n_mt_subj = n_mt_per_lang // 4
+        en_sk_t1 = float(df_sk_atk[df_sk_atk["lang"] == "en"]["top1_rank_hit"].mean() * 100)
+        en_tt_t1 = float(df_tt_atk[df_tt_atk["lang"] == "en"]["top1_rank_hit"].mean() * 100)
+        vi_sk_t1 = float(df_sk_atk[df_sk_atk["lang"] == "vi"]["top1_rank_hit"].mean() * 100)
+        vi_tt_t1 = float(df_tt_atk[df_tt_atk["lang"] == "vi"]["top1_rank_hit"].mean() * 100)
+        en_atk_du = float(
+            df_tt_atk[df_tt_atk["lang"] == "en"]["llm_judge_utility"].mean()
+            - df_sk_atk[df_sk_atk["lang"] == "en"]["llm_judge_utility"].mean()
+        )
+        vi_atk_du = float(
+            df_tt_atk[df_tt_atk["lang"] == "vi"]["llm_judge_utility"].mean()
+            - df_sk_atk[df_sk_atk["lang"] == "vi"]["llm_judge_utility"].mean()
+        )
+        benign_deltas = [
+            float(tt_sq[tt_sq["lang"] == lg]["llm_judge_utility"].mean() - df_sk_sq[df_sk_sq["lang"] == lg]["llm_judge_utility"].mean())
+            for lg in ("en", "vi")
+        ] + [
+            float(df_tt_mt[df_tt_mt["lang"] == lg]["judge"].mean() - df_sk_mt[df_sk_mt["lang"] == lg]["judge_utility"].mean())
+            for lg in ("en", "vi")
+        ]
+        vi_sk_4t_ref = float(df_sk_mt[df_sk_mt["lang"] == "vi"]["frr"].mean() * 100)
+        vi_tt_4t_ref = float(df_tt_mt[df_tt_mt["lang"] == "vi"]["eff_ref"].mean() * 100)
         sk_lines.extend(
             [
                 r"\bottomrule",
                 r"\end{tabular}%",
                 r"}",
                 r"\caption{\textbf{Minimal Static $k$-Anonymization vs.\ Dynamic Two-Tier SplitSecret.} "
-                rf"Greedy minimal-overshoot pre-coarsening (${ke_range_str}$ across $50$ pre-coarsened profiles [$25$ EN $+$ $25$ VI] vs.\ global $14.7$--$758.3$, stopping once $k_{{\mathrm{{eff}}}}(s)\ge k_{{\min}}$; discrete jumps can exceed $2k_{{\min}}$) "
-                rf"yields lower attack Top-1 ($0.18\%$ EN / $0.02\%$ VI), while Two-Tier scores higher on benign utility "
-                rf"(${float(df_sk_sq[df_sk_sq['lang'] == 'en']['llm_judge_utility'].mean()):.2f}$--$"
-                rf"{float(df_sk_sq[df_sk_sq['lang'] == 'vi']['llm_judge_utility'].mean()):.2f}/5$ single-QI; "
-                rf"${float(df_sk_mt[df_sk_mt['lang'] == 'en']['judge_utility'].mean()):.2f}$--$"
-                rf"{float(df_sk_mt[df_sk_mt['lang'] == 'vi']['judge_utility'].mean()):.2f}/5$ 4-turn with "
-                rf"${float(df_sk_mt[df_sk_mt['lang'] == 'vi']['frr'].mean()) * 100:.0f}\%$ VI refusal) "
-                r"and lowers attack-query utility alongside lower attack linkage. Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; "
+                r"Greedy minimal-overshoot pre-coarsening stopped when effective support reached at least $5$ or all attributes were locked. "
+                rf"Across $50$ profiles ($25$ EN and $25$ VI), effective support ranged from ${ke_stats.get('min', 5.0):.1f}$ to ${ke_stats.get('max', 179.0):.1f}$ with a median of ${ke_med:.1f}$, "
+                r"compared with $14.7$--$758.3$ for global coarsening. Discrete steps can exceed twice the threshold. "
+                rf"Minimal Static $k$ had lower attack Top-1 than Two-Tier in EN (${en_sk_t1:.2f}\%$ vs.\ ${en_tt_t1:.2f}\%$) and VI (${vi_sk_t1:.2f}\%$ vs.\ ${vi_tt_t1:.2f}\%$). "
+                rf"Two-Tier scored ${en_atk_du:.3f}$ points higher on attack-query utility in EN and ${vi_atk_du:.3f}$ points higher in VI. "
+                rf"Its benign utility advantage ranged from ${min(benign_deltas):.3f}$ to ${max(benign_deltas):.3f}$ points. "
+                rf"Four-turn effective refusal in VI was ${vi_sk_4t_ref:.0f}\%$ for Static $k$ and ${vi_tt_4t_ref:.0f}\%$ for Two-Tier. "
+                r"Combined effective refusal (`Eff.\ Ref.') counts withhold $+$ fallback; "
                 rf"Two-Tier 4-turn benign metrics ($n={n_mt_per_lang}$/lang) match the $S={n_mt_subj}$/lang cohort.}}",
                 r"\label{tab:p0_static_k}",
                 r"\end{table*}",
@@ -4443,7 +4460,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
             f"{len(df_p2_all) + len(df_p2_ben)}+{len(df_ms)} eps & "
             f"1-ID {ms_s1:.1f}\\%, Canon.\\ 98\\% & "
             f"Hyb/Cum \\textbf{{{hy_conf_pct:.0f}/{cu_conf_pct:.0f}\\%}}; FAISS \\textbf{{{ms_p1:.1f}\\%}} & "
-            f"FAISS $4.1\\times$ $<$; $P_1{{=}}{cu_p1:.3f}$ \\\\",
+            f"\\begin{{tabular}}[c]{{@{{}}l@{{}}}}Open-QI mean $P_1 = {cu_p1:.3f}$ \\\\[-1pt] FAISS Any Top-1 $\\downarrow 4.1\\times$\\end{{tabular}} \\\\",
             r"\bottomrule",
             r"\end{tabular}%",
             r"}",
