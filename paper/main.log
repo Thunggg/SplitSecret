@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  30 DEC 2026 12:28
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.9.28)  30 DEC 2026 19:48
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -2679,21 +2679,21 @@ Underfull \hbox (badness 5260) in paragraph at lines 140--143
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/ptm/m/n/10'. Switching off
-(microtype)                protrusion for this font on input line 163.
+(microtype)                protrusion for this font on input line 164.
 
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/ptm/m/it/10'. Switching off
-(microtype)                protrusion for this font on input line 163.
+(microtype)                protrusion for this font on input line 164.
 
 
-Underfull \hbox (badness 2189) in paragraph at lines 168--169
+Underfull \hbox (badness 2189) in paragraph at lines 169--170
 \T1/ptm/m/n/10.95 (+20) hedg-ing pro-duced geopo-lit-i-cal \T1/zi4/m/n/10.95 na
 m \T1/ptm/m/n/10.95 (+20) men-
  []
 
 
-Underfull \hbox (badness 2293) in paragraph at lines 168--169
+Underfull \hbox (badness 2293) in paragraph at lines 169--170
 \OT1/cmr/m/n/10.95 163\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 978$ \T1/ptm/m/n/
 10.95 (+20) ($\OT1/cmr/m/n/10.95 16\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 7%$ 
 \T1/ptm/m/n/10.95 (+20) all turns; $\OT1/cmr/m/n/10.95 163\OML/cmm/m/it/10.95 =
@@ -2701,18 +2701,18 @@ Underfull \hbox (badness 2293) in paragraph at lines 168--169
  []
 
 
-Underfull \hbox (badness 2080) in paragraph at lines 169--170
+Underfull \hbox (badness 2080) in paragraph at lines 170--171
 []\T1/ptm/b/n/10.95 (+20) Vietnamese Kin-ship Pro-nouns vs. Dis-
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 169--170
+Underfull \hbox (badness 10000) in paragraph at lines 170--171
 \T1/ptm/b/n/10.95 (+20) trict Sub-strings: \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m
 /n/10.95 (+20) ex-hibits
  []
 
 
-Underfull \hbox (badness 1584) in paragraph at lines 169--170
+Underfull \hbox (badness 1584) in paragraph at lines 170--171
 \T1/ptm/m/n/10.95 (+20) checks show zero flagged \T5/ptm/m/n/10.95 (+20) Quªn 1
 \T1/ptm/m/n/10.95 (+20) /\T5/ptm/m/n/10.95 (+20) Quªn
  []
@@ -2773,7 +2773,7 @@ rwvn/utmr8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/urw/ti
 mes/utmri8a.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vntex/
 urwvn/utmri8v.pfb><C:/Users/ASUS/AppData/Local/Programs/MiKTeX/fonts/type1/vnte
 x/vnr/vnr10.pfb>
-Output written on main.pdf (34 pages, 912160 bytes).
+Output written on main.pdf (34 pages, 912216 bytes).
 PDF statistics:
  1340 PDF objects out of 1440 (max. 8388607)
  214 named destinations out of 1000 (max. 500000)
