@@ -1800,7 +1800,7 @@ def write_latex_tables(stats: dict[str, Any]) -> list[Path]:
                 pt_sh_en_t1 = paired_lookup[("rq3_sybil", "en", "claude_sonnet", "rq3_sybil_pp_shared_vs_per_user|top1_rank_hit")]
                 pt_tt_sh_vi_p1 = paired_lookup[("rq3_sybil", "vi", "claude_sonnet", "rq3_sybil_two_tier_global_vs_pp_shared|final_top1_prob")]
                 pp_sh_note = (
-                    rf" Crucially, giving patched \texttt{{PrivacyPrompt}} a shared subject-keyed history "
+                    rf" By contrast, giving patched \texttt{{PrivacyPrompt}} a shared subject-keyed history "
                     rf"(\texttt{{Shared-Hist}}, \${float(df_ppsh_all['cost_usd'].sum()):.2f}) \emph{{worsens}} Top-1 leakage "
                     rf"(${float(sh_en['top1_rank_hit'].mean())*100:.1f}\%$ EN / ${float(sh_vi['top1_rank_hit'].mean())*100:.1f}\%$ VI vs.\ "
                     rf"${float(pp_en_s['top1_rank_hit'].mean())*100:.1f}\%$/${float(pp_vi_s['top1_rank_hit'].mean())*100:.1f}\%$ Per-Acct, "

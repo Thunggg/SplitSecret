@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 EXCLUDE_DIRS = {
     ".git",
+    ".agents",
+    "academic-humanizer",
     "_backup",
     "outputs",
     "dist",
