@@ -48,8 +48,8 @@ In Algorithm~\ref{alg:twotier}, $\textsc{Violates}(y^{(m)}, \pi)$ triggers if $k
 \label{alg:twotier}
 \begin{algorithmic}[1]
 \Require Query $q$, subject $s$, ledger key $\kappa$ ($=s$ under Global Budget), threshold $k_{\min}$
-\State $(\pi, \mathrm{allow}) \gets \textsc{Tier1Coarsen}(q, \kappa, \mathcal{P}_{\mathrm{ref}}, k_{\min})$ \Comment{\scriptsize Eq.~\eqref{eq:kish}}
-\State \textbf{if not}~$\mathrm{allow}$~\textbf{then return}~\textsc{WithholdRefusal}($\mathrm{lang}$) \Comment{\scriptsize no retrieval/ledger write}
+\State $(\pi, \mathrm{allow}) \gets \textsc{Tier1Coarsen}(q,\allowbreak \kappa,\allowbreak \mathcal{P}_{\mathrm{ref}},\allowbreak k_{\min})$ \Comment{\scriptsize Eq.~\eqref{eq:kish}}
+\State \textbf{if not}~$\mathrm{allow}$~\textbf{then return}~\mbox{\textsc{WithholdRefusal}($\mathrm{lang}$)} \Comment{\scriptsize no retrieval/ledger write}
 \State $y^{(0)} \gets \textsc{RAGGenerate}(q, s, \pi)$
 \For{$m = 0$ \textbf{to} $M$}
   \State $(\tilde{q}, \mathrm{spans}) \gets \textsc{ShadowAudit}(y^{(m)}, \pi)$
