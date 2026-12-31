@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.4)  1 JAN 2027 00:05
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026) (preloaded format=pdflatex 2026.12.4)  1 JAN 2027 00:16
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1038,11 +1038,6 @@ Underfull \hbox (badness 1596) in paragraph at lines 24--25
  []
 
 
-Underfull \hbox (badness 2608) in paragraph at lines 24--25
-\T1/ptm/m/n/10.95 (+20) de-fines both the un-clipped score $\OML/cmm/m/it/10.95 r[]\OT1/cmr/m/n/10.95 (\OML/cmm/m/it/10.95 i\OT1/cmr/m/n/10.95 ) =
- []
-
-
 Underfull \hbox (badness 1888) in paragraph at lines 32--34
 \T1/ptm/m/n/10.95 (+20) as-sign-ing $\OML/cmm/m/it/10.95 k[] \OT1/cmr/m/n/10.95 = 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 0$ \T1/ptm/m/n/10.95 (+20) on empty sup-port
  []
@@ -1822,11 +1817,6 @@ Underfull \hbox (badness 1527) in paragraph at lines 66--67
 \T1/zi4/m/n/10.95 Claude Sonnet 4.6\T1/ptm/m/n/10.95 (+20) ). Two-Tier pre-serves
  []
 
-
-Underfull \hbox (badness 2245) in paragraph at lines 66--67
-\T1/zi4/m/n/10.95 age_band\T1/ptm/m/n/10.95 (+20) ) cleanly with-out re-fusal (match-ing
- []
-
 [18 <./generated/figures/fig_rq1_main_comparison.pdf>] (./generated/tables/tab_benign_qi_probe.tex)
 Underfull \hbox (badness 1158) in paragraph at lines 71--72
 \T1/ptm/m/n/10.95 (+20) Table [][]17[][] re-ports two de-ploy-ment stress tests
@@ -1962,17 +1952,7 @@ Underfull \hbox (badness 10000) in paragraph at lines 131--132
 
 
 Underfull \hbox (badness 10000) in paragraph at lines 131--132
-\T1/ptm/m/n/10.95 (+20) out-of-schema \T1/zi4/m/n/10.95 unstructured_qi \T1/ptm/m/n/10.95 (+20) bench-mark
- []
-
-
-Underfull \hbox (badness 1038) in paragraph at lines 131--132
-\T1/ptm/m/n/10.95 (+20) and canon-i-cal \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m/n/10.95 (+20) ($\OT1/cmr/m/n/10.95 100%$ \T1/ptm/m/n/10.95 (+20) Top-1 / $\OT1/cmr/m/n/10.95 98%$
- []
-
-
-Underfull \hbox (badness 1038) in paragraph at lines 131--132
-\T1/ptm/m/n/10.95 (+20) Conf.) fail on unique out-of-schema to-kens.
+\T1/ptm/m/n/10.95 (+20) out-of-schema \T1/zi4/m/n/10.95 unstructured_qi \T1/ptm/m/n/10.95 (+20) bench-mark.
  []
 
 (./generated/tables/tab_p2_hybrid_open_qi.tex)
@@ -1998,8 +1978,18 @@ Underfull \hbox (badness 1910) in paragraph at lines 149--152
  []
 
 
-Underfull \hbox (badness 3000) in paragraph at lines 149--152
-\T1/ptm/m/n/10.95 (+20) whereas \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m/n/10.95 (+20) main-tains $\OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 30$ \T1/ptm/b/n/10.95 (+20) live and
+Underfull \hbox (badness 2245) in paragraph at lines 149--152
+\T1/ptm/m/n/10.95 (+20) keeps EN false-confident link-age low ($\OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 0%$
+ []
+
+
+Underfull \hbox (badness 1721) in paragraph at lines 149--152
+\OT1/cmr/m/n/10.95 6\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 7%$ \T1/ptm/m/n/10.95 (+20) ($\OT1/cmr/m/n/10.95 2\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 30$\T1/ptm/m/n/10.95 (+20) ) live and $\OT1/cmr/m/n/10.95 8\OML/cmm/m/it/10.95 :\OT1/cmr/m/n/10.95 6%$ \T1/ptm/m/n/10.95 (+20) ($\OT1/cmr/m/n/10.95 43\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 500$\T1/ptm/m/n/10.95 (+20) ) of-fline
+ []
+
+
+Underfull \hbox (badness 2035) in paragraph at lines 149--152
+\T1/ptm/m/n/10.95 (+20) con-trast, \T1/zi4/m/n/10.95 Two-Tier \T1/ptm/m/n/10.95 (+20) main-tains $\OT1/cmr/m/n/10.95 0\OML/cmm/m/it/10.95 =\OT1/cmr/m/n/10.95 30$ \T1/ptm/b/n/10.95 (+20) live and
  []
 
 
@@ -2060,11 +2050,6 @@ Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                protrusion for this font on input line 173.
 
 
-Underfull \hbox (badness 2189) in paragraph at lines 178--179
-\T1/ptm/m/n/10.95 (+20) hedg-ing pro-duced geopo-lit-i-cal \T1/zi4/m/n/10.95 nam \T1/ptm/m/n/10.95 (+20) men-
- []
-
-
 Underfull \hbox (badness 2080) in paragraph at lines 179--180
 []\T1/ptm/b/n/10.95 (+20) Vietnamese Kin-ship Pro-nouns vs. Dis-
  []
@@ -2094,13 +2079,13 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 Here is how much of TeX's memory you used:
  39409 strings out of 468818
  892298 string characters out of 5447905
- 1635127 words of memory out of 5000000
+ 1635259 words of memory out of 5000000
  67090 multiletter control sequences out of 15000+600000
  763365 words of font info for 542 fonts, out of 8000000 for 9000
  36 hyphenation exceptions out of 8191
  92i,14n,94p,2904b,958s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/inconsolata/Inconsolata-zi4b.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/inconsolata/Inconsolata-zi4r.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi10.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr6.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr7.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/urw/helvetic/uhvb8a.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/urw/times/utmb8a.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/vntex/urwvn/utmb8v.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/vntex/urwvn/utmbi8v.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/urw/times/utmr8a.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/vntex/urwvn/utmr8v.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/urw/times/utmri8a.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/vntex/urwvn/utmri8v.pfb><c:/Users/Admin/AppData/Roaming/TinyTeX/texmf-dist/fonts/type1/vntex/vnr/vnr10.pfb>
-Output written on main.pdf (32 pages, 756851 bytes).
+Output written on main.pdf (32 pages, 757145 bytes).
 PDF statistics:
  1347 PDF objects out of 1440 (max. 8388607)
  935 compressed objects within 10 object streams
